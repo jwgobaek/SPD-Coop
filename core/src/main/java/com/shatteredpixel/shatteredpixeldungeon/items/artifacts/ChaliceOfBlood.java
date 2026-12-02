@@ -176,16 +176,34 @@ public class ChaliceOfBlood extends Artifact {
 		return super.upgrade();
 	}
 
+    private Bundle restoredRegen;
+
+    @Override
+    public void storeInBundle(Bundle bundle) {
+        super.storeInBundle(bundle);
+        if (Dungeon.coop != null && passiveBuff != null && passiveBuff.target != null) {
+            Bundle state = new Bundle();
+            passiveBuff.storeInBundle(state);
+            bundle.put("coop_regen", state);
+        }
+    }
+
 	@Override
 	public void restoreFromBundle(Bundle bundle) {
 		super.restoreFromBundle(bundle);
+		if (Dungeon.coop != null && bundle.contains("coop_regen")) restoredRegen = bundle.getBundle("coop_regen");
 		if (level() >= 7) image = ItemSpriteSheet.ARTIFACT_CHALICE3;
 		else if (level() >= 3) image = ItemSpriteSheet.ARTIFACT_CHALICE2;
 	}
 
 	@Override
 	protected ArtifactBuff passiveBuff() {
-		return new chaliceRegen();
+		chaliceRegen regen = new chaliceRegen();
+        if (restoredRegen != null) {
+            regen.restoreFromBundle(restoredRegen);
+            restoredRegen = null;
+        }
+        return regen;
 	}
 	
 	@Override

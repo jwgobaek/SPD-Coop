@@ -146,6 +146,7 @@ public final class ExperienceProgress {
                         && input.action.equals("THROW") && v.monsters.containsValue("Goo"))) {
                     for (PublicDungeon.Loot cloak : v.belongings) {
                         if (v.actions(cloak).contains("CLOAK") && cloak.charges>0
+                                && !(Boolean.getBoolean("trial.prisonPair") && v.depth>=6 && input.action.equals("THROW"))
                                 && (!defensivePair || cloak.charges>1 || v.hp*3<=v.maxHp*2)
                                 && !v.source.rows.containsKey("cloaked"+cloak.id)) {
                             input=new VaultPublicRoute.Input("CLOAK",0,cloak.id);
@@ -159,6 +160,17 @@ public final class ExperienceProgress {
                         String tier=v.source.rows.get("tier"+t.ordinal());
                         if (offered!=null && Integer.parseInt(v.source.rows.getOrDefault("freepoints"+tier,"0"))>0 && Integer.parseInt(offered)<t.maxPoints()) {
                             input=new VaultPublicRoute.Input("INVEST_TALENT",t.ordinal(),0);
+                            break;
+                        }
+                    }
+                }
+                if (Boolean.getBoolean("trial.prisonPair") && v.depth>=6 && input.action.equals("GUIDING_LIGHT")
+                        && v.monsters.containsValue("Skeleton")) {
+                    boolean blessed=v.source.rows.entrySet().stream().anyMatch(e -> e.getKey().matches("b[0-9]+")
+                            && e.getValue().startsWith(com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator.HOLY_WEAPON+","));
+                    if (!blessed) for (PublicDungeon.Loot tome : v.belongings) {
+                        if (tome.id==input.item && tome.charges>=2) {
+                            input=new VaultPublicRoute.Input("HOLY_WEAPON",v.pos,tome.id);
                             break;
                         }
                     }

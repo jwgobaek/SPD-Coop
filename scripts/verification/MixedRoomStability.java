@@ -86,7 +86,7 @@ public final class MixedRoomStability {
             "wall0","wall1","warpwraith0","warpwraith1","hornhit0","hornhit1","cloakring0","cloakring1",
             "packedcloak0","packedcloak1","bookward0","bookward1","spark0","monkfocus1","poisontip0","elestrike1","food","dart","floor","mine"};
 
-    static final String[] RING_EFFECTS = {"weararcana0","wearelements1","wearforce0","wearaim1","wearwealth0",
+    static final String[] RING_EFFECTS = {"weararcana0","wearelements1","wearforce0","wearaim1","wearwealth0","chalice0","chalice1",
             "kitbrew0","healing","floor","mine","trinityspirithistory1","wardhold0","seedbrew1"};
     static final String[] SUMMONS_AND_RINGS = {"earthhold0","wardhold1","earthfree1","wardfree0",
             "ringenergy","ringaccuracy","kitbrew0","kitvision1","visiondrink1","healing","floor","mine",

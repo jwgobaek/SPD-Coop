@@ -612,7 +612,7 @@ public final class RestartClient {
                     handle=view.belongings.stream().filter(it -> view.actions(it).contains(selected)).findFirst().get().id;
                 }
                 if (growth && verb.equals("EQUIP")) handle=view.belongings.stream()
-                        .filter(it -> it.kind.equals("RING") && view.actions(it).contains("EQUIP"))
+                        .filter(it -> it.kind.equals(boundary.contains("chalice") ? "CHALICE" : "RING") && view.actions(it).contains("EQUIP"))
                         .findFirst().orElseThrow(AssertionError::new).id;
                 if (verb.equals("SHOOT")) handle=item(seat,"BAG","BOW");
                 if (verb.matches("STASIS|BEAMING_RAY|LIFE_LINK|DIVINE_INTERVENTION|JUDGEMENT|FLASH|LAY_ON_HANDS|AURA_OF_PROTECTION|MNEMONIC_PRAYER|HALLOWED_GROUND|WALL_OF_LIGHT|HOLY_LANCE|CLEANSE|RECALL_INSCRIPTION|HOLY_INTUITION|BODY_FORM|MIND_FORM|SPIRIT_FORM|BLESS|RADIANCE|SMITE|SUNRAY|DIVINE_SENSE|SHIELD_OF_LIGHT|GUIDING_LIGHT|HOLY_WARD|HOLY_WEAPON")) handle=view.belongings.stream().filter(it -> view.actions(it).contains("CAST")).findFirst().get().id;
