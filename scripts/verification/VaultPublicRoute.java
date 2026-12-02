@@ -674,10 +674,14 @@ public final class VaultPublicRoute {
             for (int c : new TreeSet<>(v.floor.keySet())) {
                 if (v.chest(c) && c!=v.pos && adjacent(v.pos,c,v.width) && !rejectedChests.contains(c)) return new Input("OPEN",c,0);
             }
+            boolean quietShop = Boolean.getBoolean("trial.restAtShop") && v.depth == 6
+                    && v.monsters.containsValue("Shopkeeper") && v.monsters.values().stream().noneMatch(Guide::hostile)
+                    && recentShooters.isEmpty() && !v.source.rows.containsKey("trap"+v.pos)
+                    && !v.source.rows.containsKey("aim"+v.pos);
             boolean hungry = v.source.rows.entrySet().stream().anyMatch(row -> row.getKey().matches("b[0-9]+")
                     && (row.getValue().startsWith(BuffIndicator.HUNGER + ",") || row.getValue().startsWith(BuffIndicator.STARVATION + ",")));
             for (PublicDungeon.Loot i : v.belongings) {
-                if (hungry && v.monsters.isEmpty() && v.actions(i).contains("EAT")) return new Input("EAT",0,i.id);
+                if (hungry && (v.monsters.isEmpty() || quietShop) && v.actions(i).contains("EAT")) return new Input("EAT",0,i.id);
                 if (v.hp * 3 < v.maxHp && !v.monsters.isEmpty() && !rejectedItems.contains(i.id) && v.actions(i).contains("VAULT_RECALL")) return new Input("VAULT_RECALL",0,i.id);
                 if (v.hp * 2 < v.maxHp && v.actions(i).contains("DRINK") && (!Boolean.getBoolean("trial.defensivePair") || i.kind.equals("HEALING"))) return new Input("DRINK", 0, i.id);
                 if (!rejectedItems.contains(i.id) && v.actions(i).contains("EQUIP")
@@ -761,11 +765,8 @@ public final class VaultPublicRoute {
             }
             // A visible neutral shopkeeper does not prevent a fed hero from regenerating.
             // End the pause as soon as a hostile or a danger marker enters this seat's view.
-            if (Boolean.getBoolean("trial.restAtShop") && v.depth == 6
-                    && v.monsters.containsValue("Shopkeeper") && v.monsters.values().stream().noneMatch(Guide::hostile)
-                    && recentShooters.isEmpty() && !v.source.rows.containsKey("trap"+v.pos)
-                    && !v.source.rows.containsKey("aim"+v.pos) && v.hp*5 < v.maxHp*4
-                    && !hungry && recoveryWaits < 48 && supplyPricePriority(v, v.pos) == 0) {
+            if (quietShop && v.hp*5 < v.maxHp*4 && !hungry
+                    && recoveryWaits < 48 && supplyPricePriority(v, v.pos) == 0) {
                 recoveryWaits++;
                 return new Input("WAIT", v.pos, 0);
             }
