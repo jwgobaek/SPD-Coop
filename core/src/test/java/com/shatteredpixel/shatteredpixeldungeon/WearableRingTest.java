@@ -229,6 +229,38 @@ public class WearableRingTest extends HeadlessDungeon {
         }
     }
 
+    @Test public void unarmedForceUsesTheOwnersStrengthAndClover() {
+        for (int seat=0;seat<2;seat++) {
+            try (CoopSession game=CoopSession.open(572,11,HeroClass.WARRIOR)) {
+                game.join(22,HeroClass.WARRIOR);
+                CoopMageTest.encounter(game,seat);
+                var owner=game.hero(seat);
+                var peer=game.hero(1-seat);
+                var ring=new RingOfForce();
+                ring.upgrade().identify(false);
+                MultiAlchemyTest.pick(game,seat,ring);
+                assertTrue(CoopFloorsTest.step(game,EQUIP,0,ring));
+                SewerBeeTest.offer(game,seat);
+                assertTrue(CoopFloorsTest.step(game,UNEQUIP,0,owner.belongings.weapon()));
+                owner.STR=14;
+                peer.STR=10;
+                var clover=new com.shatteredpixel.shatteredpixeldungeon.items.trinkets.ThirteenLeafClover();
+                // The guest's roll must stay independent of the fixed Dungeon.hero anchor.
+                clover.upgrade(3);
+                assertTrue(clover.collect(game.hero(0).belongings.backpack));
+                for (int seed=0;seed<32;seed++) {
+                    int expected;
+                    Random.pushGenerator(seed);
+                    try { expected=Hero.heroDamageIntRange(owner,5,28); }
+                    finally { Random.popGenerator(); }
+                    Random.pushGenerator(seed);
+                    try { assertEquals(expected,owner.damageRoll()); }
+                    finally { Random.popGenerator(); }
+                }
+            }
+        }
+    }
+
     @Test public void forceAddsItsBonusToTheOwnersArmedDamageRoll() {
         for (int seat=0;seat<2;seat++) {
             try (CoopSession game=CoopSession.open(572,11,HeroClass.WARRIOR)) {

@@ -19,6 +19,8 @@ parser.add_argument('--stair-strategy', choices=('scout', 'wait', 'meet'),
 parser.add_argument('--avoid-outnumbered', action='store_true',
                     help='Withdraw from multiple visible nearby enemies when hurt and separated.')
 parser.add_argument('--defensive-pair', action='store_true', help='Conserve the last cloak charge and keep the follower near its last directly observed partner.')
+parser.add_argument('--screen-prison', action='store_true', help='Let a healthy cleric engage a visible opponent adjacent to the other hero in prison.')
+parser.add_argument('--avoid-bones', action='store_true', help='Step out of a dying skeleton’s blast and give a visible partner one turn to leave.')
 parser.add_argument('--prison-pair', action='store_true', help='Save the cloak on ranged attacks and bless the cleric weapon when skeletons are visible in prison.')
 parser.add_argument('--fight-from-water', action='store_true', help='Fight visible Goo from shallow water and bless the cleric’s weapon when possible.')
 parser.add_argument('--wash-ooze', action='store_true', help='Use visible adjacent water to clear the original ooze status during the sewer boss fight.')
@@ -63,6 +65,10 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.avoidOutnumbered=true')
     if args.defensive_pair:
         guide_options.append('-Dtrial.defensivePair=true')
+    if args.screen_prison:
+        guide_options.append('-Dtrial.screenPrison=true')
+    if args.avoid_bones:
+        guide_options.append('-Dtrial.avoidBones=true')
     if args.prison_pair:
         guide_options.append('-Dtrial.prisonPair=true')
     if args.fight_from_water:

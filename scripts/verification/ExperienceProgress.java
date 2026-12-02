@@ -178,6 +178,8 @@ public final class ExperienceProgress {
                 input=guides[seat].selectSwarmOpponent(v,input);
                 input=guides[seat].approachBossTogether(v,seat,input);
                 input=guides[seat].respondToVisibleGoo(v,input);
+                input=guides[seat].supportPrisonPartner(v,input);
+                input=guides[seat].avoidSkeletonExplosion(v,input);
                 if (v.stair>=0 && VaultPublicRoute.Guide.downstairs(v.terrain(v.stair))) {
                     PublicDungeon other=view(clients[1-seat],room,1-seat);
                     if (!v.consent && other.stair==v.stair) {

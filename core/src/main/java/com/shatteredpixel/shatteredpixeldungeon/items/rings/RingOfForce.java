@@ -92,7 +92,7 @@ public class RingOfForce extends Ring {
 		if (usingForce) {
 			int level = getBuffedBonus(hero, Force.class);
 			float tier = tier(hero.STR());
-			int dmg = Hero.heroDamageIntRange(min(level, tier), max(level, tier));
+			int dmg = Hero.heroDamageIntRange(hero, min(level, tier), max(level, tier));
 			if (hero.buff(BrawlersStance.class) != null
 				&& hero.buff(BrawlersStance.class).active){
 				// 3+tier base dmg, roughly +60%->45% dmg at T1->5
@@ -102,7 +102,7 @@ public class RingOfForce extends Ring {
 			return dmg;
 		} else {
 			//attack without any ring of force influence
-			return Hero.heroDamageIntRange(1, Math.max(hero.STR()-8, 1));
+			return Hero.heroDamageIntRange(hero, 1, Math.max(hero.STR()-8, 1));
 		}
 	}
 

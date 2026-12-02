@@ -151,6 +151,65 @@ public final class VaultPublicRoute {
                     && distance(v.pos,m.getKey(),v.width)<=4).limit(2).count()==2;
         }
 
+        Input supportPrisonPartner(PublicDungeon view, Input choice) {
+            if (!Boolean.getBoolean("trial.screenPrison") || view.depth<6 || view.depth>10 || view.ally<0
+                    || !lastAllyAlive || !view.heroClass.equals("CLERIC") || view.hp<=12
+                    || !Arrays.asList("WAIT","MOVE","SEARCH","ATTACK").contains(choice.action)) return choice;
+            for (int target : new TreeSet<>(view.monsters.keySet())) {
+                if (!hostile(view.monsters.get(target)) || !adjacent(view.ally,target,view.width)) continue;
+                int gap=distance(view.pos,target,view.width);
+                if (gap==1) return new Input("ATTACK",target,0);
+                int best=-1, score=Integer.MIN_VALUE;
+                for (int dy=-1;dy<=1;dy++) for (int dx=-1;dx<=1;dx++) {
+                    int x=view.pos%view.width+dx, y=view.pos/view.width+dy;
+                    if (x<0 || y<0 || x>=view.width || y>=view.height) continue;
+                    int cell=y*view.width+x, tile=view.terrain(cell);
+                    if (!view.visible(cell) || tile<0 || (Terrain.flags[tile]&Terrain.PASSABLE)==0
+                            || view.monsters.containsKey(cell) || cell==view.ally || blocked.contains(cell)
+                            || view.source.rows.containsKey("trap"+cell) || distance(cell,target,view.width)>=gap) continue;
+                    int value=-5*distance(cell,target,view.width)-visits.getOrDefault(cell,0);
+                    if (value>score) {best=cell;score=value;}
+                }
+                if (best>=0) return new Input("MOVE",best,0);
+            }
+            return choice;
+        }
+
+        Input avoidSkeletonExplosion(PublicDungeon view, Input choice) {
+            if (view.depth<6 || view.depth>10 || !Boolean.getBoolean("trial.avoidBones")
+                    || !Arrays.asList("ATTACK","GUIDING_LIGHT","THROW").contains(choice.action)
+                    || !"Skeleton".equals(view.monsters.get(choice.cell))) return choice;
+            for (var entry : view.source.rows.entrySet()) {
+                if (!entry.getKey().matches("m[0-9]+")) continue;
+                String[] fields=entry.getValue().split(",");
+                if (fields.length<4 || !fields[1].equals("Skeleton") || Integer.parseInt(fields[0])!=choice.cell
+                        || Integer.parseInt(fields[2])>10) continue;
+                if (adjacent(view.pos,choice.cell,view.width) && view.hp<=12) {
+                    int escape=-1, best=Integer.MIN_VALUE;
+                    for (int dy=-1;dy<=1;dy++) for (int dx=-1;dx<=1;dx++) {
+                        int x=view.pos%view.width+dx,y=view.pos/view.width+dy;
+                        if (x<0 || y<0 || x>=view.width || y>=view.height) continue;
+                        int cell=y*view.width+x, tile=view.terrain(cell);
+                        if (tile<0 || !view.visible(cell) || cell==view.ally || blocked.contains(cell)
+                                || (Terrain.flags[tile]&Terrain.PASSABLE)==0 || view.source.rows.containsKey("trap"+cell)
+                                || dangerDistance(view,cell)<2) continue;
+                        int score=20*dangerDistance(view,cell)-visits.getOrDefault(cell,0);
+                        if (view.ally>=0) score-=3*distance(view.ally,cell,view.width);
+                        if (score>best) {best=score;escape=cell;}
+                    }
+                    if (escape>=0) return new Input("MOVE",escape,0);
+                } else if (view.ally>=0 && lastAllyAlive && adjacent(view.ally,choice.cell,view.width)
+                        && dangerDistance(view,view.pos)>1 && delayedBoneCell!=choice.cell) {
+                    delayedBoneCell=choice.cell;
+                    return new Input("WAIT",view.pos,0);
+                }
+            }
+            delayedBoneCell=-1;
+            return choice;
+        }
+
+        private int delayedBoneCell=-1;
+
         Input respondToVisibleGoo(PublicDungeon view, Input choice) {
             if (!Boolean.getBoolean("trial.faceGoo") || view.depth != 5
                     || choice.action.equals("REVIVE") || choice.action.equals("DRINK"))

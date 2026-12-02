@@ -213,7 +213,7 @@ public final class MixedRoomStability {
         String verb=staged.action;
         long item=0;
         if (verb.equals("EQUIP")) item=view.belongings.stream()
-                .filter(it->it.kind.equals("RING") && view.actions(it).contains(verb)).findFirst().orElseThrow().id;
+                .filter(it->(it.kind.equals("RING") || it.kind.equals("CHALICE")) && view.actions(it).contains(verb)).findFirst().orElseThrow().id;
         if (verb.equals("BREW_SEEDS") || verb.equals("BREW_ENCHANTMENT")) {
             String key=verb.equals("BREW_SEEDS") ? "brewseed" : "brewexotic";
             item=view.belongings.stream().filter(it->view.source.rows.containsKey(key+it.id)).findFirst().get().id;
