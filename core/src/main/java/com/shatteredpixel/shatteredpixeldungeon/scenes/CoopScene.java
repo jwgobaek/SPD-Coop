@@ -27,6 +27,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.TengusMask;
 import com.shatteredpixel.shatteredpixeldungeon.lan.*;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.ui.*;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndTextInput;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndSeatInventory;
@@ -54,6 +55,18 @@ public class CoopScene extends PixelScene {
     public void useItem(PublicDungeon view, PublicDungeon.Loot item, String action) {
         if (controller.frame().image!=view.source || !view.actions(item).contains(action)) return;
         switch (action) {
+            case "PRICK":
+                int level = Integer.parseInt(view.source.rows.get("prick"+item.id));
+                add(new WndOptions(new com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite(item.sprite),
+                        Messages.titleCase(Messages.get(ChaliceOfBlood.class, "name")),
+                        ChaliceOfBlood.prickWarning(level, view.hp + view.shield),
+                        Messages.get(ChaliceOfBlood.class, "yes"), Messages.get(ChaliceOfBlood.class, "no")) {
+                    @Override protected void onSelect(int index) {
+                        if (index == 0 && controller.frame().image == view.source)
+                            controller.act(view.source, action, 0, item.id);
+                    }
+                });
+                break;
             case "PORTABLE_BREW":
                 openCauldron(view,com.shatteredpixel.shatteredpixeldungeon.CoopAlchemy.PORTABLE);
                 break;

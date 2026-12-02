@@ -477,6 +477,9 @@ final class SeatProjection {
                         rows.put("cloaked"+ids.get(item), "1");
                 }
                 if (game.ownership.owner(item)==game.player(seat)) {
+                    if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood
+                            && ((com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood)item).canPrick(hero))
+                        rows.put("prick"+ids.get(item), Integer.toString(item.level()));
                     if (item == portable) rows.put("kitenergy"+ids.get(item), Integer.toString(portable.availableEnergy()));
                     if ((atCauldron || portable != null) && hero.belongings.backpack.contains(item)) {
                         String preview = com.shatteredpixel.shatteredpixeldungeon.CoopAlchemy.preview(item);

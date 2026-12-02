@@ -149,6 +149,7 @@ public final class PublicDungeon {
         boolean weapon=item.kind.equals("MELEE") || item.kind.equals("STAFF");
         if(item.kind.equals("UNIDENTIFIED_WAND") || (item.slot.equals("WEAPON") || item.kind.equals("WAND")) && item.charges>0) verbs.add("ZAP");
         if (weapon && item.slot.equals("BAG") && "CHAMPION".equals(source.rows.get("subclass"))) verbs.add("EQUIP_SECOND");
+        if (item.kind.equals("CHALICE") && source.rows.containsKey("prick"+item.id)) verbs.add("PRICK");
         if (item.kind.equals("ALCHEMY_KIT") && source.rows.containsKey("kitenergy"+item.id)) verbs.add("PORTABLE_BREW");
         if (item.kind.equals("HORN") && !item.slot.equals("BAG") && item.charges>0) verbs.add("EAT");
         if (source.rows.containsKey("spells"+item.id)) verbs.add("CAST");

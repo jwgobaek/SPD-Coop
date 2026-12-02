@@ -37,7 +37,7 @@ public final class CoopRenderSmoke {
             return;
         }
         if(args[0].equals("guest")) { guest(new File(args[1]),args.length>2); return; }
-        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
+        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|prick-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
         knife=args.length>1 && args[1].equals("knife");
         scribe=knife || args.length>1 && args[1].equals("scrolls");
         market=args.length>1 && args[1].equals("market");
@@ -1279,6 +1279,22 @@ public final class CoopRenderSmoke {
             await(()->frame().dungeon!=null); await(()->button("bag")!=null);
             if (!regionShot.isEmpty()) {
                 RenderEncounter.tengu(hostController(),regionShot);
+                if (regionShot.equals("prick-input")) {
+                    Class<?> type=com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood.class;
+                    await(()->frame().dungeon.offered && frame().dungeon.belongings.stream().anyMatch(i->frame().dungeon.actions(i).contains("PRICK")));
+                    long seq=frame().lastAction;
+                    bagAction("CHALICE","prick");
+                    waitForButton("#"+Messages.get(type,"no"));
+                    shot("confirm");
+                    click("#"+Messages.get(type,"no"));
+                    if (frame().lastAction!=seq) throw new AssertionError("Cancel submitted a prick");
+                    bagAction("CHALICE","prick");
+                    click("#"+Messages.get(type,"yes"));
+                    await(()->frame().lastAction>seq && "APPLIED".equals(frame().lastResult) && frame().pending==0);
+                    await(()->frame().dungeon.source.rows.entrySet().stream().anyMatch(e -> e.getKey().startsWith("prick") && e.getValue().equals("1")));
+                    shot("upgraded");
+                    return;
+                }
                 if (regionShot.equals("chalice-input") || regionShot.equals("wearwealth-input")) {
                     String kind=regionShot.equals("chalice-input") ? "CHALICE" : "RING";
                     await(()->frame().dungeon.offered && frame().dungeon.belongings.stream().anyMatch(i->i.kind.equals(kind)));

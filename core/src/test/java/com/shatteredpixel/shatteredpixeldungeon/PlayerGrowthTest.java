@@ -171,6 +171,7 @@ public class PlayerGrowthTest extends HeadlessDungeon {
     public static StagedInput stage(CoopSession g,String stage) {
         int seat=stage.endsWith("1")?1:0;
         if (stage.startsWith("wealthkill")) return WearableRingTest.prepareWealthKill(g,seat);
+        if (stage.startsWith("prick")) return ChaliceUseTest.preparePrick(g,seat);
         if (stage.startsWith("chalice")) return ChaliceUseTest.prepare(g,seat);
         if (stage.startsWith("wear")) return WearableRingTest.prepare(g,seat,stage);
         if (stage.matches("kitbrew[01]")) return PortableAlchemyTest.prepare(g,seat,2);
@@ -209,6 +210,8 @@ public class PlayerGrowthTest extends HeadlessDungeon {
         CoopSession g=Dungeon.coop;
         int seat=stage.endsWith("1")?1:0;
         if (stage.startsWith("wealthkill")) return WearableRingTest.wealthKillPublished(g,seat);
+        if (stage.startsWith("prick")) return ChaliceUseTest.published(g,seat)
+                && g.hero(seat).belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood.class).level()==1;
         if (stage.startsWith("chalice")) return ChaliceUseTest.published(g,seat);
         if (stage.startsWith("wear")) return WearableRingTest.published(g,seat,stage);
         if (stage.matches("kitbrew[01]")) return PortableAlchemyTest.published(g,seat);
@@ -244,10 +247,10 @@ public class PlayerGrowthTest extends HeadlessDungeon {
 
     public static String signature(CoopSession g, String stage) {
         if (stage.startsWith("wealthkill")) return WearableRingTest.wealthKillSignature(g,stage.endsWith("1") ? 1 : 0);
-        if (stage.startsWith("chalice")) {
+        if (stage.startsWith("chalice") || stage.startsWith("prick")) {
             var owner=g.hero(stage.endsWith("1") ? 1 : 0);
             var item=owner.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood.class);
-            return g.ownership.identity(item)+"/"+g.ownership.owner(item)+"/"+owner.buff(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood.chaliceRegen.class).id();
+            return g.ownership.identity(item)+"/"+g.ownership.owner(item)+"/"+item.level()+"/"+owner.HP+"/"+owner.buff(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood.chaliceRegen.class).id();
         }
         if (stage.startsWith("wear")) {
             int seat=stage.endsWith("1")?1:0;

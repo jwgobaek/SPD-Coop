@@ -61,11 +61,7 @@ public class ChaliceOfBlood extends Artifact {
 	@Override
 	public ArrayList<String> actions( Hero hero ) {
 		ArrayList<String> actions = super.actions( hero );
-		if (isEquipped( hero )
-				&& level() < levelCap
-				&& !cursed
-				&& !hero.isInvulnerable(getClass())
-				&& hero.buff(MagicImmune.class) == null)
+		if (canPrick(hero))
 			actions.add(AC_PRICK);
 		return actions;
 	}
@@ -76,38 +72,17 @@ public class ChaliceOfBlood extends Artifact {
 
 		if (action.equals(AC_PRICK)){
 
-			int minDmg = minPrickDmg();
-			int maxDmg = maxPrickDmg();
-
-			int totalHeroHP = hero.HP + hero.shielding();
-
-			float deathChance = 0;
-
-			if (totalHeroHP <= maxDmg) {
-				//initial death chance is the number of results that will kill you divided by total possible results
-				//subtract 1 from hero HP as we want to include dmg == hp as a kill
-				deathChance = (maxDmg - (totalHeroHP-1)) / (float) ((maxDmg - minDmg)+1);
-				if (deathChance < 0.5f) {
-					deathChance = (float) Math.pow(2 * deathChance, 2) / 2f;
-				} else if (deathChance < 1f) {
-					deathChance = 1f - deathChance;
-					deathChance = (float) Math.pow(2 * deathChance, 2) / 2f;
-					deathChance = 1f - deathChance;
-				} else {
-					deathChance = 1;
-				}
-			}
 
 			GameScene.show(
 				new WndOptions(new ItemSprite(this),
 						Messages.titleCase(name()),
-						Messages.get(this, "prick_warn", minDmg, maxDmg, Messages.decimalFormat("#.##", 100*deathChance)),
+						prickWarning(level(), hero.HP + hero.shielding()),
 						Messages.get(this, "yes"),
 						Messages.get(this, "no")) {
 					@Override
 					protected void onSelect(int index) {
 						if (index == 0) {
-							prick(Dungeon.hero);
+							prick(hero);
 						}
 					}
 				}
@@ -116,16 +91,52 @@ public class ChaliceOfBlood extends Artifact {
 		}
 	}
 
-	private int minPrickDmg(){
-		return (int)Math.ceil(3 + 2.5f*(level()*level()));
+	public static String prickWarning(int level, int totalHeroHP) {
+		int minDmg = minPrickDmg(level);
+		int maxDmg = maxPrickDmg(level);
+
+
+		float deathChance = 0;
+
+		if (totalHeroHP <= maxDmg) {
+			//initial death chance is the number of results that will kill you divided by total possible results
+			//subtract 1 from hero HP as we want to include dmg == hp as a kill
+			deathChance = (maxDmg - (totalHeroHP-1)) / (float) ((maxDmg - minDmg)+1);
+			if (deathChance < 0.5f) {
+				deathChance = (float) Math.pow(2 * deathChance, 2) / 2f;
+			} else if (deathChance < 1f) {
+				deathChance = 1f - deathChance;
+				deathChance = (float) Math.pow(2 * deathChance, 2) / 2f;
+				deathChance = 1f - deathChance;
+			} else {
+				deathChance = 1;
+			}
+		}
+
+		return Messages.get(ChaliceOfBlood.class, "prick_warn", minDmg, maxDmg, Messages.decimalFormat("#.##", 100*deathChance));
 	}
 
-	private int maxPrickDmg(){
-		return (int)Math.floor(7 + 3.5f*(level()*level()));
+	private static int minPrickDmg(int level){
+		return (int)Math.ceil(3 + 2.5f*(level*level));
+	}
+
+	private static int maxPrickDmg(int level){
+		return (int)Math.floor(7 + 3.5f*(level*level));
+	}
+
+	public boolean prickForSeat(Hero hero) {
+		if (Dungeon.coop == null || !canPrick(hero)) return false;
+		prick(hero);
+		return true;
+	}
+
+	public boolean canPrick(Hero hero) {
+		return isEquipped(hero) && level() < levelCap && !cursed
+				&& !hero.isInvulnerable(getClass()) && hero.buff(MagicImmune.class) == null;
 	}
 
 	private void prick(Hero hero){
-		int damage = Random.NormalIntRange(minPrickDmg(), maxPrickDmg());
+		int damage = Random.NormalIntRange(minPrickDmg(level()), maxPrickDmg(level()));
 
 		//need to process on-hit effects manually
 		Earthroot.Armor armor = hero.buff(Earthroot.Armor.class);
@@ -144,13 +155,15 @@ public class ChaliceOfBlood extends Artifact {
 
 		damage -= hero.drRoll();
 
-		hero.sprite.operate( hero.pos );
-		hero.busy();
+		if (Dungeon.coop == null) {
+			hero.sprite.operate(hero.pos);
+			hero.busy();
+		}
 		hero.spend(Actor.TICK);
-		GLog.w( Messages.get(this, "onprick") );
+		if (Dungeon.coop == null) GLog.w(Messages.get(this, "onprick"));
 		if (damage <= 0){
 			damage = 1;
-		} else {
+		} else if (Dungeon.coop == null) {
 			Sample.INSTANCE.play(Assets.Sounds.CURSED);
 			hero.sprite.emitter().burst( ShadowParticle.CURSE, 4+(damage/10) );
 		}
@@ -158,12 +171,14 @@ public class ChaliceOfBlood extends Artifact {
 		hero.damage(damage, this);
 
 		if (!hero.isAlive()) {
+			if (Dungeon.coop != null) return;
 			Badges.validateDeathFromFriendlyMagic();
 			Dungeon.fail( this );
 			GLog.n( Messages.get(this, "ondeath") );
 		} else {
 			upgrade();
 			Catalog.countUse(getClass());
+			if (Dungeon.coop != null) hero.next();
 		}
 	}
 
