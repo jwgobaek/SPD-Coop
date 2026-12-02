@@ -432,12 +432,29 @@ public final class VaultPublicRoute {
             if (!Boolean.getBoolean("trial.yieldSkeleton") || view.depth < 6 || view.depth > 9
                     || view.hp*4 > view.maxHp || view.ally < 0 || !lastAllyAlive
                     || !(choice.action.equals("ATTACK") || choice.action.equals("MOVE"))) return choice;
+            int gap = dangerDistance(view, view.pos);
             boolean close = view.monsters.entrySet().stream().anyMatch(m -> m.getValue().equals("Skeleton")
-                    && view.visible(m.getKey()) && distance(view.pos, m.getKey(), view.width) <= 2);
+                    && view.visible(m.getKey()) && distance(view.pos, m.getKey(), view.width) <= 4);
             if (!close) return choice;
-            int step = retreat(view, true);
-            return step >= 0 && dangerDistance(view, step) > dangerDistance(view, view.pos)
-                    ? new Input("MOVE", step, 0) : choice;
+            int intendedGap = choice.action.equals("ATTACK") ? gap : dangerDistance(view, choice.cell);
+            if (intendedGap > gap) return choice;
+            int safest = -1, bestGap = intendedGap, bestVisits = Integer.MAX_VALUE;
+            for (int y=Math.max(0,view.pos/view.width-1); y<=Math.min(view.height-1,view.pos/view.width+1); y++)
+                for (int x=Math.max(0,view.pos%view.width-1); x<=Math.min(view.width-1,view.pos%view.width+1); x++) {
+                int cell=y*view.width+x;
+                if (cell==view.pos) continue;
+                int tile = view.terrain(cell);
+                if (!view.visible(cell) || tile < 0 || (Terrain.flags[tile] & Terrain.PASSABLE) == 0
+                        || cell == view.ally || blocked.contains(cell) || view.monsters.containsKey(cell)
+                        || view.source.rows.containsKey("aim"+cell) || view.source.rows.containsKey("trap"+cell)) continue;
+                int distance = dangerDistance(view, cell), count = visits.getOrDefault(cell, 0);
+                if (distance > intendedGap && (distance > bestGap || distance == bestGap && count < bestVisits)) {
+                    safest = cell;
+                    bestGap = distance;
+                    bestVisits = count;
+                }
+            }
+            return safest >= 0 ? new Input("MOVE", safest, 0) : choice;
         }
 
         Input seekClericSupplies(PublicDungeon view, Input choice) {
