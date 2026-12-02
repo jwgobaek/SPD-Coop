@@ -1,0 +1,43 @@
+# 비공개 캠페인 및 QA 재생
+
+필요한 자료는 두 비공개 아카이브, 해당 SHA-256, 게임·안내기 리비전, JDK 및 프로젝트의 Gradle 의존성이다. 새 환경에서 두 아카이브를 먼저 읽어 모든 멤버를 확인한다. 개인 방 데이터나 인증 및 서명 비밀은 필요하지 않다.
+
+```sh
+python3 scripts/archive-qa-evidence.py verify "$BASELINE_ARCHIVE"
+python3 scripts/archive-qa-evidence.py verify "$TRIAL_ARCHIVE"
+```
+
+보관 목록의 파일명·종류를 확인하고 두 자료를 서로 다른 빈 비공개 디렉터리에 풀어 BASE와 TRIAL로 지정한다. 아래 예시는 게임·안내기 버전이 같은 434입력 표본이다. 최근 도구 체크아웃과 당시 엔진 체크아웃은 각자 보존한다. QA_ENGINE·RESULT_DIR는 새 경로다. 재생에는 부모 번들과 입력 목록이 필요하며 결과 번들을 부모로 사용하면 검사가 실패한다.
+
+```sh
+tools_dir=$(pwd)
+git worktree add --detach "$QA_ENGINE" bc8b917386d7ac06d0f177cfbbbfbc33fb937cbc
+cd "$QA_ENGINE"
+cp_runtime=$(./gradlew -q -I "$tools_dir/scripts/test-classpath.gradle" :core:coopTestClasspath | tail -1)
+mkdir -m 700 "$RESULT_DIR"
+python3 scripts/campaign-checkpoint.py replay "$cp_runtime" \
+  "$BASE/campaign/normal-1105-depth6.bundle" "$TRIAL/campaign/stable-shop434" \
+  "$RESULT_DIR/replayed.bundle"
+sha256sum "$RESULT_DIR/replayed.bundle" "$TRIAL/campaign/stable-shop434/checkpoint.bundle"
+```
+
+재생 도구는 고정 버전의 안내기와 원본 엔진을 사용한다. 압축된 바이트까지 검증하려면 두 sha256sum 결과를 비교한다. 434입력 표본 두 파일의 기대 SHA-256은 `222a4b95e7a89c6bc44a78afd3891c5670cef5709f7f99ea1e70e0cfd574fb4f`이다. 성직자 구입 분기는 같은 부모와 `campaign/cleric-recovery` 입력에서 `--prefix 141`로 복원한다. 기록기 `record`는 새 디렉터리에 원본 시드, 역할, 정책, 게임·안내기 커밋, 안내기 소스 해시, 입력/영수증, 파일·정규화 해시를 남긴다. 이전 실행에서 정확한 입력이나 생성 빌드가 빠진 자료는 이력에 그 한계를 함께 기록한다.
+
+현 엔진의 회귀에는 새 체크아웃에서 주 소스와 모든 시험을 컴파일한다. JUnit XML은 실제 전체 실행에서 수집한다. 별도 검증 도구는 아래처럼 임시 클래스 디렉터리로 컴파일한다. READERS는 새 디렉터리, TRIAL은 앞에서 해제한 비공개 QA 자료 디렉터리다.
+
+```sh
+cd "$tools_dir"
+cp_runtime=$(./gradlew -q -I scripts/test-classpath.gradle :core:coopTestClasspath | tail -1)
+python3 scripts/verify-prison-content-recovery.py "$cp_runtime"
+mkdir -m 700 "$READERS"
+javac -cp "$cp_runtime" -d "$READERS" scripts/verification/{ArchivedGrowthReader,DeathlessMigration}.java
+cd core/src/main/assets
+for schema in {21..28}; do
+  for seat in 0 1; do
+    java -cp "$READERS:$cp_runtime" com.shatteredpixel.shatteredpixeldungeon.ArchivedGrowthReader \
+      "$schema" "$seat" "$TRIAL/cloud/previous-writers/schema-$schema-seat-$seat.bundle"
+  done
+done
+```
+
+Cloud 빌드 이후 인스턴스 교체를 거친 비공개 저장소 복원은 승인된 별도 목적지가 준비됐을 때 같은 절차로 확인한다.

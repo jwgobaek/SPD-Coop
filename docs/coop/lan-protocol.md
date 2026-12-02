@@ -1,5 +1,9 @@
 # LAN 프로토콜 v1 및 로비
 
+## SYNC50
+
+기존 LAN v1의 인증·버전·영수증 흐름으로 PRICK, SNACK, 소검의 WEAPON_ABILITY 및 대지 기억을 실행한다. 공개 힌트와 물리적 핸들의 의미는 [게임 동기화 명세](state-sync.md)에 기록했다.
+
 ## SYNC41 세 재료와 좌석별 공개 상태
 
 LAN v1의 HELLO 후 `MODE SYNC41`로 협상한다. 세 재료의 물품 필드와 기존 단일 핸들, 감정 전 투영 및 유료 조합의 영수증 형식은 게임 동기화 규약에 기록했다. [SYNC41 행동 및 공개 필드](state-sync.md)
