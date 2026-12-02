@@ -466,6 +466,8 @@ public final class VaultPublicRoute {
             if (!fields[3].equals("1") || Integer.parseInt(fields[1])>gold
                     || rejectedItems.contains(Long.parseLong(fields[0]))) return 0;
             int sprite=Integer.parseInt(view.source.rows.get("sale"+cell));
+            if (sprite==ItemSpriteSheet.ANKH && Boolean.getBoolean("trial.clericAnkh")
+                    && !view.heroClass.equals("CLERIC") && !"DEAD".equals(view.source.rows.get("allylife"))) return 0;
             if (sprite==ItemSpriteSheet.ANKH && view.belongings.stream().noneMatch(i -> i.sprite==sprite)) return 500;
             if ((sprite==ItemSpriteSheet.RATION || sprite==ItemSpriteSheet.OVERPRICED)
                     && view.belongings.stream().noneMatch(i -> view.actions(i).contains("EAT"))) return 400;

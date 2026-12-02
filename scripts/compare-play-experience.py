@@ -42,6 +42,7 @@ parser.add_argument('--resume-game', type=Path, help='Read a matching isolated n
 trace=parser.add_mutually_exclusive_group()
 trace.add_argument('--record-inputs',type=Path, help='Write every submitted public action and receipt, including stair consent, in a new TSV.')
 trace.add_argument('--replay-inputs',type=Path, help='Submit the recorded actions in order, stopping at the request budget.')
+parser.add_argument('--cleric-ankh',action='store_true',help='Leave the first visible shop ankh for the cleric while both seats remain alive.')
 parser.add_argument('--guard-cleric',action='store_true',help='Prioritize a visible shop for the cleric and reserve tome charges for adjacent wounded encounters.')
 args=parser.parse_args()
 if (args.record_inputs or args.replay_inputs) and (len(args.seeds)!=1 or args.policies!=['last'] or not args.save_game):
@@ -67,6 +68,8 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.recordInputs='+str(args.record_inputs.resolve()))
     if args.replay_inputs:
         guide_options.append('-Dtrial.replayInputs='+str(args.replay_inputs.resolve()))
+    if args.cleric_ankh:
+        guide_options.append('-Dtrial.clericAnkh=true')
     if args.guard_cleric:
         guide_options.append('-Dtrial.guardCleric=true')
     if args.stair_strategy is not None:
