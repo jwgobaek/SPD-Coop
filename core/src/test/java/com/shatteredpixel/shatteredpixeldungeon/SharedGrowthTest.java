@@ -905,14 +905,19 @@ public class SharedGrowthTest extends HeadlessDungeon {
                 missiles.quantity(45);
                 assertTrue(missiles.collect(hero.belongings.backpack));
                 game.ownership.claim(missiles,game.player(seat));
-                for (int i=0;i<40 && !observed;i++) {
-                    SewerBeeTest.offer(game,seat);
-                    assertTrue(CoopFloorsTest.step(game,CoopSession.Action.THROW,rat.pos,hero.belongings.getItem(ThrowingStone.class)));
-                    observed=effect==0 ? rat.buff(Chill.class)!=null : effect==1 ? rat.buff(Burning.class)!=null : hero.buff(Blocking.BlockBuff.class)!=null;
-                    assertNull(hero.buff(Crystal.CrystalRepair.class));
-                    assertNull(game.hero(1-seat).buff(Blocking.BlockBuff.class));
+                com.watabou.utils.Random.pushGenerator(572L + 10L * seat + effect);
+                try {
+                    for (int i=0;i<40 && !observed;i++) {
+                        SewerBeeTest.offer(game,seat);
+                        assertTrue(CoopFloorsTest.step(game,CoopSession.Action.THROW,rat.pos,hero.belongings.getItem(ThrowingStone.class)));
+                        observed=effect==0 ? rat.buff(Chill.class)!=null : effect==1 ? rat.buff(Burning.class)!=null : hero.buff(Blocking.BlockBuff.class)!=null;
+                        assertNull(hero.buff(Crystal.CrystalRepair.class));
+                        assertNull(game.hero(1-seat).buff(Blocking.BlockBuff.class));
+                    }
+                } finally {
+                    com.watabou.utils.Random.popGenerator();
                 }
-                assertEquals(!immune,observed);
+                assertEquals("seat="+seat+" effect="+effect+" immune="+immune,!immune,observed);
             }
         }
     }

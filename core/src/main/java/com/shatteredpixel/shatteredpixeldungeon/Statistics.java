@@ -176,7 +176,9 @@ public class Statistics {
 		bundle.put( PIRANHAS,	piranhasKilled );
 		bundle.put(HAZARD_ASSISTS, hazardAssistedKills);
 		bundle.put( ANKHS,		ankhsUsed );
-		bundle.put( ITEM_TYPES_DISCOVERED, itemTypesDiscovered.toArray(new Class<?>[0]) );
+		Class<?>[] discovered = itemTypesDiscovered.toArray(new Class<?>[0]);
+		if (Dungeon.coop != null) Arrays.sort(discovered, java.util.Comparator.comparing(Class::getName));
+		bundle.put( ITEM_TYPES_DISCOVERED, discovered );
 
 		bundle.put( PROG_SCORE,  progressScore );
 		bundle.put( ITEM_VAL,    heldItemValue );

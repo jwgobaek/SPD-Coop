@@ -498,7 +498,14 @@ public abstract class Level implements Bundlable {
 		bundle.put( CUSTOM_TILES, customTiles );
 		bundle.put( CUSTOM_TERRAIN, customTerrain);
 		bundle.put( CUSTOM_WALLS, customWalls );
-		bundle.put( MOBS, mobs );
+		if (Dungeon.coop != null) {
+			// Active co-op mobs already have scheduler IDs. Keep the live set and Actor order untouched.
+			ArrayList<Mob> ordered = new ArrayList<>(mobs);
+			ordered.sort(java.util.Comparator.comparingInt(mob -> mob.pos));
+			bundle.put(MOBS, ordered);
+		} else {
+			bundle.put(MOBS, mobs);
+		}
 		bundle.put( BLOBS, blobs.values() );
 		bundle.put( FEELING, feeling );
 		bundle.put( "mobs_to_spawn", mobsToSpawn.toArray(new Class[0]));

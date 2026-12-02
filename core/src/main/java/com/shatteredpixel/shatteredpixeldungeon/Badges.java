@@ -316,6 +316,7 @@ public class Badges {
 		for (Badge badge:badges) {
 			names[count++] = badge.name();
 		}
+		if (Dungeon.coop != null) java.util.Arrays.sort(names);
 		bundle.put( BADGES, names );
 	}
 	
