@@ -199,6 +199,11 @@ final class SeatProjection {
                     if (mask != 0) rows.put("z"+cell, Integer.toString(mask));
                 }
             }
+            if (Dungeon.depth==5 && Dungeon.branch==0) {
+                int wornKeys=com.shatteredpixel.shatteredpixeldungeon.journal.Notes.keyCount(
+                        new com.shatteredpixel.shatteredpixeldungeon.items.keys.WornKey(Dungeon.depth));
+                if (wornKeys>0) rows.put("wornkeys",Integer.toString(wornKeys));
+            }
             rows.put("keys",Integer.toString(com.shatteredpixel.shatteredpixeldungeon.journal.Notes.keyCount(
                     new com.shatteredpixel.shatteredpixeldungeon.items.keys.IronKey(Dungeon.depth))));
             rows.put("width",Integer.toString(level.width()));

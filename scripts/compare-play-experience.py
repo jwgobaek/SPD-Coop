@@ -19,6 +19,7 @@ parser.add_argument('--stair-strategy', choices=('scout', 'wait', 'meet'),
 parser.add_argument('--avoid-outnumbered', action='store_true',
                     help='Withdraw from multiple visible nearby enemies when hurt and separated.')
 parser.add_argument('--defensive-pair', action='store_true', help='Conserve the last cloak charge and keep the follower near its last directly observed partner.')
+parser.add_argument('--fight-from-water', action='store_true', help='Fight visible Goo from shallow water and bless the cleric’s weapon when possible.')
 parser.add_argument('--wash-ooze', action='store_true', help='Use visible adjacent water to clear the original ooze status during the sewer boss fight.')
 parser.add_argument('--camp-goo', action='store_true', help='Spend up to 60 safe turns per seat recovering together before the sewer boss.')
 parser.add_argument('--lure-goo', action='store_true', help='Draw visible Goo off healing water before returning to melee.')
@@ -61,6 +62,8 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.avoidOutnumbered=true')
     if args.defensive_pair:
         guide_options.append('-Dtrial.defensivePair=true')
+    if args.fight_from_water:
+        guide_options.extend(('-Dtrial.fightFromWater=true', '-Dtrial.faceGoo=true'))
     if args.wash_ooze:
         guide_options.append('-Dtrial.washOoze=true')
     if args.camp_goo:

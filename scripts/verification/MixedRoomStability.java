@@ -86,6 +86,8 @@ public final class MixedRoomStability {
             "wall0","wall1","warpwraith0","warpwraith1","hornhit0","hornhit1","cloakring0","cloakring1",
             "packedcloak0","packedcloak1","bookward0","bookward1","spark0","monkfocus1","poisontip0","elestrike1","food","dart","floor","mine"};
 
+    static final String[] RING_EFFECTS = {"weararcana0","wearelements1","wearforce0","wearaim1","wearwealth0",
+            "kitbrew0","healing","floor","mine","trinityspirithistory1","wardhold0","seedbrew1"};
     static final String[] SUMMONS_AND_RINGS = {"earthhold0","wardhold1","earthfree1","wardfree0",
             "ringenergy","ringaccuracy","kitbrew0","kitvision1","visiondrink1","healing","floor","mine",
             "trinityspirithistory0","trinityspirithistory1"};
@@ -445,6 +447,7 @@ public final class MixedRoomStability {
                 if (Boolean.getBoolean("stability.originalItems")) stage = ORIGINAL_ITEMS[i % ORIGINAL_ITEMS.length];
                 if (Boolean.getBoolean("stability.stasisWarp")) stage = STASIS_WARP[i % STASIS_WARP.length];
                 if (Boolean.getBoolean("stability.paidRace")) stage = "paired-exotic"+(i%2);
+                if (Boolean.getBoolean("stability.ringEffects")) stage=RING_EFFECTS[i % RING_EFFECTS.length];
                 if (Boolean.getBoolean("stability.poweredSummons")) stage=SUMMONS_AND_RINGS[i % SUMMONS_AND_RINGS.length];
                 if (Boolean.getBoolean("stability.wandGarden")) stage = WAND_GARDEN[i % WAND_GARDEN.length];
                 if (Boolean.getBoolean("stability.earthAlchemy")) stage = EARTH_ALCHEMY[i % EARTH_ALCHEMY.length];

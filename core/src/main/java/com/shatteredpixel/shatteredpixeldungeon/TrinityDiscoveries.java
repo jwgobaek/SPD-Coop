@@ -7,6 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Swiftness;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfHaste;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfMight;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfAccuracy;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfEvasion;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfEnergy;
@@ -47,7 +48,8 @@ public final class TrinityDiscoveries {
         EVASION(-116, Talent.SPIRIT_FORM, RingOfEvasion.class),
         ENERGY(-117, Talent.SPIRIT_FORM, RingOfEnergy.class),
         FUROR(-118, Talent.SPIRIT_FORM, RingOfFuror.class),
-        TENACITY(-119, Talent.SPIRIT_FORM, RingOfTenacity.class);
+        TENACITY(-119, Talent.SPIRIT_FORM, RingOfTenacity.class),
+        MIGHT(-120, Talent.SPIRIT_FORM, RingOfMight.class);
 
         public final int target;
         public final Talent form;

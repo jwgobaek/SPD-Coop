@@ -60,7 +60,7 @@ public abstract class AllyBuff extends Buff {
 		Buff.affect(enemy, buffCls);
 
 		if (enemy.buff(buffCls) != null && wasEnemy){
-			enemy.rollToDropLoot();
+			enemy.rollConversionLoot(hero);
 
 			Statistics.enemiesSlain++;
 			Badges.validateMonstersSlain();

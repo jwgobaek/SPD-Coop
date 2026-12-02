@@ -1142,6 +1142,17 @@ public abstract class Mob extends Char {
 		}
 	}
 
+	/** A converted enemy pays its normal loot once, for the hero who converted it. */
+	public final void rollConversionLoot(Hero caster) {
+		Hero previous = rewardOwner;
+		rewardOwner = caster;
+		try {
+			rollToDropLoot();
+		} finally {
+			rewardOwner = previous;
+		}
+	}
+
 	protected final Hero lootOwner() {
 		return rewardOwner == null ? Dungeon.hero : rewardOwner;
 	}
@@ -1150,7 +1161,7 @@ public abstract class Mob extends Char {
 		Hero owner = lootOwner();
 		float lootChance = this.lootChance;
 
-		float dropBonus = RingOfWealth.dropChanceMultiplier( owner );
+		float dropBonus = Dungeon.coop == null || rewardOwner != null ? RingOfWealth.dropChanceMultiplier(owner) : 1f;
 
 		Talent.BountyHunterTracker bhTracker = owner.buff(Talent.BountyHunterTracker.class);
 		if (bhTracker != null){
@@ -1183,14 +1194,14 @@ public abstract class Mob extends Char {
 		}
 		
 		//ring of wealth logic
-		if (Ring.getBuffedBonus(owner, RingOfWealth.Wealth.class) > 0) {
+		if ((Dungeon.coop == null || rewardOwner != null) && Ring.getBuffedBonus(owner, RingOfWealth.Wealth.class) > 0) {
 			int rolls = 1;
 			if (properties.contains(Property.BOSS)) rolls = 15;
 			else if (properties.contains(Property.MINIBOSS)) rolls = 5;
 			ArrayList<Item> bonus = RingOfWealth.tryForBonusDrop(owner, rolls);
 			if (bonus != null && !bonus.isEmpty()) {
-				for (Item b : bonus) Dungeon.level.drop(b, pos).sprite.drop();
-				RingOfWealth.showFlareForBonusDrop(sprite);
+				for (Item b : bonus) Dungeon.level.drop(b, pos).animateDrop();
+				if (Dungeon.coop == null) RingOfWealth.showFlareForBonusDrop(sprite);
 			}
 		}
 		

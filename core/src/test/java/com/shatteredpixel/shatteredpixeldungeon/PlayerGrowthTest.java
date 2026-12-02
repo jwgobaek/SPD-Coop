@@ -170,6 +170,7 @@ public class PlayerGrowthTest extends HeadlessDungeon {
     // Replay the same public investment or mask choice through two authenticated TCP clients.
     public static StagedInput stage(CoopSession g,String stage) {
         int seat=stage.endsWith("1")?1:0;
+        if (stage.startsWith("wear")) return WearableRingTest.prepare(g,seat,stage);
         if (stage.matches("kitbrew[01]")) return PortableAlchemyTest.prepare(g,seat,2);
         if (stage.matches("kit(stones|seeds|vision)[01]")) return PortableAlchemyTest.prepareRecipe(g, seat, 2, stage.substring(0, stage.length()-1));
         if (stage.matches("(earth|ward)(hold|free)[01]")) return PoweredWandSummonTest.prepare(g,seat,stage);
@@ -205,6 +206,7 @@ public class PlayerGrowthTest extends HeadlessDungeon {
     public static boolean published(String stage) {
         CoopSession g=Dungeon.coop;
         int seat=stage.endsWith("1")?1:0;
+        if (stage.startsWith("wear")) return WearableRingTest.published(g,seat,stage);
         if (stage.matches("kitbrew[01]")) return PortableAlchemyTest.published(g,seat);
         if (stage.matches("kit(stones|seeds|vision)[01]")) return PortableAlchemyTest.recipePublished(g, seat, stage.substring(0, stage.length()-1));
         if (stage.matches("(earth|ward)(hold|free)[01]")) return PoweredWandSummonTest.published(g,seat,stage);
@@ -237,6 +239,11 @@ public class PlayerGrowthTest extends HeadlessDungeon {
     }
 
     public static String signature(CoopSession g, String stage) {
+        if (stage.startsWith("wear")) {
+            int seat=stage.endsWith("1")?1:0;
+            var ring=g.hero(seat).belongings.ring();
+            return g.turn()+"/"+g.ownership.identity(ring)+"/"+g.ownership.owner(ring)+"/"+ring.level();
+        }
         if (stage.matches("gaswait[01]")) return CorrosionAttributionTest.gasSignature(g, stage.endsWith("1") ? 1 : 0);
         return (stage.startsWith("scroll") || stage.startsWith("eagleview") ? EnchantScrollTest.signature(g,stage.charAt(stage.length()-1)-'0')+"/" : "") + g.turn()+"/"+g.hero(0).subClass+"/"+g.hero(1).subClass+"/"+
                 g.hero(0).pointsInTalent(first(g.hero(0)))+"/"+g.hero(1).pointsInTalent(first(g.hero(1)))+"/"+

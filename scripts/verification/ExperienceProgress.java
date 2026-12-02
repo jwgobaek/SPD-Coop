@@ -141,7 +141,9 @@ public final class ExperienceProgress {
                     }
                 }
                 if (v.offered && Boolean.getBoolean("trial.campaignGuide") && v.heroClass.equals("ROGUE")
-                        && (input.action.equals("ATTACK") || input.action.equals("THROW"))) {
+                        && (input.action.equals("ATTACK") || input.action.equals("THROW"))
+                        && !(Boolean.getBoolean("trial.fightFromWater") && v.depth==5
+                        && input.action.equals("THROW") && v.monsters.containsValue("Goo"))) {
                     for (PublicDungeon.Loot cloak : v.belongings) {
                         if (v.actions(cloak).contains("CLOAK") && cloak.charges>0
                                 && (!defensivePair || cloak.charges>1 || v.hp*3<=v.maxHp*2)
@@ -164,7 +166,7 @@ public final class ExperienceProgress {
                 input=guides[seat].selectSwarmOpponent(v,input);
                 input=guides[seat].approachBossTogether(v,seat,input);
                 input=guides[seat].respondToVisibleGoo(v,input);
-                if (v.stair>=0 && v.terrain(v.stair)==Terrain.EXIT) {
+                if (v.stair>=0 && VaultPublicRoute.Guide.downstairs(v.terrain(v.stair))) {
                     PublicDungeon other=view(clients[1-seat],room,1-seat);
                     if (!v.consent && other.stair==v.stair) {
                         String consent=send(room,other,1-seat,game.player(1-seat),++seq[1-seat],new VaultPublicRoute.Input("CONSENT",other.stair,0));

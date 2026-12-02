@@ -132,18 +132,18 @@ public class SpiritForm extends ClericSpell {
 		}
 
 		public void setEffect(Bundlable effect){
+			boolean replacingMight = this.effect instanceof RingOfMight;
 			this.effect = effect;
-			if (effect instanceof RingOfMight){
-				((Ring) effect).level(Dungeon.coop!=null && target instanceof Hero ? ((Hero)target).pointsInTalent(Talent.SPIRIT_FORM) : ringLevel());
-				Dungeon.hero.updateHT( false );
+			if ((replacingMight || effect instanceof RingOfMight) && target instanceof Hero){
+				((Hero)target).updateHT(false);
 			}
 		}
 
 		@Override
 		public void detach() {
 			super.detach();
-			if (effect instanceof RingOfMight){
-				Dungeon.hero.updateHT( false );
+			if (effect instanceof RingOfMight && target instanceof Hero){
+				((Hero)target).updateHT(false);
 			}
 		}
 

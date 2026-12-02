@@ -66,6 +66,11 @@ import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfMight;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfAccuracy;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfEvasion;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfArcana;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfElements;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfForce;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfSharpshooting;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfWealth;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfFuror;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfEnergy;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfTenacity;
@@ -266,7 +271,9 @@ public final class CoopSession implements AutoCloseable {
     public static boolean supportedWearableRing(Item item) {
         return item instanceof RingOfHaste || item instanceof RingOfMight || item instanceof RingOfAccuracy
                 || item instanceof RingOfEvasion || item instanceof RingOfFuror
-                || item instanceof RingOfEnergy || item instanceof RingOfTenacity;
+                || item instanceof RingOfEnergy || item instanceof RingOfTenacity || item instanceof RingOfArcana
+                || item instanceof RingOfElements || item instanceof RingOfForce
+                || item instanceof RingOfSharpshooting || item instanceof RingOfWealth;
     }
 
     public static boolean ownedPowerTarget(Hero owner, Char ally) {

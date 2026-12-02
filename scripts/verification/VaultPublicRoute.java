@@ -95,7 +95,7 @@ public final class VaultPublicRoute {
         }
         static boolean hostile(String kind) {
             return !(kind.equals("VaultLaser") || kind.equals("VaultSentry") || kind.equals("VaultMirror") ||
-                    kind.equals("VaultTokenDoor") || kind.equals("Ghost") || kind.equals("Shopkeeper") || kind.equals("Sheep"));
+                    kind.equals("VaultTokenDoor") || kind.equals("RatKing") || kind.equals("Ghost") || kind.equals("Shopkeeper") || kind.equals("Sheep"));
         }
         private int dangerDistance(PublicDungeon v,int cell) {
             int closest=v.width+v.height;
@@ -139,6 +139,10 @@ public final class VaultPublicRoute {
             }
             return false;
         }
+        static boolean downstairs(int tile) {
+            return tile==Terrain.EXIT || tile==Terrain.UNLOCKED_EXIT;
+        }
+
         boolean isolatedAndOutnumbered(PublicDungeon v) {
             if (Boolean.getBoolean("trial.defensivePair") && v.hp*2<=v.maxHp && dangerDistance(v,v.pos)<=2
                     && (v.ally<0 || !lastAllyAlive || distance(v.pos,v.ally,v.width)>2)) return true;
@@ -166,6 +170,20 @@ public final class VaultPublicRoute {
                 boolean lure = Boolean.getBoolean("trial.lureGoo") && view.terrain(boss)==Terrain.WATER;
                 boolean screen = Boolean.getBoolean("trial.screenWounded") && view.hp*2<view.maxHp
                         && view.ally>=0 && lastAllyAlive && view.visible(view.ally);
+                boolean waterFight = Boolean.getBoolean("trial.fightFromWater");
+                if (waterFight && choice.action.equals("GUIDING_LIGHT") && !charging
+                        && view.belongings.stream().anyMatch(it -> it.id==choice.item && it.charges>=2)
+                        && view.source.rows.entrySet().stream().noneMatch(e -> e.getKey().matches("b[0-9]+")
+                        && e.getValue().startsWith(BuffIndicator.HOLY_WEAPON+","))) {
+                    return new Input("HOLY_WEAPON",view.pos,choice.item);
+                }
+                if (waterFight && !charging && view.ally<0 && view.terrain(view.pos)==Terrain.WATER
+                        && view.terrain(boss)!=Terrain.WATER && current==2 && choice.action.equals("MOVE"))
+                    return new Input("WAIT",view.pos,0);
+                if (waterFight && charging && current<=2 && "2".equals(view.source.rows.get("charge"+boss))) {
+                    int escape=escapeGoo(view,boss);
+                    if (escape>=0) return new Input("MOVE",escape,0);
+                }
                 boolean withdraw = charging || lure || screen;
                 if (Boolean.getBoolean("trial.washOoze") && view.terrain(view.pos)!=Terrain.WATER
                         && view.source.rows.entrySet().stream().anyMatch(e -> e.getKey().matches("b[0-9]+")
@@ -205,7 +223,7 @@ public final class VaultPublicRoute {
                     int value=(withdraw ? 20 : -20)*gap;
                     if (screen) value-=12*distance(cell,view.ally,view.width);
                     if (view.ally>=0) value-=distance(cell,view.ally,view.width);
-                    if (tile==Terrain.WATER) value-=lure ? 8 : 1;
+                    if (tile==Terrain.WATER) value+=waterFight ? 12 : lure ? -8 : -1;
                     if (value>score) { score=value; best=cell; }
                 }
                 if (best>=0) return new Input("MOVE",best,0);
@@ -215,7 +233,64 @@ public final class VaultPublicRoute {
             return choice;
         }
 
+        private boolean openStep(PublicDungeon view,int cell) {
+            int tile=view.terrain(cell);
+            return view.visible(cell) && tile>=0 && (Terrain.flags[tile]&Terrain.PASSABLE)!=0
+                    && cell!=view.ally && !view.monsters.containsKey(cell) && !blocked.contains(cell)
+                    && !view.source.rows.containsKey("aim"+cell) && !view.source.rows.containsKey("trap"+cell);
+        }
+
+        private int escapeGoo(PublicDungeon view,int boss) {
+            int best=-1, bestScore=Integer.MIN_VALUE;
+            for (int y=Math.max(0,view.pos/view.width-1); y<=Math.min(view.height-1,view.pos/view.width+1); y++) {
+                for (int x=Math.max(0,view.pos%view.width-1); x<=Math.min(view.width-1,view.pos%view.width+1); x++) {
+                    int step=y*view.width+x;
+                    if (step==view.pos || !openStep(view,step)) continue;
+                    int gap=distance(step,boss,view.width);
+                    int score=gap>2 ? 100 : 0;
+                    // Two players retreating through the same passage need different escape squares.
+                    // Score the number of visible second steps outside the advertised attack radius.
+                    for (int yy=Math.max(0,y-1); yy<=Math.min(view.height-1,y+1); yy++) {
+                        for (int xx=Math.max(0,x-1); xx<=Math.min(view.width-1,x+1); xx++) {
+                            int next=yy*view.width+xx;
+                            if (next!=step && distance(next,boss,view.width)>2 && openStep(view,next)) score+=5;
+                        }
+                    }
+                    score+=gap*2;
+                    if (view.terrain(step)==Terrain.WATER) score++;
+                    if (score>bestScore) { bestScore=score; best=step; }
+                }
+            }
+            return best;
+        }
+
+        private int stepToLastPartner(PublicDungeon view) {
+            int best=-1, closest=distance(view.pos,lastAlly,view.width);
+            for (int dy=-1;dy<=1;dy++) for (int dx=-1;dx<=1;dx++) {
+                int x=view.pos%view.width+dx, y=view.pos/view.width+dy;
+                if (x<0 || x>=view.width || y<0 || y>=view.height) continue;
+                int cell=y*view.width+x, tile=view.terrain(cell);
+                if (cell==view.ally || !view.visible(cell) || tile<0 || (Terrain.flags[tile]&Terrain.PASSABLE)==0
+                        || blocked.contains(cell) || view.monsters.containsKey(cell)
+                        || view.source.rows.containsKey("trap"+cell) || view.source.rows.containsKey("aim"+cell)) continue;
+                int gap=distance(cell,lastAlly,view.width);
+                if (gap<closest) { closest=gap; best=cell; }
+            }
+            return best;
+        }
+
         Input approachBossTogether(PublicDungeon view, int seat, Input choice) {
+            if (Boolean.getBoolean("trial.fightFromWater") && view.depth==5 && lastAllyAlive
+                    && knownExit<0 && view.monsters.isEmpty() && lastAlly>=0
+                    && (choice.action.equals("MOVE") || choice.action.equals("SEARCH") || choice.action.equals("WAIT"))) {
+                int gap=distance(view.pos,lastAlly,view.width);
+                if (seat==1 && missingTurns<=6) {
+                    if (view.ally>=0 && gap<=1) return new Input("WAIT",view.pos,0);
+                    int step=stepToLastPartner(view);
+                    if (step>=0) return new Input("MOVE",step,0);
+                }
+                if (seat==0 && missingTurns<=3 && (view.ally<0 || gap>1)) return new Input("WAIT",view.pos,0);
+            }
             if (!Boolean.getBoolean("trial.approachTogether") || view.depth!=5
                     || !choice.action.equals("MOVE") || view.ally<0 || !lastAllyAlive
                     || !view.visible(view.ally) || !view.monsters.isEmpty()) return choice;
@@ -584,6 +659,13 @@ public final class VaultPublicRoute {
                     return new Input("WAIT",0,0);
                 }
             }
+            boolean hasWornKey=v.depth==5 && v.branch==0 && v.source.rows.containsKey("wornkeys");
+            if (hasWornKey) {
+                for (int cell=0;cell<v.width*v.height;cell++) {
+                    if (v.visible(cell) && adjacent(cell,v.pos,v.width) && v.terrain(cell)==Terrain.LOCKED_EXIT)
+                        return new Input("UNLOCK",cell,0);
+                }
+            }
             PublicDungeon.Loot feet = v.floor.get(v.pos);
             if (crossing && !v.monsters.isEmpty() && (v.hp*2 < v.maxHp || returning)) feet = null;
             if (feet!=null && !(feet.sprite==com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.DEWDROP && v.hp==v.maxHp) && !rejectedItems.contains(feet.id) && !v.chest(v.pos)) return new Input("PICK_UP",v.pos,feet.id);
@@ -643,11 +725,11 @@ public final class VaultPublicRoute {
             if (lookingForPartner) scoutingTurns--;
             if ((!seekStairs || knownExit<0) && investigateWalls(v)) return new Input("SEARCH",v.pos,0);
             boolean avoidBacktrack = crossing && holdDirection > 0 && !returning && exposedTo(v, v.pos) == 0;
-            if (!seekStairs && campaignGuide && v.branch==0 && v.terrain(v.pos)==Terrain.EXIT && exitWaits<3) {
+            if (!seekStairs && campaignGuide && v.branch==0 && downstairs(v.terrain(v.pos)) && exitWaits<3) {
                 exitWaits++;
                 return new Input("WAIT",v.pos,0);
             }
-            if (v.terrain(v.pos)!=Terrain.EXIT) exitWaits=0;
+            if (!downstairs(v.terrain(v.pos))) exitWaits=0;
             int n=v.width*v.height;
             int[] first=new int[n], dist=new int[n], queue=new int[n];
             Arrays.fill(first,-1); queue[0]=v.pos; first[v.pos]=v.pos;
@@ -666,8 +748,18 @@ public final class VaultPublicRoute {
                     if (at==v.pos && !v.visible(c)) continue;
                     dist[c]=dist[at]+1; first[c]=at==v.pos?c:first[at]; queue[tail++]=c;
                     int value=-3*dist[c] - 20*visits.getOrDefault(c,0) - 10*visits.getOrDefault(first[c],0);
+                    if (v.depth==5 && v.branch==0) {
+                        PublicDungeon.Loot visibleItem=v.floor.get(c);
+                        if (visibleItem!=null && visibleItem.sprite==com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.WORN_KEY
+                                && !rejectedItems.contains(visibleItem.id)) value+=2500;
+                        if (hasWornKey) {
+                            for (int yy=Math.max(y-1,0);yy<=Math.min(v.height-1,y+1);yy++)
+                                for (int xx=Math.max(x-1,0);xx<=Math.min(v.width-1,x+1);xx++)
+                                    if (v.terrain(yy*v.width+xx)==Terrain.LOCKED_EXIT) value+=2500;
+                        }
+                    }
                     boolean frontier=false;
-                    if (tile==Terrain.EXIT) knownExit=c;
+                    if (downstairs(tile)) knownExit=c;
                     for (int neighbor : new int[]{c-1,c+1,c-v.width,c+v.width}) {
                         if (neighbor>=0 && neighbor<n && v.terrain(neighbor)<0) { value+=8; frontier=true; }
                     }
@@ -678,8 +770,8 @@ public final class VaultPublicRoute {
                     }
                     if (exposedParty && rememberedExposure(v,first[c])>0) value-=170;
                     if (exposedParty && v.ally>=0 && first[c]==v.ally) continue;
-                    if (!lookingForPartner && v.branch==0 && tile==Terrain.EXIT) value+=campaignGuide ? 600 : 220;
-                    if (campaignGuide && v.branch==0 && v.ally>=0 && v.terrain(v.ally)==Terrain.EXIT
+                    if (!lookingForPartner && v.branch==0 && downstairs(tile)) value+=campaignGuide ? 600 : 220;
+                    if (campaignGuide && v.branch==0 && v.ally>=0 && downstairs(v.terrain(v.ally))
                             && adjacent(c,v.ally,v.width)) value+=600;
                     if (v.ally>=0) value-=2*Math.max(Math.abs(c%v.width-v.ally%v.width), Math.abs(c/v.width-v.ally/v.width));
                     if (team && lastAlly>=0) value-=8*Math.max(0,distance(c,lastAlly,v.width)-3);
