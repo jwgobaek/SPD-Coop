@@ -74,7 +74,8 @@ public class CoopScene extends PixelScene {
                 showSpells(view,item);
                 break;
             case "WEAPON_ABILITY":
-                if (item.sprite==ItemSpriteSheet.RAPIER) {
+                if (item.sprite==ItemSpriteSheet.RAPIER || item.sprite==ItemSpriteSheet.WORN_SHORTSWORD
+                        || item.sprite==ItemSpriteSheet.SHORTSWORD) {
                     targetView=view; targetMove=action; targetStaff=item; renderFrame();
                 } else controller.act(view.source,action,view.pos,item.id);
                 break;

@@ -1235,7 +1235,8 @@ public final class CoopSession implements AutoCloseable {
     }
 
     public static boolean supportedWeaponAbility(Item item) {
-        return item instanceof Rapier || item instanceof Crossbow || item instanceof Quarterstaff || item instanceof RoundShield;
+        return item instanceof Rapier || item instanceof WornShortsword || item instanceof Shortsword
+                || item instanceof Crossbow || item instanceof Quarterstaff || item instanceof RoundShield;
     }
 
     public static boolean basicWeaponType(Item item) {
@@ -1641,7 +1642,12 @@ public final class CoopSession implements AutoCloseable {
                     MeleeWeapon weapon=(MeleeWeapon)item;
                     MeleeWeapon.Charger pool=hero.buff(MeleeWeapon.Charger.class);
                     if (pool==null || weapon.STRReq()>hero.STR() || pool.charges+pool.partialCharge<weapon.abilityChargeUse(hero,null)) return false;
-                    if (weapon instanceof Rapier) {
+                    if (weapon instanceof WornShortsword || weapon instanceof Shortsword) {
+                        if (!level.insideMap(cell)) return false;
+                        boolean applied = weapon instanceof WornShortsword
+                                ? ((WornShortsword)weapon).cleave(hero, cell) : ((Shortsword)weapon).cleave(hero, cell);
+                        if (!applied) return false;
+                    } else if (weapon instanceof Rapier) {
                         if (!level.insideMap(cell) || !((Rapier)weapon).lungeForSeat(hero,cell)) return false;
                     } else {
                         if (cell!=hero.pos) return false;

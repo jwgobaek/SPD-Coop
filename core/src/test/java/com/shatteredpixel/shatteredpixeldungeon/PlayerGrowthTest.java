@@ -171,6 +171,7 @@ public class PlayerGrowthTest extends HeadlessDungeon {
     public static StagedInput stage(CoopSession g,String stage) {
         int seat=stage.endsWith("1")?1:0;
         if (stage.startsWith("wealthkill")) return WearableRingTest.prepareWealthKill(g,seat);
+        if (stage.startsWith("swordcleave")) return SwordCleaveTest.prepare(g, seat, stage);
         if (stage.startsWith("hornsnack")) return HornSnackTest.prepare(g,seat);
         if (stage.startsWith("prick")) return ChaliceUseTest.preparePrick(g,seat);
         if (stage.startsWith("chalice")) return ChaliceUseTest.prepare(g,seat);
@@ -211,6 +212,7 @@ public class PlayerGrowthTest extends HeadlessDungeon {
         CoopSession g=Dungeon.coop;
         int seat=stage.endsWith("1")?1:0;
         if (stage.startsWith("wealthkill")) return WearableRingTest.wealthKillPublished(g,seat);
+        if (stage.startsWith("swordcleave")) return g.hero(seat).buff(com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword.CleaveTracker.class) != null;
         if (stage.startsWith("hornsnack")) return HornSnackTest.published(g,seat);
         if (stage.startsWith("prick")) return ChaliceUseTest.published(g,seat)
                 && g.hero(seat).belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood.class).level()==1;
