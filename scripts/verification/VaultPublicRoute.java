@@ -457,6 +457,15 @@ public final class VaultPublicRoute {
             return next<0 ? choice : new Input("MOVE",next,0);
         }
 
+        private boolean boughtPrisonFood;
+
+        void boughtSupply(PublicDungeon view, int cell) {
+            String sale = view.source.rows.get("sale"+cell);
+            if (sale == null) return;
+            int sprite = Integer.parseInt(sale);
+            if (sprite == ItemSpriteSheet.RATION || sprite == ItemSpriteSheet.OVERPRICED) boughtPrisonFood = true;
+        }
+
         private int supplyPricePriority(PublicDungeon view, int cell) {
             if (!Boolean.getBoolean("trial.shopSupplies") || view.depth<6 || !view.visible(cell)) return 0;
             String quoted=view.source.rows.get("quote"+cell);
@@ -470,6 +479,7 @@ public final class VaultPublicRoute {
                     && !view.heroClass.equals("CLERIC") && !"DEAD".equals(view.source.rows.get("allylife"))) return 0;
             if (sprite==ItemSpriteSheet.ANKH && view.belongings.stream().noneMatch(i -> i.sprite==sprite)) return 500;
             if ((sprite==ItemSpriteSheet.RATION || sprite==ItemSpriteSheet.OVERPRICED)
+                    && !(Boolean.getBoolean("trial.reserveRation") && boughtPrisonFood)
                     && view.belongings.stream().noneMatch(i -> view.actions(i).contains("EAT"))) return 400;
             return 0;
         }

@@ -249,6 +249,7 @@ public final class ExperienceProgress {
                 }
                 String status=send(room,v,seat,game.player(seat),++seq[seat],input);
                 if (input.action.equals("BUY")) {
+                    if (status.equals("APPLIED")) guides[seat].boughtSupply(v, input.cell);
                     var after = view(clients[seat],room,seat);
                     System.out.printf("SHOP n=%d seat=%d cell=%d sprite=%s quote=%s gold=%s->%s receipt=%s%n",
                             n,seat,input.cell,v.source.rows.get("sale"+input.cell),v.source.rows.get("quote"+input.cell),
