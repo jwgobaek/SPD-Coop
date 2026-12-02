@@ -611,8 +611,11 @@ public final class RestartClient {
                     String selected=verb.equals("DETACH_SEAL") ? verb : "AFFIX_SEAL";
                     handle=view.belongings.stream().filter(it -> view.actions(it).contains(selected)).findFirst().get().id;
                 }
-                if (growth && (verb.equals("PRICK") || verb.equals("SNACK"))) handle=view.belongings.stream()
-                        .filter(it -> view.actions(it).contains(verb)).findFirst().orElseThrow(AssertionError::new).id;
+                if (growth && (verb.equals("PRICK") || verb.equals("SNACK"))) {
+                    String itemAction = verb;
+                    handle=view.belongings.stream().filter(it -> view.actions(it).contains(itemAction))
+                            .findFirst().orElseThrow(AssertionError::new).id;
+                }
                 if (growth && verb.equals("EQUIP")) handle=view.belongings.stream()
                         .filter(it -> it.kind.equals(boundary.contains("chalice") ? "CHALICE" : "RING") && view.actions(it).contains("EQUIP"))
                         .findFirst().orElseThrow(AssertionError::new).id;
