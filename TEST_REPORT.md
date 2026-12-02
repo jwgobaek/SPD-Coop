@@ -1,5 +1,9 @@
 # SPD-Coop 클라우드 실행 보고
 
+## SYNC50 최종 Cloud 검증과 현 부팅 Android
+
+게임 소스 `29de7a05e3be6bd96feef3cb9d1f7596233e6d2a`의 전체 JUnit은 440/440, XML 104개, 추가 6개다. 새 JVM에서 이전 작성기 저장 16/16, 신규 HEAD 응답 유실·재인증·재전송 10/10을 확인했다. 배치형 일반 승리는 첫 실행 11/12, 같은 빌드 재실행 12/12였고 Ascension 전체 JUnit이 통과했다. 한국어·영어 Desktop에서 PRICK 취소·확정, SNACK, 닳은 소검 조준·처치를 확인했다. SYNC42의 현재 Android 증거는 6/160이다. [실행 결과와 실패 관측](docs/coop/chalice-prison-results.md)
+
 ## 2026-12-02 SYNC49 Cloud와 SYNC42 Android
 
 Cloud 게임 소스 `4a3ff0e726e4347c997b1102b904871b83d015a4`의 주·시험 소스를 모두 새로 컴파일했다. 전체 JUnit XML 101개에서 434/434, 실패·오류·건너뜀 0건을 확인했다. 기존 427개에 7개를 추가했다. 원래 기준을 이 환경에서 처음 돌릴 때는 검사용 클래스 경로에 기존 저장 리소스가 빠져 CoopFloorsTest.previousAlphaEngineImageRetainsRosterRandomAndDownedSeat가 실패했다. 경로 수정 뒤 해당 시험은 통과했고 SYNC48 전체는 432/432, 성배 추가 후 433/433, 힘의 반지 소유자 수정 후 434/434였다. 맨손 피해의 별도 실패는 게스트가 방장의 클로버를 참조해 예상 17 대신 5가 나온 사례였다. 기존 요그 출구와 Wandmaker의 간헐 실패 원인은 계속 미확정이다.
