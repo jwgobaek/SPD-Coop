@@ -151,7 +151,10 @@ public final class PublicDungeon {
         if (weapon && item.slot.equals("BAG") && "CHAMPION".equals(source.rows.get("subclass"))) verbs.add("EQUIP_SECOND");
         if (item.kind.equals("CHALICE") && source.rows.containsKey("prick"+item.id)) verbs.add("PRICK");
         if (item.kind.equals("ALCHEMY_KIT") && source.rows.containsKey("kitenergy"+item.id)) verbs.add("PORTABLE_BREW");
-        if (item.kind.equals("HORN") && !item.slot.equals("BAG") && item.charges>0) verbs.add("EAT");
+        if (item.kind.equals("HORN") && source.rows.containsKey("snack"+item.id)) {
+            verbs.add("EAT");
+            verbs.add("SNACK");
+        }
         if (source.rows.containsKey("spells"+item.id)) verbs.add("CAST");
         if (source.rows.containsKey("weaponpool"+item.id)) verbs.add("WEAPON_ABILITY");
         if (source.rows.containsKey("detachseal"+item.id)) verbs.add("DETACH_SEAL");

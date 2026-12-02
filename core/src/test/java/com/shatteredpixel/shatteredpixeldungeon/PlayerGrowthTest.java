@@ -171,6 +171,7 @@ public class PlayerGrowthTest extends HeadlessDungeon {
     public static StagedInput stage(CoopSession g,String stage) {
         int seat=stage.endsWith("1")?1:0;
         if (stage.startsWith("wealthkill")) return WearableRingTest.prepareWealthKill(g,seat);
+        if (stage.startsWith("hornsnack")) return HornSnackTest.prepare(g,seat);
         if (stage.startsWith("prick")) return ChaliceUseTest.preparePrick(g,seat);
         if (stage.startsWith("chalice")) return ChaliceUseTest.prepare(g,seat);
         if (stage.startsWith("wear")) return WearableRingTest.prepare(g,seat,stage);
@@ -210,6 +211,7 @@ public class PlayerGrowthTest extends HeadlessDungeon {
         CoopSession g=Dungeon.coop;
         int seat=stage.endsWith("1")?1:0;
         if (stage.startsWith("wealthkill")) return WearableRingTest.wealthKillPublished(g,seat);
+        if (stage.startsWith("hornsnack")) return HornSnackTest.published(g,seat);
         if (stage.startsWith("prick")) return ChaliceUseTest.published(g,seat)
                 && g.hero(seat).belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood.class).level()==1;
         if (stage.startsWith("chalice")) return ChaliceUseTest.published(g,seat);
@@ -247,6 +249,11 @@ public class PlayerGrowthTest extends HeadlessDungeon {
 
     public static String signature(CoopSession g, String stage) {
         if (stage.startsWith("wealthkill")) return WearableRingTest.wealthKillSignature(g,stage.endsWith("1") ? 1 : 0);
+        if (stage.startsWith("hornsnack")) {
+            int seat = stage.endsWith("1") ? 1 : 0;
+            var horn = g.hero(seat).belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty.class);
+            return g.turn()+"/"+g.ownership.identity(horn)+"/"+g.ownership.owner(horn)+"/"+horn.charges();
+        }
         if (stage.startsWith("chalice") || stage.startsWith("prick")) {
             var owner=g.hero(stage.endsWith("1") ? 1 : 0);
             var item=owner.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood.class);

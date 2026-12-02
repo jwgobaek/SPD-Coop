@@ -480,6 +480,9 @@ final class SeatProjection {
                     if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood
                             && ((com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood)item).canPrick(hero))
                         rows.put("prick"+ids.get(item), Integer.toString(item.level()));
+                    if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty
+                            && item.actions(hero).contains(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty.AC_SNACK))
+                        rows.put("snack"+ids.get(item), "1");
                     if (item == portable) rows.put("kitenergy"+ids.get(item), Integer.toString(portable.availableEnergy()));
                     if ((atCauldron || portable != null) && hero.belongings.backpack.contains(item)) {
                         String preview = com.shatteredpixel.shatteredpixeldungeon.CoopAlchemy.preview(item);
