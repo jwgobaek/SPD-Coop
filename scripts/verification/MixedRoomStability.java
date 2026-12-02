@@ -87,7 +87,7 @@ public final class MixedRoomStability {
             "packedcloak0","packedcloak1","bookward0","bookward1","spark0","monkfocus1","poisontip0","elestrike1","food","dart","floor","mine"};
 
     static final String[] RING_EFFECTS = {"weararcana0","wearelements1","wearforce0","wearaim1","wearwealth0","chalice0","chalice1",
-            "kitbrew0","healing","floor","mine","trinityspirithistory1","wardhold0","seedbrew1"};
+            "kitbrew0","healing","floor","mine","trinityspirithistory1","wardhold0","seedbrew1","prick0","prick1","trinitymindearthcast0","trinitymindearthcast1"};
     static final String[] SUMMONS_AND_RINGS = {"earthhold0","wardhold1","earthfree1","wardfree0",
             "ringenergy","ringaccuracy","kitbrew0","kitvision1","visiondrink1","healing","floor","mine",
             "trinityspirithistory0","trinityspirithistory1"};
@@ -136,7 +136,7 @@ public final class MixedRoomStability {
         if (stage.matches("(readlullaby|recalllullaby|trinitybloomhistory)[01]")) return "CLERIC";
         if (stage.startsWith("mapread") || stage.startsWith("maprecall")) return "CLERIC";
         if (stage.matches("(earthhold|earthfree|wardhold|wardfree)[01]")) return "CLERIC";
-        if (stage.startsWith("stasis") || stage.startsWith("trinitymindray")) return "CLERIC";
+        if (stage.startsWith("stasis") || stage.startsWith("trinitymindearth") || stage.startsWith("trinitymindray")) return "CLERIC";
         if (stage.startsWith("warppropose") || stage.startsWith("warpreturn")) return "MAGE";
         if (stage.startsWith("ninjalog")) return "ROGUE";
         if (stage.startsWith("cacheinvest")) return seat == stage.charAt(stage.length()-1)-'0' ? "ROGUE" : "MAGE";
@@ -232,7 +232,7 @@ public final class MixedRoomStability {
             String visible=verb.equals("DETACH_SEAL") ? verb : "AFFIX_SEAL";
             item=view.belongings.stream().filter(it->view.actions(it).contains(visible)).findFirst().get().id;
         }
-        if(Arrays.asList("DETECT_MAGIC","GUESS_ITEM","AUGMENT_GEAR","ENCHANT_BOW","READ_RECHARGING","READ_LULLABY","WEAPON_ABILITY","IMBUE","THROW","EAT","DRINK","ZAP","USE_CROWN","CLOAK","ARMOR_ABILITY").contains(verb)) {
+        if(Arrays.asList("PRICK","DETECT_MAGIC","GUESS_ITEM","AUGMENT_GEAR","ENCHANT_BOW","READ_RECHARGING","READ_LULLABY","WEAPON_ABILITY","IMBUE","THROW","EAT","DRINK","ZAP","USE_CROWN","CLOAK","ARMOR_ABILITY").contains(verb)) {
             item=view.belongings.stream().filter(it->view.actions(it).contains(verb))
                     .filter(it->!verb.equals("THROW") || it.kind.equals("THROW_STONE") || it.kind.equals("DART") || it.kind.equals("SPIKE") || it.kind.equals("STONE") || it.kind.equals("FOOD") && view.heroClass.equals("WARRIOR"))
                     .findFirst().orElseThrow(()->new AssertionError("missing public action "+verb)).id;

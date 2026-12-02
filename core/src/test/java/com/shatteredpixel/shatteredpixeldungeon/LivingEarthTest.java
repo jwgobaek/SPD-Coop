@@ -20,6 +20,49 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.traps.AlarmTrap;
 import static org.junit.Assert.*;
 
 public class LivingEarthTest extends HeadlessDungeon {
+    @Test public void rememberedEarthCreatesOnlyTheCastersGuardianAfterReload() {
+        for (int seat = 0; seat < 2; seat++) {
+            Bundle memory;
+            int enemy;
+            try (CoopSession game = CoopSession.open(572, 11, HeroClass.CLERIC)) {
+                game.join(22, HeroClass.CLERIC);
+                StagedInput cast = PlayerGrowthTest.stage(game, "trinitymindearthcast" + seat);
+                enemy = Actor.findChar(cast.cell).id();
+                assertNull(game.hero(seat).belongings.getItem(WandOfLivingEarth.class));
+                assertFalse(game.discoveries(1-seat).knows(TrinityDiscoveries.Choice.LIVING_EARTH));
+                memory = game.checkpoint();
+            }
+            Bundle summoned;
+            int guardianId;
+            try (CoopSession game = CoopSession.restore(memory)) {
+                Hero hero = game.hero(seat);
+                ClassArmor armor = (ClassArmor)hero.belongings.armor();
+                Rat target = (Rat)Actor.findById(enemy);
+                armor.charge = 100; // Full armor at the start of this encounter fixture.
+                int initialHp = target.HP;
+                for (int shot = 0; shot < 4 && WandOfLivingEarth.activeGuardian(hero) == null; shot++) {
+                    SewerBeeTest.offer(game, seat);
+                    float charge = armor.charge;
+                    assertTrue(CoopFloorsTest.step(game, TRINITY_MIND, target.pos, armor));
+                    assertEquals(25, charge - armor.charge, 1);
+                    assertTrue(target.HP < initialHp);
+                    assertNull(WandOfLivingEarth.activeGuardian(game.hero(1-seat)));
+                }
+                EarthGuardian guardian = WandOfLivingEarth.activeGuardian(hero);
+                assertNotNull(guardian);
+                assertSame(hero, guardian.owner());
+                guardianId = guardian.id();
+                summoned = game.checkpoint();
+            }
+            try (CoopSession game = CoopSession.restore(summoned)) {
+                Hero hero = game.hero(seat);
+                assertSame(Actor.findById(guardianId), WandOfLivingEarth.activeGuardian(hero));
+                assertSame(hero, WandOfLivingEarth.activeGuardian(hero).owner());
+                assertNull(WandOfLivingEarth.activeGuardian(game.hero(1-seat)));
+            }
+        }
+    }
+
     static StagedInput prepare(CoopSession game, int seat) {
         CoopMageTest.encounter(game,seat);
         Hero owner=game.hero(seat);
