@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Check persisted receipts and continued play across a real host exit for both roles."""
+import argparse
+from pathlib import Path
+import runpy
+from tempfile import TemporaryDirectory
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('classpath', help='Complete, freshly compiled core test runtime classpath')
+    args = parser.parse_args()
+    root = Path(__file__).resolve().parents[1]
+    launch = runpy.run_path(str(root / 'scripts/verify-alpha-migration.py'))['run']
+    for feature in ('prick', 'hornsnack', 'swordcleave', 'trinitymindearthhistory', 'trinitymindearthcast'):
+        for seat in range(2):
+            stage = f'{feature}{seat}'
+            with TemporaryDirectory(prefix='spd-qa-restart-') as tmp:
+                for phase, exit_code in (('setup', 0), ('commit', 78), ('read', 0)):
+                    launch(root, args.classpath, Path(tmp), f'tengu-{phase}-growth-{stage}', expected_exit=exit_code)
+            print(f'VERIFIED {stage} published HEAD, lost reply, both seats, same receipt, next WAIT', flush=True)
+
+
+if __name__ == '__main__':
+    main()

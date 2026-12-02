@@ -25,6 +25,8 @@ def describe(path):
     canonical = json.dumps(game, sort_keys=True, ensure_ascii=False, separators=(',', ':')).encode()
     return {'file': path.name, 'bytes': len(raw), 'sha256': sha(raw), 'canonical': sha(canonical),
             'seed': world['seed'], 'depth': world['depth'], 'turn': game['turn'],
+            'roster': [world['hero']['class'], game['guest']['class']],
+            'mask_trial': game.get('mask_trial', 'OFF'), 'crown_trial': game.get('crown_trial', 'OFF'),
             'hp': [world['hero']['HP'], game['guest']['HP']]}
 
 
@@ -38,11 +40,13 @@ def rows(path):
 
 
 def run(args):
+    parent = describe(args.parent)
+    if parent['roster'] != [args.front, args.partner]:
+        raise ValueError('Requested roster differs from the saved heroes')
     args.directory.mkdir(mode=0o700, parents=True, exist_ok=False)
     ledger = args.directory / 'inputs.tsv'
     end = args.directory / 'checkpoint.bundle'
     log = args.directory / 'public.log'
-    parent = describe(args.parent)
     options = ['--seeds', str(parent['seed']), '--policies', 'last', '--front', args.front,
                '--partner', args.partner, '--budget', str(args.budget), '--resume-game', str(args.parent.resolve()),
                '--save-game', str(end.resolve()), '--record-inputs', str(ledger.resolve())]
@@ -75,8 +79,15 @@ def run(args):
 def replay(args):
     metadata = json.loads((args.directory/'manifest.json').read_text())
     ledger = args.directory/'inputs.tsv'
-    if describe(args.parent)['canonical'] != metadata['parent']['canonical'] or sha(ledger.read_bytes()) != metadata['inputs_sha256']:
-        raise ValueError('Parent or action ledger mismatch')
+    parent = describe(args.parent)
+    if any(parent[k] != metadata['parent'][k] for k in ('sha256', 'canonical')):
+        raise ValueError('Parent checkpoint does not match the recorded bytes')
+    if sha(ledger.read_bytes()) != metadata['inputs_sha256'] or len(rows(ledger)) != metadata['submitted']:
+        raise ValueError('Recorded request count or ledger checksum differs')
+    for name, checksum in metadata['guide_sources'].items():
+        if name not in ('scripts/compare-play-experience.py', 'scripts/verification/ExperienceProgress.java',
+                        'scripts/verification/VaultPublicRoute.java') or sha((ROOT / name).read_bytes()) != checksum:
+            raise ValueError('Replay needs the recorded guide sources')
     n = metadata['submitted'] if args.prefix is None else args.prefix
     if not 0 <= n <= metadata['submitted']:
         raise ValueError('Prefix outside recorded run')
@@ -90,13 +101,17 @@ def replay(args):
     if not build or not metadata['engine_commit'].startswith(build[1]):
         raise ValueError('Runtime build differs from the recorded engine')
     state=describe(args.output)
-    if args.prefix is None and state['canonical']!=metadata['checkpoint']['canonical']:
-        raise ValueError('All receipts matched but the final game checkpoint diverged')
+    if args.prefix is None and state['canonical'] != metadata['checkpoint']['canonical']:
+        raise ValueError('Receipts matched but the normalized checkpoint diverged')
+    same_bytes = state['sha256'] == metadata['checkpoint']['sha256'] if args.prefix is None else None
+    if args.exact_bytes and same_bytes is not True:
+        raise ValueError('The full checkpoint bytes do not match')
     evidence={'parent':metadata['parent'], 'engine_commit':metadata['engine_commit'],
               'guide_commit':metadata['guide_commit'], 'front':metadata['front'],'partner':metadata['partner'],
               'experience':'last','inputs_sha256':metadata['inputs_sha256'],'submitted':n,
               'confirmed':sum(r[7] in ('APPLIED','PARTY_DEFEATED') for r in rows(ledger)[:n]),
-              'checkpoint':state, 'source_manifest_sha256':sha((args.directory/'manifest.json').read_bytes())}
+              'checkpoint':state, 'same_file_bytes':same_bytes,
+              'source_manifest_sha256':sha((args.directory/'manifest.json').read_bytes())}
     with args.output.with_suffix('.manifest.json').open('x') as out:
         json.dump(evidence,out,indent=2)
     print(json.dumps(state))
@@ -116,6 +131,7 @@ if __name__ == '__main__':
     capture.add_argument('--budget',required=True,type=int)
     repeat.add_argument('output',type=Path)
     repeat.add_argument('--prefix',type=int)
+    repeat.add_argument('--exact-bytes',action='store_true',help='Also require the original compressed bytes')
     if '--' in sys.argv[1:]:
         idx=sys.argv.index('--')
         args=parser.parse_args(sys.argv[1:idx])

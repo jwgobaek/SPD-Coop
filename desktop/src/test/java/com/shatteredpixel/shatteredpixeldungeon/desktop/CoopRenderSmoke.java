@@ -1280,12 +1280,13 @@ public final class CoopRenderSmoke {
             if (!regionShot.isEmpty()) {
                 RenderEncounter.tengu(hostController(),regionShot);
                 if (regionShot.equals("hornsnack-input")) {
-                    await(()->frame().dungeon.belongings.stream().anyMatch(i->frame().dungeon.actions(i).contains("SNACK")));
+                    await(()->{ PublicDungeon view=frame().dungeon; return view.belongings.stream().anyMatch(i->view.actions(i).contains("SNACK")); });
                     long seq=frame().lastAction;
                     bagAction("HORN","snack");
                     await(()->frame().lastAction>seq && "APPLIED".equals(frame().lastResult) && frame().pending==0);
                     await(()->frame().dungeon.belongings.stream().anyMatch(i->i.kind.equals("HORN") && i.charges==2));
                     shot("snack");
+                    return;
                 } else if (regionShot.equals("prick-input")) {
                     Class<?> type=com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood.class;
                     await(()->{ PublicDungeon view=frame().dungeon; return view.offered && view.belongings.stream().anyMatch(i->view.actions(i).contains("PRICK")); });

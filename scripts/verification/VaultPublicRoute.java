@@ -759,6 +759,16 @@ public final class VaultPublicRoute {
                 int cover = retreat(v);
                 if (cover >= 0) return new Input("MOVE",cover,0);
             }
+            // A visible neutral shopkeeper does not prevent a fed hero from regenerating.
+            // End the pause as soon as a hostile or a danger marker enters this seat's view.
+            if (Boolean.getBoolean("trial.restAtShop") && v.depth == 6
+                    && v.monsters.containsValue("Shopkeeper") && v.monsters.values().stream().noneMatch(Guide::hostile)
+                    && recentShooters.isEmpty() && !v.source.rows.containsKey("trap"+v.pos)
+                    && !v.source.rows.containsKey("aim"+v.pos) && v.hp*5 < v.maxHp*4
+                    && !hungry && recoveryWaits < 48 && supplyPricePriority(v, v.pos) == 0) {
+                recoveryWaits++;
+                return new Input("WAIT", v.pos, 0);
+            }
             if (Boolean.getBoolean("trial.restTogether")) {
                 boolean onGuard = v.ally>=0 && lastAllyAlive && distance(v.pos,v.ally,v.width)<=4
                         && !hungry && v.monsters.isEmpty() && !v.source.rows.containsKey("trap"+v.pos);

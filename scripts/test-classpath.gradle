@@ -1,0 +1,8 @@
+// Print only after the core test, service and support classes have been built.
+gradle.projectsEvaluated {
+    def core = gradle.rootProject.project(':core')
+    core.tasks.register('coopTestClasspath') {
+        dependsOn core.tasks.named('testClasses'), ':services:jar', ':SPD-classes:jar'
+        doLast { println core.sourceSets.test.runtimeClasspath.asPath }
+    }
+}
