@@ -5,6 +5,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.ImpVaultTest;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
+import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import java.util.*;
 
 /** Bounded vault entrance trial. The decision function receives only one player's public image and memory. */
@@ -419,8 +420,35 @@ public final class VaultPublicRoute {
             return best<0 ? choice : new Input("MOVE",best,0);
         }
 
+        Input retreatUnderCloak(PublicDungeon view, Input choice) {
+            if (!Boolean.getBoolean("trial.retreatCloaked") || view.depth<6 || view.depth>10
+                    || !choice.action.equals("ATTACK") || view.hp*3>view.maxHp
+                    || view.belongings.stream().noneMatch(i -> view.source.rows.containsKey("cloaked"+i.id))) return choice;
+            int cell=retreat(view,true);
+            return cell<0 ? choice : new Input("MOVE",cell,0);
+        }
+
+        private int supplyPricePriority(PublicDungeon view, int cell) {
+            if (!Boolean.getBoolean("trial.shopSupplies") || view.depth<6 || !view.visible(cell)) return 0;
+            String quoted=view.source.rows.get("quote"+cell);
+            if (quoted==null) return 0;
+            String[] fields=quoted.split(",");
+            int gold=Integer.parseInt(view.source.rows.getOrDefault("gold","0"));
+            if (!fields[3].equals("1") || Integer.parseInt(fields[1])>gold
+                    || rejectedItems.contains(Long.parseLong(fields[0]))) return 0;
+            int sprite=Integer.parseInt(view.source.rows.get("sale"+cell));
+            if (sprite==ItemSpriteSheet.ANKH && view.belongings.stream().noneMatch(i -> i.sprite==sprite)) return 500;
+            if ((sprite==ItemSpriteSheet.RATION || sprite==ItemSpriteSheet.OVERPRICED)
+                    && view.belongings.stream().noneMatch(i -> view.actions(i).contains("EAT"))) return 400;
+            return 0;
+        }
+
         private int retreat(PublicDungeon v) {
-            if (!team && !isolatedAndOutnumbered(v)) return -1;
+            return retreat(v,false);
+        }
+
+        private int retreat(PublicDungeon v, boolean underCloak) {
+            if (!underCloak && !team && !isolatedAndOutnumbered(v)) return -1;
             int exposed=exposedTo(v,v.pos);
             if (exposed==0 && (v.hp*3>v.maxHp*2 || dangerDistance(v,v.pos)>2)) return -1;
             int best=-1,score=Integer.MIN_VALUE;
@@ -725,6 +753,10 @@ public final class VaultPublicRoute {
                         return new Input("UNLOCK",cell,0);
                 }
             }
+            if (supplyPricePriority(v,v.pos)>0 && dangerDistance(v,v.pos)>2) {
+                long handle=Long.parseLong(v.source.rows.get("quote"+v.pos).split(",")[0]);
+                return new Input("BUY",v.pos,handle);
+            }
             PublicDungeon.Loot feet = v.floor.get(v.pos);
             if (crossing && !v.monsters.isEmpty() && (v.hp*2 < v.maxHp || returning)) feet = null;
             if (feet!=null && !(feet.sprite==com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.DEWDROP && v.hp==v.maxHp) && !rejectedItems.contains(feet.id) && !v.chest(v.pos)) return new Input("PICK_UP",v.pos,feet.id);
@@ -807,6 +839,7 @@ public final class VaultPublicRoute {
                     if (at==v.pos && !v.visible(c)) continue;
                     dist[c]=dist[at]+1; first[c]=at==v.pos?c:first[at]; queue[tail++]=c;
                     int value=-3*dist[c] - 20*visits.getOrDefault(c,0) - 10*visits.getOrDefault(first[c],0);
+                    if (Boolean.getBoolean("trial.shopSupplies") && dangerDistance(v,v.pos)>2) value+=supplyPricePriority(v,c);
                     if (v.depth==5 && v.branch==0) {
                         PublicDungeon.Loot visibleItem=v.floor.get(c);
                         if (visibleItem!=null && visibleItem.sprite==com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.WORN_KEY

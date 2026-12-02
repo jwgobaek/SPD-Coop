@@ -20,6 +20,8 @@ parser.add_argument('--avoid-outnumbered', action='store_true',
                     help='Withdraw from multiple visible nearby enemies when hurt and separated.')
 parser.add_argument('--defensive-pair', action='store_true', help='Conserve the last cloak charge and keep the follower near its last directly observed partner.')
 parser.add_argument('--screen-prison', action='store_true', help='Let a healthy cleric engage a visible opponent adjacent to the other hero in prison.')
+parser.add_argument('--shop-supplies', action='store_true', help='Buy affordable visible food or an ankh through a real shop quote when safe.')
+parser.add_argument('--retreat-cloaked', action='store_true', help='Let a wounded cloaked rogue retreat before breaking invisibility in prison.')
 parser.add_argument('--avoid-bones', action='store_true', help='Step out of a dying skeleton’s blast and give a visible partner one turn to leave.')
 parser.add_argument('--prison-pair', action='store_true', help='Save the cloak on ranged attacks and bless the cleric weapon when skeletons are visible in prison.')
 parser.add_argument('--fight-from-water', action='store_true', help='Fight visible Goo from shallow water and bless the cleric’s weapon when possible.')
@@ -67,6 +69,10 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.defensivePair=true')
     if args.screen_prison:
         guide_options.append('-Dtrial.screenPrison=true')
+    if args.shop_supplies:
+        guide_options.append('-Dtrial.shopSupplies=true')
+    if args.retreat_cloaked:
+        guide_options.append('-Dtrial.retreatCloaked=true')
     if args.avoid_bones:
         guide_options.append('-Dtrial.avoidBones=true')
     if args.prison_pair:

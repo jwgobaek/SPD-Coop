@@ -180,6 +180,7 @@ public final class ExperienceProgress {
                 input=guides[seat].respondToVisibleGoo(v,input);
                 input=guides[seat].supportPrisonPartner(v,input);
                 input=guides[seat].avoidSkeletonExplosion(v,input);
+                input=guides[seat].retreatUnderCloak(v,input);
                 if (v.stair>=0 && VaultPublicRoute.Guide.downstairs(v.terrain(v.stair))) {
                     PublicDungeon other=view(clients[1-seat],room,1-seat);
                     if (!v.consent && other.stair==v.stair) {
@@ -210,6 +211,12 @@ public final class ExperienceProgress {
                     }
                 }
                 String status=send(room,v,seat,game.player(seat),++seq[seat],input);
+                if (input.action.equals("BUY")) {
+                    var after = view(clients[seat],room,seat);
+                    System.out.printf("SHOP n=%d seat=%d cell=%d sprite=%s quote=%s gold=%s->%s receipt=%s%n",
+                            n,seat,input.cell,v.source.rows.get("sale"+input.cell),v.source.rows.get("quote"+input.cell),
+                            v.source.rows.get("gold"),after.source.rows.get("gold"),status);
+                }
                 if (input.action.equals("WEAPON_ABILITY") || input.action.equals("GUIDING_LIGHT") || input.action.equals("CLOAK")) {
                     if (status.equals("APPLIED")) abilityUse.merge(input.action,1,Integer::sum);
                     else declined.add(seat+"/"+v.depth+"/"+v.pos+"/"+input.cell+"/"+input.action);

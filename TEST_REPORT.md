@@ -1,5 +1,11 @@
 # SPD-Coop 클라우드 실행 보고
 
+## 2026-12-02 SYNC49 Cloud와 SYNC42 Android
+
+Cloud 게임 소스 `4a3ff0e726e4347c997b1102b904871b83d015a4`의 주·시험 소스를 모두 새로 컴파일했다. 전체 JUnit XML 101개에서 434/434, 실패·오류·건너뜀 0건을 확인했다. 기존 427개에 7개를 추가했다. 원래 기준을 이 환경에서 처음 돌릴 때는 검사용 클래스 경로에 기존 저장 리소스가 빠져 CoopFloorsTest.previousAlphaEngineImageRetainsRosterRandomAndDownedSeat가 실패했다. 경로 수정 뒤 해당 시험은 통과했고 SYNC48 전체는 432/432, 성배 추가 후 433/433, 힘의 반지 소유자 수정 후 434/434였다. 맨손 피해의 별도 실패는 게스트가 방장의 클로버를 참조해 예상 17 대신 5가 나온 사례였다. 기존 요그 출구와 Wandmaker의 간헐 실패 원인은 계속 미확정이다.
+
+새 JVM의 스키마 21–28 이행 16/16, HEAD 직후 호스트 종료와 재전송 12건, 시드 570–581의 배치형 일반 승리 12/12, 원본 아뮬렛과 동의에 따른 Ascension 회귀가 통과했다. 감옥 도착과 정상 Goo 처치는 시드 1105의 별도 정상 캠페인에서 수행했다. SYNC49 미서명 APK는 35,364,514바이트이며 SHA-256은 `ee8ef903b02e45b58508ec17c0f7c8fc0a00a4b0401369c076e4c8683d4a9f29`다. 패키지, versionCode 922, DEX 빌드 ID와 원래 마법 부여 선택의 배열 형 변환을 확인했다. 기존 개발 인증서의 서명 키를 이번 환경에서 이용할 수 없어 이 APK는 Cloud 검증본이다. 실제 Android 결과는 설치된 SYNC42에만 있다. [Cloud 실측](docs/coop/goo-ring-results.md) · [Android 진행](docs/coop/rune-effects-android-progress.md)
+
 ## SYNC47 Cloud 재검증
 
 새로 컴파일한 427개 전체 시험, 소환 보관·해제 응답 유실 8건, Trinity 반지 기억 응답 유실 10건과 이전 스키마 이행 16건을 검증했다. 최신 혼합은 14방·250확정·28재접속이다. SYNC42 실기 누적은 93/160이며 후속 SYNC47 APK의 Android 인수는 미실행이다. [검증 범위와 실제 저장](docs/coop/powered-summon-results.md)

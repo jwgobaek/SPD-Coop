@@ -39,6 +39,43 @@ public class WearableRingTest extends HeadlessDungeon {
         return new StagedInput(game,"EQUIP",0);
     }
 
+    static StagedInput prepareWealthKill(CoopSession game, int seat) {
+        Rat rat=CoopMageTest.encounter(game,seat);
+        Hero wearer=game.hero(seat);
+        RingOfWealth ring=new RingOfWealth();
+        ring.identify(false);
+        MultiAlchemyTest.pick(game,seat,ring);
+        assertTrue(CoopFloorsTest.step(game,EQUIP,0,ring));
+        Buff.affect(wearer,RingOfWealth.TriesToDropTracker.class).countUp(1);
+        Buff.affect(wearer,RingOfWealth.DropsToEquipTracker.class);
+        rat.pos=wearer.pos+1;
+        rat.HP=1;
+        rat.state=rat.SLEEPING;
+        SewerBeeTest.offer(game,seat);
+        game.observe(seat);
+        assertNull(Dungeon.level.heaps.get(rat.pos));
+        return new StagedInput(game,"ATTACK",rat.pos);
+    }
+
+    static boolean wealthKillPublished(CoopSession game, int seat) {
+        Hero wearer=game.hero(seat);
+        int cell=wearer.pos+1;
+        var loot=Dungeon.level.heaps.get(cell);
+        return loot!=null && !loot.items.isEmpty()
+                && Dungeon.level.mobs.stream().noneMatch(m -> m.pos==cell && m.isAlive())
+                && wearer.buff(RingOfWealth.DropsToEquipTracker.class).count()>0
+                && game.hero(1-seat).buff(RingOfWealth.TriesToDropTracker.class)==null;
+    }
+
+    static String wealthKillSignature(CoopSession game, int seat) {
+        Hero wearer=game.hero(seat);
+        var loot=Dungeon.level.heaps.get(wearer.pos+1);
+        var ids=loot.items.stream().map(item -> game.ownership.identity(item)+"/"+item.getClass().getSimpleName()
+                +"/"+item.quantity()+"/"+game.ownership.owner(item)).sorted().collect(java.util.stream.Collectors.joining(","));
+        return wearer.exp+"/"+wearer.buff(RingOfWealth.TriesToDropTracker.class).count()+"/"
+                +wearer.buff(RingOfWealth.DropsToEquipTracker.class).count()+"/"+ids;
+    }
+
     static boolean published(CoopSession game,int seat,String stage) {
         Ring ring=game.hero(seat).belongings.ring();
         return ring!=null && ring.getClass()==trialRing(stage).getClass()

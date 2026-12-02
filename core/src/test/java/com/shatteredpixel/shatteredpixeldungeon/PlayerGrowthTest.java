@@ -170,6 +170,7 @@ public class PlayerGrowthTest extends HeadlessDungeon {
     // Replay the same public investment or mask choice through two authenticated TCP clients.
     public static StagedInput stage(CoopSession g,String stage) {
         int seat=stage.endsWith("1")?1:0;
+        if (stage.startsWith("wealthkill")) return WearableRingTest.prepareWealthKill(g,seat);
         if (stage.startsWith("chalice")) return ChaliceUseTest.prepare(g,seat);
         if (stage.startsWith("wear")) return WearableRingTest.prepare(g,seat,stage);
         if (stage.matches("kitbrew[01]")) return PortableAlchemyTest.prepare(g,seat,2);
@@ -207,6 +208,7 @@ public class PlayerGrowthTest extends HeadlessDungeon {
     public static boolean published(String stage) {
         CoopSession g=Dungeon.coop;
         int seat=stage.endsWith("1")?1:0;
+        if (stage.startsWith("wealthkill")) return WearableRingTest.wealthKillPublished(g,seat);
         if (stage.startsWith("chalice")) return ChaliceUseTest.published(g,seat);
         if (stage.startsWith("wear")) return WearableRingTest.published(g,seat,stage);
         if (stage.matches("kitbrew[01]")) return PortableAlchemyTest.published(g,seat);
@@ -241,6 +243,7 @@ public class PlayerGrowthTest extends HeadlessDungeon {
     }
 
     public static String signature(CoopSession g, String stage) {
+        if (stage.startsWith("wealthkill")) return WearableRingTest.wealthKillSignature(g,stage.endsWith("1") ? 1 : 0);
         if (stage.startsWith("chalice")) {
             var owner=g.hero(stage.endsWith("1") ? 1 : 0);
             var item=owner.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood.class);

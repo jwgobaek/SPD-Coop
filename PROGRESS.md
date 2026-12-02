@@ -1,5 +1,11 @@
 # SPD-Coop 개발 진행 기록
 
+## 2026-12-02 정상 Goo 처치와 감옥 도착
+
+시드 1105 정상 도적·성직자가 Goo를 처치해 둘 다 HP 22로 생존했다. 원본 보스를 잡아 얻은 열쇠로 출구를 열고 계단에 동의해 6층 HP 21/18 저장을 남겼다. SYNC49의 일반 반지 착용 효과는 12/12, Trinity는 20/113이다. 한국어·영어 Desktop에서 풍요 반지와 피의 성배를 실제로 착용하고 해제했다. [캠페인과 원본 효과](docs/coop/goo-ring-results.md)
+
+SYNC42의 두 설치 해시는 기존 배포본과 일치했다. 두 MuMu의 부팅 ID가 모두 바뀌었다. 이전 부팅에서 93/160, 이번 부팅에서 방장 2건·게스트 4건을 검증했다. 대응 ZIP 발행은 대기 중이다. [Android 증거](docs/coop/rune-effects-android-progress.md)
+
 ## SYNC46–47 소환수·반지와 정상 시작 5층
 
 SYNC42 인수는 방장 49건·게스트 44건으로 총 93/160이다. 게스트가 다음 시험방에 들어가기 전 가용 RAM이 488 MiB로 떨어져 저장 후 중단했다. [Android 관측](docs/coop/rune-effects-android-progress.md)
