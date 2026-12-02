@@ -39,7 +39,13 @@ parser.add_argument('--trace-stairs', action='store_true',
                     help='Record each active seat’s public stair observations after the first floor or at low health.')
 parser.add_argument('--save-game', type=Path, help='Write one new isolated native game checkpoint after the trial.')
 parser.add_argument('--resume-game', type=Path, help='Read a matching isolated native game checkpoint in a fresh JVM.')
+trace=parser.add_mutually_exclusive_group()
+trace.add_argument('--record-inputs',type=Path, help='Write every submitted public action and receipt, including stair consent, in a new TSV.')
+trace.add_argument('--replay-inputs',type=Path, help='Submit the recorded actions in order, stopping at the request budget.')
+parser.add_argument('--guard-cleric',action='store_true',help='Prioritize a visible shop for the cleric and reserve tome charges for adjacent wounded encounters.')
 args=parser.parse_args()
+if (args.record_inputs or args.replay_inputs) and (len(args.seeds)!=1 or args.policies!=['last'] or not args.save_game):
+    parser.error('An action ledger requires one normal last-hit run and a new --save-game.')
 if (args.save_game or args.resume_game or args.save_floors) and (len(args.seeds)!=1 or args.policies!=['last']):
     parser.error('A campaign checkpoint requires a single seed and the last-hit policy.')
 root=Path(__file__).resolve().parents[1]
@@ -57,6 +63,12 @@ with TemporaryDirectory() as tmp:
     subprocess.run([java_bin/'javac','-cp',args.core_test_classpath,'-d',tmp,source,
                     verify/'VaultPublicRoute.java',verify/'ExperienceProgress.java'],check=True)
     guide_options = []
+    if args.record_inputs:
+        guide_options.append('-Dtrial.recordInputs='+str(args.record_inputs.resolve()))
+    if args.replay_inputs:
+        guide_options.append('-Dtrial.replayInputs='+str(args.replay_inputs.resolve()))
+    if args.guard_cleric:
+        guide_options.append('-Dtrial.guardCleric=true')
     if args.stair_strategy is not None:
         guide_options.extend(('-Dtrial.stairRendezvous=true', '-Dtrial.frontierGuide=true'))
         if args.stair_strategy in ('wait', 'meet'):

@@ -54,12 +54,20 @@ public final class ExperienceProgress {
         return new PublicDungeon(replica.image());
     }
 
-    private static String send(RoomSync room,PublicDungeon v,int seat,long player,long seq,VaultPublicRoute.Input input) {
+    private static java.io.BufferedWriter inputLog;
+
+    private static String send(RoomSync room,PublicDungeon v,int seat,long player,long seq,VaultPublicRoute.Input input) throws java.io.IOException {
         String[] action={"","","","",Long.toString(player),Integer.toString(seat),
                 v.source.rows.get("self").split(",")[0],Long.toString(seq),Long.toString(v.source.version),
                 v.source.rows.get("turn"),input.action,Integer.toString(input.cell),Long.toString(input.item)};
         String response=room.action(seat,action);
-        return response.substring(response.lastIndexOf(' ')+1);
+        String status=response.substring(response.lastIndexOf(' ')+1);
+        if (inputLog!=null) {
+            inputLog.write(String.join("\t",action[5],action[7],action[8],action[9],
+                    action[10],action[11],action[12],status));
+            inputLog.newLine();
+        }
+        return status;
     }
 
     private static void play(int seed,int budget) throws Exception {
@@ -86,7 +94,33 @@ public final class ExperienceProgress {
             RoomSync room=new RoomSync(uuid,game);
             DisplayReplica[] clients={new DisplayReplica(uuid,0),new DisplayReplica(uuid,1)};
             VaultPublicRoute.Guide[] guides={new VaultPublicRoute.Guide(),new VaultPublicRoute.Guide()};
+            System.out.println("ENGINE_BUILD "+BuildRevision.ID);
             long[] seq={0,0};
+            String replay=System.getProperty("trial.replayInputs");
+            if (replay!=null) {
+                int count=0, confirmed=0;
+                try (var reader=Files.newBufferedReader(Path.of(replay))) {
+                    for (String line; count<budget && (line=reader.readLine())!=null; count++) {
+                        String[] f=line.split("\t",-1);
+                        if (f.length!=8) throw new IllegalArgumentException("Invalid recorded input "+count);
+                        int seat=Integer.parseInt(f[0]);
+                        PublicDungeon current=view(clients[seat],room,seat);
+                        if (++seq[seat]!=Long.parseLong(f[1]) || current.source.version!=Long.parseLong(f[2])
+                                || !current.source.rows.get("turn").equals(f[3]))
+                            throw new IllegalStateException("Replay offer diverged at request "+count);
+                        var input=new VaultPublicRoute.Input(f[4],Integer.parseInt(f[5]),Long.parseLong(f[6]));
+                        String result=send(room,current,seat,game.player(seat),seq[seat],input);
+                        if (!result.equals(f[7])) throw new IllegalStateException("Replay receipt diverged at request "+count);
+                        if (result.equals("APPLIED") || result.equals("PARTY_DEFEATED")) confirmed++;
+                    }
+                }
+                try (var stream=Files.newOutputStream(Path.of(System.getProperty("trial.saveGame")),StandardOpenOption.CREATE_NEW)) {
+                    if (!Bundle.write(game.checkpoint(),stream)) throw new java.io.IOException("Could not save replay");
+                }
+                System.out.printf("REPLAY requests=%d confirmed=%d depth=%d hp=%d/%d%n",
+                        count,confirmed,Dungeon.depth,game.hero(0).HP,game.hero(1).HP);
+                return;
+            }
             int acted=0,depth=1,down=0;
             java.util.Set<String> declined=new java.util.HashSet<>();
             java.util.Map<String,Integer> abilityUse=new java.util.TreeMap<>();
@@ -134,6 +168,8 @@ public final class ExperienceProgress {
                         for (int target : targets) {
                             int distance=Math.max(Math.abs(v.pos%v.width-target%v.width),Math.abs(v.pos/v.width-target/v.width));
                             if (verb.equals("WEAPON_ABILITY") && distance!=2) continue;
+                            if (Boolean.getBoolean("trial.guardCleric") && v.depth>=6 && verb.equals("GUIDING_LIGHT")
+                                    && (distance>3 || tool.charges<=1 && distance>1)) continue;
                             if (declined.contains(seat+"/"+v.depth+"/"+v.pos+"/"+target+"/"+verb)) continue;
                             input=new VaultPublicRoute.Input(verb,target,tool.id);
                             break;
@@ -181,6 +217,7 @@ public final class ExperienceProgress {
                 input=guides[seat].supportPrisonPartner(v,input);
                 input=guides[seat].avoidSkeletonExplosion(v,input);
                 input=guides[seat].retreatUnderCloak(v,input);
+                input=guides[seat].seekClericSupplies(v,input);
                 if (v.stair>=0 && VaultPublicRoute.Guide.downstairs(v.terrain(v.stair))) {
                     PublicDungeon other=view(clients[1-seat],room,1-seat);
                     if (!v.consent && other.stair==v.stair) {
@@ -298,7 +335,11 @@ public final class ExperienceProgress {
         if (!policy.equals("last") && !policy.equals("split") && !policy.equals("each")) throw new IllegalArgumentException(policy);
         ImpVaultTest fixture=new ImpVaultTest();
         fixture.temporary.create();fixture.startBackend();
-        try {play(Integer.parseInt(args[1]),Integer.parseInt(args[2]));}
+        String record=System.getProperty("trial.recordInputs");
+        try (var writer=record==null ? null : Files.newBufferedWriter(Path.of(record),StandardOpenOption.CREATE_NEW)) {
+            inputLog=writer;
+            play(Integer.parseInt(args[1]),Integer.parseInt(args[2]));
+        }
         finally {fixture.stopBackend();fixture.temporary.delete();}
     }
 }

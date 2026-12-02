@@ -428,6 +428,35 @@ public final class VaultPublicRoute {
             return cell<0 ? choice : new Input("MOVE",cell,0);
         }
 
+        Input seekClericSupplies(PublicDungeon view, Input choice) {
+            if (!Boolean.getBoolean("trial.guardCleric") || !view.heroClass.equals("CLERIC") || view.depth!=6
+                    || !Arrays.asList("SEARCH","WAIT","MOVE","PICK_UP").contains(choice.action)
+                    || dangerDistance(view,view.pos)<=1) return choice;
+            int best=-1,priority=0;
+            for (var row : view.source.rows.keySet()) {
+                if (!row.startsWith("quote")) continue;
+                int cell=Integer.parseInt(row.substring(5));
+                int value=supplyPricePriority(view,cell);
+                if (value==0) continue;
+                value-=distance(view.pos,cell,view.width);
+                if (value>priority || value==priority && cell<best) {priority=value; best=cell;}
+            }
+            if (best<0) return choice;
+            if (best==view.pos) return new Input("BUY",best,Long.parseLong(view.source.rows.get("quote"+best).split(",")[0]));
+            int next=-1, score=Integer.MIN_VALUE;
+            for (int y=Math.max(0,view.pos/view.width-1);y<=Math.min(view.height-1,view.pos/view.width+1);y++)
+                for (int x=Math.max(0,view.pos%view.width-1);x<=Math.min(view.width-1,view.pos%view.width+1);x++) {
+                    int cell=y*view.width+x,tile=view.terrain(cell);
+                    if (!view.visible(cell) || tile<0 || (Terrain.flags[tile]&Terrain.PASSABLE)==0 || cell==view.ally
+                            || view.monsters.containsKey(cell) || view.source.rows.containsKey("trap"+cell)
+                            || blocked.contains(cell) || dangerDistance(view,cell)<=1
+                            || distance(cell,best,view.width)>=distance(view.pos,best,view.width)) continue;
+                    int value=Math.min(4,dangerDistance(view,cell))*10-visits.getOrDefault(cell,0);
+                    if (value>score) {score=value; next=cell;}
+                }
+            return next<0 ? choice : new Input("MOVE",next,0);
+        }
+
         private int supplyPricePriority(PublicDungeon view, int cell) {
             if (!Boolean.getBoolean("trial.shopSupplies") || view.depth<6 || !view.visible(cell)) return 0;
             String quoted=view.source.rows.get("quote"+cell);
