@@ -33,6 +33,7 @@ parser.add_argument('--screen-wounded', action='store_true', help='Withdraw a wo
 parser.add_argument('--approach-goo-together', action='store_true', help='Stay close to a directly visible partner while approaching the sewer boss.')
 parser.add_argument('--focus-swarm', action='store_true', help='Finish adjacent threats before splitting another visible swarm with a melee attack.')
 parser.add_argument('--hold-known-exit', action='store_true', help='Keep a personally observed exit as the destination while hungry, after handling food and enemies.')
+parser.add_argument('--yield-skeleton', action='store_true', help='If critically hurt beside a visible ally, give ground to an approaching prison skeleton.')
 parser.add_argument('--reserve-ration', action='store_true', help='Each seat buys at most one ration per floor, leaving the second for the other hero.')
 parser.add_argument('--rest-at-shop', action='store_true', help='Pause to regenerate in the visible prison shop while fed and free of visible threats.')
 parser.add_argument('--rest-together', action='store_true', help='Rest in sight of a living partner while fed and hurt, leaving as soon as an enemy appears.')
@@ -112,6 +113,8 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.faceGoo=true')
     if args.hold_known_exit:
         guide_options.append('-Dtrial.holdKnownExit=true')
+    if args.yield_skeleton:
+        guide_options.append('-Dtrial.yieldSkeleton=true')
     if args.reserve_ration:
         guide_options.append('-Dtrial.reserveRation=true')
     if args.rest_at_shop:

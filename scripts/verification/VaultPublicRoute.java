@@ -428,6 +428,18 @@ public final class VaultPublicRoute {
             return cell<0 ? choice : new Input("MOVE",cell,0);
         }
 
+        Input yieldToVisibleSkeleton(PublicDungeon view, Input choice) {
+            if (!Boolean.getBoolean("trial.yieldSkeleton") || view.depth < 6 || view.depth > 9
+                    || view.hp*4 > view.maxHp || view.ally < 0 || !lastAllyAlive
+                    || !(choice.action.equals("ATTACK") || choice.action.equals("MOVE"))) return choice;
+            boolean close = view.monsters.entrySet().stream().anyMatch(m -> m.getValue().equals("Skeleton")
+                    && view.visible(m.getKey()) && distance(view.pos, m.getKey(), view.width) <= 2);
+            if (!close) return choice;
+            int step = retreat(view, true);
+            return step >= 0 && dangerDistance(view, step) > dangerDistance(view, view.pos)
+                    ? new Input("MOVE", step, 0) : choice;
+        }
+
         Input seekClericSupplies(PublicDungeon view, Input choice) {
             if (!Boolean.getBoolean("trial.guardCleric") || !view.heroClass.equals("CLERIC") || view.depth!=6
                     || !Arrays.asList("SEARCH","WAIT","MOVE","PICK_UP").contains(choice.action)
