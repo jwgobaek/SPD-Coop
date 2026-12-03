@@ -1,5 +1,9 @@
 # 협동 콘텐츠 지원표
 
+## SYNC51 원본 사용 범위
+
+Trinity는 Body 5/48, Mind 11/41, Spirit 7/24로 총 23/113이다. 새 수호 형상의 발동에는 사용자의 실제 수호 지팡이 충전기가 필요하다. 재성장 형상은 식생과 뿌리 효과를 적용한다. 장부의 legacy_scope는 과거 집계다. [SYNC51 검증 자료](docs/coop/horn-foresight-results.md)
+
 ## SYNC50 사용 근거
 
 같은 399개 원본 Java 행에서 native_use가 UNASSESSED 이외인 항목은 123→125행이다. 두 소검을 추가했고 성배·풍요의 뿔·살아 있는 대지는 기존 행의 사용 근거를 늘렸다. 기존 분류와 Android 실측은 각각 별도 열을 따른다. [유물과 무기의 검증 범위](docs/coop/chalice-prison-results.md)

@@ -1,5 +1,9 @@
 # 최종 검증판 발행
 
+## SYNC51 Cloud 전용 보존
+
+Cloud 보존 디렉터리는 `/workspace/shared/downloads/SPD-Coop-horn-prison/`이다. 게임 소스 `9211b89d207918b8c5e4f59f199928c596f7d9c9`의 미서명 APK와 `SYNC51-QA-private.zip`을 별도로 보존했다. QA ZIP은 430개 항목, 25,270,746바이트, SHA-256 `be933cb45e3670476375f3dec8480a34ccdafd5baf73a6013b2e2fdc44932e9c`다. 기존 SYNC49·50 아카이브도 원래 해시로 다시 읽었다. 기존 개발 키의 Cloud 가용성은 BLOCKED이며 별도 영속 비공개 저장소는 사용하지 않았다. Drive는 이번 0/0/0이다. [빌드와 재생 결과](docs/coop/horn-foresight-results.md)
+
 ## SYNC50 보존과 서명
 
 SYNC49 미서명 APK 35,364,514바이트, 실제 JUnit XML 101개·434건, 6층 저장, 현 부팅 Android 관측과 캡처의 체크섬을 다시 읽었다. 명시적 파일 목록으로 143개 항목을 비공개 QA 아카이브에 담고 모든 멤버를 다시 읽었다. 실제 아카이브는 36,102,048바이트, SHA-256은 `85298df34cc496471e0eee60569c6e7a9990ef49e9845e8cf4161c5eae89966c`다. Windows 또는 공개 Git에는 원시 자료를 저장하지 않는다.

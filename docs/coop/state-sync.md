@@ -1,5 +1,11 @@
 # 협동 게임 동기화 프로토콜
 
+## SYNC51 개인 유물 행동과 기억
+
+LAN v1의 기존 Action ID, 요청 좌석, State Version 및 영수증 형식을 사용한다. 착용자에게만 `hornstore<ID>`, `hornfood<ID>`, `sandalsfeed<ID>`, `sandalsseed<ID>`, `sandalsroot<ID>`, `scry<ID>`를 내보낸다. 음식과 씨앗 행의 값은 소유 가방에서의 선택 번호다. `STORE_FOOD`와 `FEED_SEED`의 cell에 그 번호를, item에 해당 유물의 물리적 ID를 보낸다. 서버는 현재 가방의 같은 선택 번호와 수량, 유물과 재료의 소유자, 착용 상태와 허용 조건을 확인한다. 목록 열기와 취소는 재료를 소비하지 않는다.
+
+`SCRY`는 개인 조준 칸과 실제 부적을 사용한다. 직접 볼 수 없는 더미에 대한 원본 인식은 위치 표시만 제공한다. `ROOT_SELF`는 착용자의 실제 위치와 신발 ID를 검사한다. Cleave를 사용하는 검 다섯 종는 기존 행동을 공유한다. 재성장·수호 Mind Form 선택은 기존의 개인 발견 및 기억 슬롯에서 각각 −122, −123을 사용한다. 선택 후 실제 시전은 별도 갑옷 행동이다.
+
 ## SYNC50 유물·무기와 형상
 
 LAN v1의 기존 요청 봉투와 Action ID를 사용한다. `PRICK 0 <handle>`과 `SNACK 0 <handle>`는 요청 좌석의 실제 착용 유물을 호스트가 다시 검사한다. 소유자의 전체·델타 스냅샷에만 `prick<handle>=강화값`, `snack<handle>=1`을 제공한다. 찌르기 확인창을 닫으면 요청이 발생하지 않는다. 닳은 소검과 소검은 기존 `WEAPON_ABILITY`의 보이는 적 셀과 실제 무기 핸들을 쓴다. 대지 기억 선택은 개인 발견 핸들 -121을 사용하고, 후속 갑옷 발사는 별도 행동이다. [검증 범위](chalice-prison-results.md)
