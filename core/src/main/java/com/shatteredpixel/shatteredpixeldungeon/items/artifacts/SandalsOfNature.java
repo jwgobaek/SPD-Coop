@@ -159,7 +159,12 @@ public class SandalsOfNature extends Artifact {
 
 	@Override
 	protected ArtifactBuff passiveBuff() {
-		return new Naturalism();
+		Naturalism recharge = new Naturalism();
+        if (savedRecharge != null) {
+            recharge.restoreFromBundle(savedRecharge);
+            savedRecharge = null;
+        }
+        return recharge;
 	}
 	
 	@Override
@@ -242,19 +247,28 @@ public class SandalsOfNature extends Artifact {
 		curSeedEffect = null;
 	}
 
+	private Bundle savedRecharge;
+    public int charges() { return charge; }
+
 	private static final String SEEDS = "seeds";
 	private static final String CUR_SEED_EFFECT = "cur_seed_effect";
 
 	@Override
 	public void storeInBundle( Bundle bundle ) {
 		super.storeInBundle(bundle);
-		bundle.put(SEEDS, seeds.toArray(new Class[0]));
+		if (Dungeon.coop != null && passiveBuff != null && passiveBuff.target != null) {
+            Bundle state = new Bundle();
+            passiveBuff.storeInBundle(state);
+            bundle.put("coop_recharge", state);
+        }
+        bundle.put(SEEDS, seeds.toArray(new Class[0]));
 		bundle.put(CUR_SEED_EFFECT, curSeedEffect);
 	}
 
 	@Override
 	public void restoreFromBundle( Bundle bundle ) {
 		super.restoreFromBundle(bundle);
+		if (Dungeon.coop != null && bundle.contains("coop_recharge")) savedRecharge = bundle.getBundle("coop_recharge");
 		seeds.clear();
 		if (bundle.contains(SEEDS) && bundle.getClassArray(SEEDS) != null) {
 			for (Class<?> seed : bundle.getClassArray(SEEDS)) {
@@ -306,29 +320,41 @@ public class SandalsOfNature extends Artifact {
 		@Override
 		public void onSelect( Item item ) {
 			if (item != null && item instanceof Plant.Seed) {
-				if (level() < 3) seeds.add(0, item.getClass());
-				curSeedEffect = item.getClass();
-
-				Hero hero = Dungeon.hero;
-				hero.sprite.operate( hero.pos );
-				Sample.INSTANCE.play( Assets.Sounds.PLANT );
-				hero.busy();
-				hero.spend( Actor.TICK );
-				if (seeds.size() >= 3+(level()*3)){
-					seeds.clear();
-					upgrade();
-					Catalog.countUses(SandalsOfNature.class, level() == 3 ? 4 : 3);
-					if (level() >= 1 && level() <= 3) {
-						GLog.p( Messages.get(SandalsOfNature.class, "levelup") );
-					}
-
-				} else {
-					GLog.i( Messages.get(SandalsOfNature.class, "absorb_seed") );
-				}
-				item.detach(hero.belongings.backpack);
+				feedSeed(Dungeon.hero, (Plant.Seed)item);
 			}
 		}
 	};
+
+    public void feedSeed(Hero hero, Plant.Seed item) {
+        if (level() < 3) seeds.add(0, item.getClass());
+		curSeedEffect = item.getClass();
+
+		if (Dungeon.coop == null) hero.sprite.operate(hero.pos);
+		Sample.INSTANCE.play( Assets.Sounds.PLANT );
+		hero.busy();
+		hero.spend( Actor.TICK );
+		if (seeds.size() >= 3+(level()*3)){
+			seeds.clear();
+			upgrade();
+			Catalog.countUses(SandalsOfNature.class, level() == 3 ? 4 : 3);
+			if (level() >= 1 && level() <= 3) {
+				GLog.p( Messages.get(SandalsOfNature.class, "levelup") );
+			}
+
+		} else {
+			GLog.i( Messages.get(SandalsOfNature.class, "absorb_seed") );
+		}
+		item.detach(hero.belongings.backpack);
+    }
+
+    public boolean canRootSelf(Hero hero) {
+        return (curSeedEffect == Earthroot.Seed.class || curSeedEffect == Sungrass.Seed.class
+                || curSeedEffect == Mageroyal.Seed.class) && actions(hero).contains(AC_ROOT);
+    }
+
+    public void rootForOwner(Hero hero) {
+        activatePlant(hero, hero.pos);
+    }
 
 	public CellSelector.Listener cellSelector = new CellSelector.Listener(){
 
@@ -346,21 +372,7 @@ public class SandalsOfNature extends Artifact {
 					}
 
 					Splash.at(DungeonTilemap.tileCenterToWorld( cell ), -PointF.PI/2, PointF.PI/2, seedColors.get(curSeedEffect), 6);
-					Invisibility.dispel(curUser);
-
-					Plant plant = ((Plant.Seed) Reflection.newInstance(curSeedEffect)).couch(cell, null);
-					plant.activate(Actor.findChar(cell));
-					Sample.INSTANCE.play(Assets.Sounds.PLANT);
-					Sample.INSTANCE.playDelayed(Assets.Sounds.TRAMPLE, 0.25f, 1, Random.Float( 0.96f, 1.05f ) );
-
-					if (Actor.findChar(cell) != null){
-						artifactProc(Actor.findChar(cell), visiblyUpgraded(), seedChargeReqs.get(curSeedEffect));
-					}
-
-					charge -= seedChargeReqs.get(curSeedEffect);
-					Talent.onArtifactUsed(Dungeon.hero);
-					updateQuickslot();
-					curUser.spendAndNext(1f);
+					activatePlant(curUser, cell);
 				}
 			}
 		}
@@ -370,5 +382,23 @@ public class SandalsOfNature extends Artifact {
 			return Messages.get(SandalsOfNature.class, "prompt_target");
 		}
 	};
+
+    private void activatePlant(Hero hero, int cell) {
+        Invisibility.dispel(hero);
+
+		Plant plant = ((Plant.Seed) Reflection.newInstance(curSeedEffect)).couch(cell, null);
+		plant.activate(Actor.findChar(cell));
+		Sample.INSTANCE.play(Assets.Sounds.PLANT);
+		Sample.INSTANCE.playDelayed(Assets.Sounds.TRAMPLE, 0.25f, 1, Random.Float( 0.96f, 1.05f ) );
+
+		if (Actor.findChar(cell) != null){
+			artifactProc(hero, Actor.findChar(cell), visiblyUpgraded(), seedChargeReqs.get(curSeedEffect));
+		}
+
+		charge -= seedChargeReqs.get(curSeedEffect);
+		Talent.onArtifactUsed(hero);
+		updateQuickslot();
+		hero.spendAndNext(1f);
+    }
 
 }

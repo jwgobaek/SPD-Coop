@@ -329,6 +329,17 @@ public class HornOfPlenty extends Artifact {
 
 	}
 
+    public static boolean canStoreFood(Item item) {
+        return item instanceof Food && !(item instanceof Blandfruit && ((Blandfruit)item).potionAttrib == null);
+    }
+
+    public void storeFood(Hero hero, Food food) {
+        hero.busy();
+        hero.spend(Food.TIME_TO_EAT);
+        gainFoodValue(food);
+        food.detach(hero.belongings.backpack);
+    }
+
 	protected static WndBag.ItemSelector itemSelector = new WndBag.ItemSelector() {
 
 		@Override
@@ -349,16 +360,12 @@ public class HornOfPlenty extends Artifact {
 		@Override
 		public void onSelect( Item item ) {
 			if (item != null && item instanceof Food) {
-				if (item instanceof Blandfruit && ((Blandfruit) item).potionAttrib == null){
+				if (!canStoreFood(item)){
 					GLog.w( Messages.get(HornOfPlenty.class, "reject") );
 				} else {
 					Hero hero = Dungeon.hero;
 					hero.sprite.operate( hero.pos );
-					hero.busy();
-					hero.spend( Food.TIME_TO_EAT );
-
-					((HornOfPlenty)curItem).gainFoodValue(((Food)item));
-					item.detach(hero.belongings.backpack);
+					((HornOfPlenty)curItem).storeFood(hero, (Food)item);
 				}
 
 			}

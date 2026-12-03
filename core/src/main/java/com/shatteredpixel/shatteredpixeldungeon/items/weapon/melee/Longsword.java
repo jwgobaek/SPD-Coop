@@ -27,7 +27,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 
-public class Longsword extends MeleeWeapon {
+public class Longsword extends MeleeWeapon implements CleavingWeapon {
 	
 	{
 		image = ItemSpriteSheet.LONGSWORD;
@@ -53,9 +53,13 @@ public class Longsword extends MeleeWeapon {
 
 	@Override
 	protected void duelistAbility(Hero hero, Integer target) {
+		cleave(hero, target);
+	}
+
+	public boolean cleave(Hero hero, Integer target) {
 		//+(6+lvl) damage, roughly +40% base dmg, +33% scaling
 		int dmgBoost = augment.damageFactor(6 + buffedLvl());
-		Sword.cleaveAbility(hero, target, 1, dmgBoost, this);
+		return Sword.cleaveAbility(hero, target, 1, dmgBoost, this);
 	}
 
 	@Override

@@ -303,6 +303,7 @@ final class SeatProjection {
                     com.shatteredpixel.shatteredpixeldungeon.CoopAlchemy.portable(game,hero);
             boolean atCauldron = false;
             for (int cell=0;cell<sight.length();cell++) {
+                if (sight.sensedHeap(cell)) rows.put("heapmark"+cell, "1");
                 if (sight.sensed(cell)) rows.put("sense"+cell, sight.sensedMob(cell) ? "mob" : "terrain");
                 if (!sight.visible(cell)) continue;
                 rows.put("t"+cell,Integer.toString(sight.terrain(cell)));
@@ -464,6 +465,12 @@ final class SeatProjection {
             if (reading != null) rows.put("runereading", reading);
             boolean guessing = hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfIntuition.class) != null;
             boolean detecting = hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfDetectMagic.class) != null;
+            com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SandalsOfNature sandals =
+                    hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SandalsOfNature.class);
+            boolean feedsSeeds = sandals != null && sandals.actions(hero).contains(sandals.AC_FEED);
+            com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty wornHorn =
+                    hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty.class);
+            boolean feedsHorn = wornHorn != null && wornHorn.actions(hero).contains(wornHorn.AC_STORE);
             int selection=0;
             for (Item item : hero.belongings) {
                 selection++;
@@ -483,6 +490,22 @@ final class SeatProjection {
                     if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty
                             && item.actions(hero).contains(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty.AC_SNACK))
                         rows.put("snack"+ids.get(item), "1");
+                    if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty
+                            && item.actions(hero).contains(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty.AC_STORE))
+                        rows.put("hornstore"+ids.get(item), "1");
+                    if (feedsHorn && com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty.canStoreFood(item)
+                            && hero.belongings.backpack.contains(item))
+                        rows.put("hornfood"+ids.get(item), Integer.toString(selection));
+                    if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TalismanOfForesight
+                            && ((com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TalismanOfForesight)item).canScry(hero))
+                        rows.put("scry"+ids.get(item), "1");
+                    if (item == sandals && feedsSeeds) {
+                        rows.put("sandalsfeed"+ids.get(item), "1");
+                        if (sandals.canRootSelf(hero)) rows.put("sandalsroot"+ids.get(item), "1");
+                    }
+                    if (feedsSeeds && hero.belongings.backpack.contains(item)
+                            && com.shatteredpixel.shatteredpixeldungeon.CoopAlchemy.isSeed(item) && sandals.canUseSeed(item))
+                        rows.put("sandalsseed"+ids.get(item), Integer.toString(selection));
                     if (item == portable) rows.put("kitenergy"+ids.get(item), Integer.toString(portable.availableEnergy()));
                     if ((atCauldron || portable != null) && hero.belongings.backpack.contains(item)) {
                         String preview = com.shatteredpixel.shatteredpixeldungeon.CoopAlchemy.preview(item);
@@ -690,6 +713,14 @@ final class SeatProjection {
         if (!slot.startsWith("F") && item.isIdentified() && CoopSession.supportedWearableRing(item))
             kind = item instanceof com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfHaste ? "HASTE_RING" : "RING";
         String charges="";
+        if (!slot.startsWith("F") && item instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SandalsOfNature) {
+            kind = "SANDALS";
+            charges = ","+((com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SandalsOfNature)item).charges()+",100";
+        }
+        if (!slot.startsWith("F") && item instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TalismanOfForesight) {
+            kind = "TALISMAN";
+            charges = ","+((com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TalismanOfForesight)item).charges()+",100";
+        }
         if (!slot.startsWith("F") && item instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood) kind="CHALICE";
         if (!slot.startsWith("F") && item instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.AlchemistsToolkit) kind="ALCHEMY_KIT";
         if (!slot.startsWith("F") && item instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty) {

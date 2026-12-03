@@ -23,6 +23,7 @@ public final class FloorKnowledge {
     private final BitSet visited = new BitSet(), mapped = new BitSet();
     private final int[] terrain;
     private final BitSet sensedTerrain = new BitSet();
+    private final BitSet sensedHeaps = new BitSet();
     private final BitSet sensedMobs = new BitSet();
 
     FloorKnowledge(int length) {
@@ -59,6 +60,7 @@ public final class FloorKnowledge {
         }
         sensedTerrain.clear();
         sensedMobs.clear();
+        sensedHeaps.clear();
         if (!observer.isAlive()) return;
         // Hawk mind vision reveals terrain around a resident without granting item or attack visibility.
         if (hawk != null && hawk.eagleEye() >= 3) {
@@ -91,6 +93,11 @@ public final class FloorKnowledge {
                         && !(mob instanceof Mimic && ((Mimic)mob).stealthy())) sensedMobs.set(cell);
             }
         }
+        for (TalismanOfForesight.HeapAwareness mark : observer.buffs(TalismanOfForesight.HeapAwareness.class)) {
+            if (mark.depth != Dungeon.depth || mark.branch != Dungeon.branch || !level.insideMap(mark.pos)) continue;
+            if (!visible[mark.pos] && level.heaps.get(mark.pos) != null) sensedHeaps.set(mark.pos);
+            revealAround(level, mark.pos);
+        }
         for (TalismanOfForesight.CharAwareness mark : observer.buffs(TalismanOfForesight.CharAwareness.class)) {
             Actor marked = Actor.findById(mark.charID);
             if (marked instanceof Mob && level.mobs.contains(marked) && ((Mob)marked).isAlive()
@@ -100,6 +107,10 @@ public final class FloorKnowledge {
 
     private void senseAround(Level level, int center) {
         if (!visible[center]) sensedMobs.set(center);
+        revealAround(level, center);
+    }
+
+    private void revealAround(Level level, int center) {
         for (int offset : PathFinder.NEIGHBOURS9) {
             int cell = center + offset;
             if (cell >= 0 && cell < length() && !visible[cell] && level.discoverable[cell]) {
@@ -110,6 +121,7 @@ public final class FloorKnowledge {
     }
 
     public boolean sensed(int cell) { return sensedTerrain.get(cell); }
+    public boolean sensedHeap(int cell) { return sensedHeaps.get(cell); }
     public boolean sensedMob(int cell) { return sensedMobs.get(cell); }
 
     /** A host-authorized terrain reveal has no effect on direct sight or entities. */

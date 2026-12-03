@@ -37,7 +37,7 @@ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Callback;
 
-public class Sword extends MeleeWeapon {
+public class Sword extends MeleeWeapon implements CleavingWeapon {
 	
 	{
 		image = ItemSpriteSheet.SWORD;
@@ -63,9 +63,13 @@ public class Sword extends MeleeWeapon {
 
 	@Override
 	protected void duelistAbility(Hero hero, Integer target) {
+		cleave(hero, target);
+	}
+
+	public boolean cleave(Hero hero, Integer target) {
 		//+(5+lvl) damage, roughly +45% base dmg, +40% scaling
 		int dmgBoost = augment.damageFactor(5 + buffedLvl());
-		Sword.cleaveAbility(hero, target, 1, dmgBoost, this);
+		return Sword.cleaveAbility(hero, target, 1, dmgBoost, this);
 	}
 
 	@Override

@@ -57,6 +57,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfDisintegration
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfLivingEarth;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFireblast;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfRegrowth;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfWarding;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Crystal;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon;
@@ -128,11 +129,12 @@ public class Trinity extends ArmorAbility {
     }
 
     public boolean useMind(Hero hero,ClassArmor armor,int cell) {
-        if (!(mindForm instanceof WandOfLivingEarth || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfCorruption || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfTransfusion || mindForm instanceof WandOfDisintegration || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfPrismaticLight || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFireblast || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFrost || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfLightning || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfMagicMissile)
+        if (!(mindForm instanceof WandOfRegrowth || mindForm instanceof WandOfWarding || mindForm instanceof WandOfLivingEarth || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfCorruption || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfTransfusion || mindForm instanceof WandOfDisintegration || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfPrismaticLight || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFireblast || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFrost || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfLightning || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfMagicMissile)
                 || hero.buff(MagicImmune.class)!=null || hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.trinkets.WondrousResin.class)!=null) return false;
         Wand wand=(Wand)mindForm;
         float cost=trinityChargeUsePerEffect(hero,wand.getClass());
-        com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica shot=new com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica(hero.pos,cell,wand.collisionProperties(cell));
+        com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica shot=new com.shatteredpixel.shatteredpixeldungeon.mechanics.Ballistica(hero.pos,cell,
+                wand instanceof WandOfWarding ? ((WandOfWarding)wand).collisionProperties(hero, cell) : wand.collisionProperties(cell));
         Char target=Actor.findChar(shot.collisionPos);
         if (wand instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfMagicMissile
                 && (target == null || target.alignment != Char.Alignment.ENEMY)) return false;
@@ -141,11 +143,19 @@ public class Trinity extends ArmorAbility {
         if (armor.charge < cost || shot.collisionPos == hero.pos) return false;
         if (wand instanceof WandOfLivingEarth) {
             if (!WandOfLivingEarth.safeImpact(hero, shot)) return false;
+        } else if (wand instanceof WandOfWarding) {
+            if (!((WandOfWarding)wand).safeImpact(hero, shot)) return false;
         } else if (target != null && target.alignment == Char.Alignment.ALLY) return false;
         int formLevel = 2 + hero.pointsInTalent(Talent.MIND_FORM);
         if (wand instanceof WandOfDisintegration && !((WandOfDisintegration)wand).safeFormBeam(hero, shot, formLevel)) return false;
+        int oldLevel = wand.level(), oldCharges = wand.curCharges;
         wand.level(formLevel);
         wand.curCharges=wand.maxCharges;
+        if ((wand instanceof WandOfRegrowth || wand instanceof WandOfWarding) && !wand.tryToZap(hero, cell)) {
+            wand.level(oldLevel);
+            wand.curCharges = oldCharges;
+            return false;
+        }
         wand.onZap(hero,shot);
         com.watabou.utils.Random.Float(); // Native Wondrous Resin roll for an eligible owner without the trinket.
         armor.charge-=cost;

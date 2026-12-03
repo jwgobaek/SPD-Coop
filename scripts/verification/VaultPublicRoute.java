@@ -420,6 +420,33 @@ public final class VaultPublicRoute {
             return best<0 ? choice : new Input("MOVE",best,0);
         }
 
+        Input recoverInShop(PublicDungeon view, Input choice) {
+            if (view.depth != 6 || view.ally < 0 || !lastAllyAlive || !view.monsters.containsValue("Shopkeeper")
+                    || view.monsters.values().stream().anyMatch(Guide::hostile) || !recentShooters.isEmpty()
+                    || view.source.rows.containsKey("trap"+view.pos) || view.source.rows.containsKey("aim"+view.pos)
+                    || !(choice.action.equals("MOVE") || choice.action.equals("SEARCH") || choice.action.equals("WAIT"))) return choice;
+            if (view.hp*5 >= view.maxHp*4) return choice;
+            boolean hungry = view.source.rows.entrySet().stream().anyMatch(e -> e.getKey().matches("b[0-9]+")
+                    && (e.getValue().startsWith(BuffIndicator.HUNGER+",") || e.getValue().startsWith(BuffIndicator.STARVATION+",")));
+            if (!hungry) return new Input("WAIT", 0, 0);
+            for (PublicDungeon.Loot food : view.belongings)
+                if (food.kind.equals("FOOD") && view.actions(food).contains("EAT")) return new Input("EAT", 0, food.id);
+            return choice;
+        }
+
+        Input wardBeforeApproach(PublicDungeon view, Input choice) {
+            if (view.depth < 6 || view.depth > 9 || !view.heroClass.equals("CLERIC")
+                    || !choice.action.equals("MOVE") || dangerDistance(view, view.pos) <= 1
+                    || dangerDistance(view, choice.cell) > 3 || view.monsters.isEmpty()) return choice;
+            boolean warded = view.source.rows.entrySet().stream().anyMatch(e -> e.getKey().matches("b[0-9]+")
+                    && e.getValue().startsWith(BuffIndicator.HOLY_ARMOR+","));
+            if (!warded) for (PublicDungeon.Loot tome : view.belongings) {
+                if (tome.kind.equals("TOME") && tome.charges > 0 && view.actions(tome).contains("CAST"))
+                    return new Input("HOLY_WARD", view.pos, tome.id);
+            }
+            return choice;
+        }
+
         Input retreatUnderCloak(PublicDungeon view, Input choice) {
             if (!Boolean.getBoolean("trial.retreatCloaked") || view.depth<6 || view.depth>10
                     || !choice.action.equals("ATTACK") || view.hp*3>view.maxHp

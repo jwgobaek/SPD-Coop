@@ -127,6 +127,10 @@ final class CoopBoard extends Group {
                 int cell = Integer.parseInt(key.substring(5));
                 object(keep, key, cell, () -> new com.shatteredpixel.shatteredpixeldungeon.ui.BuffIcon(
                         com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator.MIND_VISION, true));
+            } else if (key.startsWith("heapmark")) {
+                int cell = Integer.parseInt(key.substring(8));
+                object(keep, key, cell, () -> new com.shatteredpixel.shatteredpixeldungeon.ui.BuffIcon(
+                        com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator.FORESIGHT, true));
             } else if (key.startsWith("aim")) {
                 int cell=Integer.parseInt(key.substring(3));
                 if (view.visible(cell)) object(keep,key,cell,()->{

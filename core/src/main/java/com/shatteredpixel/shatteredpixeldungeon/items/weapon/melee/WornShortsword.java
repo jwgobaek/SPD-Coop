@@ -27,7 +27,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 
-public class WornShortsword extends MeleeWeapon {
+public class WornShortsword extends MeleeWeapon implements CleavingWeapon {
 
 	{
 		image = ItemSpriteSheet.WORN_SHORTSWORD;

@@ -64,7 +64,11 @@ public class WandOfWarding extends Wand {
 	@Override
 	public int collisionProperties(int target) {
 		if (cursed) return super.collisionProperties(target);
-		Hero owner = chargingHero();
+		return collisionProperties(chargingHero(), target);
+	}
+
+	public int collisionProperties(Hero owner, int target) {
+		if (cursed) return super.collisionProperties(target);
 		boolean visible = Dungeon.coop != null && owner != null
 				? Dungeon.coop.knowledge(owner).visible(target) : Dungeon.level.heroFOV[target];
 		return visible ? Ballistica.STOP_TARGET : Ballistica.PROJECTILE;
@@ -110,7 +114,7 @@ public class WandOfWarding extends Wand {
 		wardAvailable = (currentWardEnergy < maxWardEnergy);
 		
 		if (Dungeon.coop != null) {
-			Ballistica bolt = new Ballistica(owner.pos, target, collisionProperties(target));
+			Ballistica bolt = new Ballistica(owner.pos, target, collisionProperties(owner, target));
 			if (!safeImpact(owner, bolt)) return false;
 		}
 		Char ch = Actor.findChar(target);

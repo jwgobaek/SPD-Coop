@@ -50,7 +50,9 @@ public final class TrinityDiscoveries {
         FUROR(-118, Talent.SPIRIT_FORM, RingOfFuror.class),
         TENACITY(-119, Talent.SPIRIT_FORM, RingOfTenacity.class),
         MIGHT(-120, Talent.SPIRIT_FORM, RingOfMight.class),
-        LIVING_EARTH(-121, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfLivingEarth.class);
+        LIVING_EARTH(-121, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfLivingEarth.class),
+        REGROWTH(-122, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfRegrowth.class),
+        WARDING(-123, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfWarding.class);
 
         public final int target;
         public final Talent form;

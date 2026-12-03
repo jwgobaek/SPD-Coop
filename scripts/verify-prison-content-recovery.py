@@ -9,10 +9,14 @@ from tempfile import TemporaryDirectory
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('classpath', help='Complete, freshly compiled core test runtime classpath')
+    parser.add_argument('--horn-foresight', action='store_true', help='Exercise both roles of the SYNC51 actions.')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     launch = runpy.run_path(str(root / 'scripts/verify-alpha-migration.py'))['run']
-    for feature in ('prick', 'hornsnack', 'swordcleave', 'trinitymindearthhistory', 'trinitymindearthcast'):
+    features = ('sandalsfeed', 'sandalsroot', 'hornstore', 'scry', 'shielddrink', 'trinitymindwardhistory', 'trinitymindwardcast',
+                'trinitymindgrowhistory', 'trinitymindgrowcast') if args.horn_foresight else (
+                'prick', 'hornsnack', 'swordcleave', 'trinitymindearthhistory', 'trinitymindearthcast')
+    for feature in features:
         for seat in range(2):
             stage = f'{feature}{seat}'
             with TemporaryDirectory(prefix='spd-qa-restart-') as tmp:

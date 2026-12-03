@@ -14,6 +14,8 @@ public final class CoopConsumables {
 
     public static boolean drinkable(Item item) {
         if (!(item instanceof Potion)) return false;
+        if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.ExoticPotion)
+            return item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfShielding && ((Potion)item).isKnown();
         if (!((Potion)item).isKnown()) {
             // Use only party identification knowledge to decide an unknown regular bottle's menu.
             java.util.Set<Class<? extends Potion>> unknown = Potion.getUnknown();
@@ -28,7 +30,7 @@ public final class CoopConsumables {
     }
 
     public static boolean throwablePotion(Item item) {
-        return item instanceof Potion && ((Potion)item).isKnown() && drinkable(item) && !(item instanceof PotionOfLevitation);
+        return item instanceof Potion && ((Potion)item).isKnown() && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.ExoticPotion) && drinkable(item) && !(item instanceof PotionOfLevitation);
     }
 
     public static boolean canEnchantFromPack(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero hero, Item item) {

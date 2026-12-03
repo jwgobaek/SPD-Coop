@@ -17,8 +17,11 @@ public class SwordCleaveTest extends HeadlessDungeon {
         var hero = game.hero(seat);
         rat.pos = hero.pos+1;
         rat.HP = 1;
-        hero.STR = 14;
+        hero.STR = 20;
         MeleeWeapon sword = mode.contains("worn") || mode.equals("swordcleave0") ? new WornShortsword() : new Shortsword();
+        if (mode.equals("regular")) sword = new Sword();
+        if (mode.equals("long")) sword = new Longsword();
+        if (mode.equals("great")) sword = new Greatsword();
         sword.identify(false);
         MultiAlchemyTest.pick(game, seat, sword);
         SewerBeeTest.offer(game, seat);
@@ -28,7 +31,7 @@ public class SwordCleaveTest extends HeadlessDungeon {
     }
 
     @Test public void eachSwordKillsThenUsesOnlyItsOwnersFreeFollowup() {
-        for (int seat = 0; seat < 2; seat++) for (String type : new String[]{"worn", "short"}) {
+        for (int seat = 0; seat < 2; seat++) for (String type : new String[]{"worn", "short", "regular", "long", "great"}) {
             long itemId;
             Bundle save;
             try (CoopSession game = CoopSession.open(572, 11, HeroClass.DUELIST)) {
