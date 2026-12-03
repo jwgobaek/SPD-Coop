@@ -329,8 +329,9 @@ public class SewerJourney extends HeadlessDungeon {
                 }
                 Heap heap=l.heaps.get(h.pos);
                 // Preserve the historical input policy for the cold-restart and recorded TCP routes.
-                // The public play guide exercises dew pickup and the newly admitted sickle.
+                // This route carries rations it can eat. It does not carry food solely to feed a horn.
                 if (heap!=null && heap.type==Heap.Type.HEAP && !heap.hidden
+                        && (!(heap.peek() instanceof Food) || CoopSession.basicFood(heap.peek()))
                         && !(heap.peek() instanceof com.shatteredpixel.shatteredpixeldungeon.items.Dewdrop)
                         && !(heap.peek() instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sickle)
                         && act(g,CoopSession.Action.PICK_UP,h.pos,heap.peek())) continue;
