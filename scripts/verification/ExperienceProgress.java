@@ -221,6 +221,7 @@ public final class ExperienceProgress {
                 input=guides[seat].yieldToVisibleSkeleton(v,input);
                 if (Boolean.getBoolean("trial.recoverShopPair")) input=guides[seat].recoverInShop(v,input);
                 if (Boolean.getBoolean("trial.wardApproach")) input=guides[seat].wardBeforeApproach(v,input);
+                if (Boolean.getBoolean("trial.screenSwarm")) input=guides[seat].meetBeforeSwarm(v,input);
                 if (Boolean.getBoolean("trial.withdrawInvisible")) input=guides[seat].withdrawWhileInvisible(v,input);
                 if (v.stair>=0 && VaultPublicRoute.Guide.downstairs(v.terrain(v.stair))) {
                     PublicDungeon other=view(clients[1-seat],room,1-seat);

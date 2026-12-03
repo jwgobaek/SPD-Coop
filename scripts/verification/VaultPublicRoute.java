@@ -455,7 +455,18 @@ public final class VaultPublicRoute {
             boolean concealed = view.source.rows.entrySet().stream().anyMatch(e -> e.getKey().matches("b[0-9]+")
                     && e.getValue().startsWith(BuffIndicator.INVISIBLE + ","))
                     || view.belongings.stream().anyMatch(item -> view.source.rows.containsKey("cloaked"+item.id));
-            if (!concealed) return choice;
+            return concealed ? saferStep(view, choice, false) : choice;
+        }
+
+        Input meetBeforeSwarm(PublicDungeon view, Input choice) {
+            if (view.depth < 6 || view.depth > 9 || !view.heroClass.equals("ROGUE")
+                    || view.ally >= 0 || lastAlly < 0 || !lastAllyAlive
+                    || !(choice.action.equals("MOVE") || choice.action.equals("PICK_UP"))
+                    || !view.monsters.containsValue("Swarm")) return choice;
+            return saferStep(view, choice, true);
+        }
+
+        private Input saferStep(PublicDungeon view, Input choice, boolean returnToPartner) {
             int best = -1, bestScore = Integer.MIN_VALUE, currentGap = dangerDistance(view, view.pos);
             for (int y = Math.max(0, view.pos/view.width-1); y <= Math.min(view.height-1, view.pos/view.width+1); y++)
                 for (int x = Math.max(0, view.pos%view.width-1); x <= Math.min(view.width-1, view.pos%view.width+1); x++) {
@@ -465,6 +476,7 @@ public final class VaultPublicRoute {
                             || view.source.rows.containsKey("trap"+cell) || view.source.rows.containsKey("aim"+cell)) continue;
                     int gap = dangerDistance(view, cell);
                     if (gap < currentGap) continue;
+                    if (returnToPartner && distance(cell, lastAlly, view.width) >= distance(view.pos, lastAlly, view.width)) continue;
                     int score = 30*gap - 10*exposedTo(view, cell);
                     if (lastAlly >= 0) score -= distance(cell, lastAlly, view.width);
                     if (score > bestScore) { best = cell; bestScore = score; }
