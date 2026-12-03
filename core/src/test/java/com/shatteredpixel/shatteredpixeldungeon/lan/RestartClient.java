@@ -177,7 +177,7 @@ public final class RestartClient {
                 if (mode.startsWith("tengu-setup-growth-")) {
                     character=i==0?"WARRIOR":"HUNTRESS";
                     if (mode.matches(".*-(warppropose|warpreturn)[01]")) character="MAGE";
-                    if (mode.matches(".*-swordcleave[01]")) character="DUELIST";
+                    if (mode.matches(".*-swordcleave(regular|long|great)?[01]")) character="DUELIST";
                     if (mode.matches(".*-(earthhold|earthfree|wardhold|wardfree|mapread|maprecall|stasisfloor|stasisorder|stasisexpiry|stasisblocked|stasisrank|stasishold|stasisrelease|divineshield|beamingray|lifelink|bookward|paladinheal|paladinaura|prayer|hallow|wall|holylance|cleanse|trinitymindwardhistory|trinitymindwardcast|trinitymindgrowhistory|trinitymindgrowcast|trinitymindearthhistory|trinitymindearthcast|trinitymindrayhistory|trinitymindraycast|trinitymindprismhistory|trinitymindmissilehistory|recallid|readrecharge|recallrecharge|readlullaby|recalllullaby|trinitymind|trinityspirit|trinitybodyhistory|trinitymindhistory|trinityspirithistory|trinitybloomhistory|trinityfirehistory|trinityblockhistory|trinitymindselect|trinityspiritselect|intuition|bless|trinityselect|trinity|ascendform|lightally|lightorder|radiance|smite|sunray|divinesense|lightshield|light|blessweapon|ward)[01]")) character="CLERIC";
                     if (mode.matches(".*-(monkflurry|monkdash|monkmeditate|monkdragonkick|strikeshock|strikeblock|strikevenom|strikekinetic|strikebloom|heroicenergy|challenge|elestrike|feint|swap|monkfocus|guardshield|stance|lunge|spike|charged)[01]")) character="DUELIST";
                     if (mode.matches(".*-(cacheinvest|cachepickup)[01]")) character=i==mode.charAt(mode.length()-1)-'0'?"ROGUE":"MAGE";

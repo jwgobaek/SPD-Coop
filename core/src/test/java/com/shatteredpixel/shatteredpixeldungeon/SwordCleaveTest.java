@@ -18,10 +18,17 @@ public class SwordCleaveTest extends HeadlessDungeon {
         rat.pos = hero.pos+1;
         rat.HP = 1;
         hero.STR = 20;
-        MeleeWeapon sword = mode.contains("worn") || mode.equals("swordcleave0") ? new WornShortsword() : new Shortsword();
-        if (mode.equals("regular")) sword = new Sword();
-        if (mode.equals("long")) sword = new Longsword();
-        if (mode.equals("great")) sword = new Greatsword();
+        MeleeWeapon sword;
+        String variant = mode.replaceFirst("^swordcleave", "").replaceFirst("[01]$", "");
+        switch (variant) {
+            case "regular": sword = new Sword(); break;
+            case "long": sword = new Longsword(); break;
+            case "great": sword = new Greatsword(); break;
+            case "worn": sword = new WornShortsword(); break;
+            case "short": sword = new Shortsword(); break;
+            case "": sword = seat == 0 ? new WornShortsword() : new Shortsword(); break;
+            default: throw new IllegalArgumentException("Unknown Cleave fixture " + mode);
+        }
         sword.identify(false);
         MultiAlchemyTest.pick(game, seat, sword);
         SewerBeeTest.offer(game, seat);
