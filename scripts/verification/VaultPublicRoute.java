@@ -447,6 +447,31 @@ public final class VaultPublicRoute {
             return choice;
         }
 
+        Input withdrawWhileInvisible(PublicDungeon view, Input choice) {
+            if (view.depth < 6 || view.depth > 9 || view.ally >= 0 || view.hp * 2 > view.maxHp
+                    || !choice.action.equals("ATTACK") || !view.heroClass.equals("ROGUE")
+                    || view.monsters.entrySet().stream().filter(e -> view.visible(e.getKey())
+                    && hostile(e.getValue())).limit(2).count() < 2) return choice;
+            boolean concealed = view.source.rows.entrySet().stream().anyMatch(e -> e.getKey().matches("b[0-9]+")
+                    && e.getValue().startsWith(BuffIndicator.INVISIBLE + ","))
+                    || view.belongings.stream().anyMatch(item -> view.source.rows.containsKey("cloaked"+item.id));
+            if (!concealed) return choice;
+            int best = -1, bestScore = Integer.MIN_VALUE, currentGap = dangerDistance(view, view.pos);
+            for (int y = Math.max(0, view.pos/view.width-1); y <= Math.min(view.height-1, view.pos/view.width+1); y++)
+                for (int x = Math.max(0, view.pos%view.width-1); x <= Math.min(view.width-1, view.pos%view.width+1); x++) {
+                    int cell = y*view.width+x, terrain = view.terrain(cell);
+                    if (cell == view.pos || !view.visible(cell) || terrain < 0 || (Terrain.flags[terrain] & Terrain.PASSABLE) == 0
+                            || blocked.contains(cell) || view.monsters.containsKey(cell)
+                            || view.source.rows.containsKey("trap"+cell) || view.source.rows.containsKey("aim"+cell)) continue;
+                    int gap = dangerDistance(view, cell);
+                    if (gap < currentGap) continue;
+                    int score = 30*gap - 10*exposedTo(view, cell);
+                    if (lastAlly >= 0) score -= distance(cell, lastAlly, view.width);
+                    if (score > bestScore) { best = cell; bestScore = score; }
+                }
+            return best >= 0 ? new Input("MOVE", best, 0) : choice;
+        }
+
         Input retreatUnderCloak(PublicDungeon view, Input choice) {
             if (!Boolean.getBoolean("trial.retreatCloaked") || view.depth<6 || view.depth>10
                     || !choice.action.equals("ATTACK") || view.hp*3>view.maxHp

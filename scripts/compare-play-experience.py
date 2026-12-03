@@ -49,6 +49,7 @@ parser.add_argument('--cleric-ankh',action='store_true',help='Leave the first vi
 parser.add_argument('--guard-cleric',action='store_true',help='Prioritize a visible shop for the cleric and reserve tome charges for adjacent wounded encounters.')
 parser.add_argument('--ward-approach', action='store_true', help='Cast Holy Ward on the cleric before approaching visible prison enemies.')
 parser.add_argument('--recover-shop-pair',action='store_true',help='Pause in a quiet prison shop while wounded and in sight of the partner, and eat an owned ration if hungry.')
+parser.add_argument('--withdraw-invisible', action='store_true', help='Keep concealment and move away from visible enemies when isolated in prison.')
 args=parser.parse_args()
 if (args.record_inputs or args.replay_inputs) and (len(args.seeds)!=1 or args.policies!=['last'] or not args.save_game):
     parser.error('An action ledger requires one normal last-hit run and a new --save-game.')
@@ -75,6 +76,8 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.replayInputs='+str(args.replay_inputs.resolve()))
     if args.cleric_ankh:
         guide_options.append('-Dtrial.clericAnkh=true')
+    if args.withdraw_invisible:
+        guide_options.append('-Dtrial.withdrawInvisible=true')
     if args.recover_shop_pair:
         guide_options.append('-Dtrial.recoverShopPair=true')
     if args.ward_approach:
