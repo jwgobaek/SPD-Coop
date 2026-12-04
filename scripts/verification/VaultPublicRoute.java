@@ -498,6 +498,18 @@ public final class VaultPublicRoute {
             return approaches;
         }
 
+        Input followPastShop(PublicDungeon view, Input choice) {
+            if (view.depth != 6 || !view.heroClass.equals("ROGUE") || knownExit>=0 || lastAlly<0
+                    || !lastAllyAlive || missingTurns>3 || !view.monsters.containsValue("Shopkeeper")
+                    || view.monsters.values().stream().anyMatch(Guide::hostile) || !choice.action.equals("MOVE"))
+                return choice;
+            int gap = distance(view.pos,lastAlly,view.width);
+            if (distance(choice.cell,lastAlly,view.width)<=Math.max(1,gap-1)) return choice;
+            int step = stepToLastPartner(view);
+            if (step>=0) return new Input("MOVE",step,0);
+            return view.ally>=0 && gap==1 ? new Input("WAIT",0,0) : choice;
+        }
+
         Input guardVisiblePartner(PublicDungeon view, Input choice) {
             if (view.depth != 6 || view.branch != 0 || !view.offered || view.ally < 0 || !lastAllyAlive)
                 return choice;
