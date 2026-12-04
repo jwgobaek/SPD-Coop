@@ -304,7 +304,7 @@ public class DriedRose extends Artifact {
 		if (next != null) next.detachAll(owner.belongings.backpack);
 		if (weaponSlot) weapon = (MeleeWeapon) next;
 		else armor = (Armor) next;
-		if (prev != null && !prev.collect(owner.belongings.backpack)) Dungeon.level.drop(prev, owner.pos);
+		if (prev != null && !prev.doPickUp(owner)) Dungeon.level.drop(prev, owner.pos);
 		return true;
 	}
 

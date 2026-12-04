@@ -454,6 +454,17 @@ public final class CoopRenderSmoke {
             return cell.camera().cameraToScreen(cell.left()+cell.width()/2,cell.top()+cell.height()/2);
         });
     }
+    private static void openRoseWeaponSlot() throws Exception {
+        bagAction("ROSE","rose_outfit");
+        await(() -> render(() -> find(Game.scene(),g -> g instanceof com.shatteredpixel.shatteredpixeldungeon.windows.WndRoseOutfit) != null));
+        shot("outfit");
+        press(render(() -> {
+            var button = (com.shatteredpixel.shatteredpixeldungeon.ui.ItemButton)find(Game.scene(),
+                    g -> g instanceof com.shatteredpixel.shatteredpixeldungeon.ui.ItemButton
+                      && ((com.shatteredpixel.shatteredpixeldungeon.ui.ItemButton)g).item().image() == com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.WEAPON_HOLDER);
+            return button.camera().cameraToScreen(button.left()+button.width()/2,button.top()+button.height()/2);
+        }));
+    }
     private static void bagAction(String kind,String verb) throws Exception {
         PublicDungeon offered=frame().dungeon;
         mapPoint(offered,offered.pos); // Wait for the same verified version to reach the clickable HUD.
@@ -1297,22 +1308,25 @@ public final class CoopRenderSmoke {
                 if (regionShot.matches("rose(summon|direct|outfit)-input")) {
                     String action = regionShot.equals("rosesummon-input") ? "ROSE_SUMMON"
                             : regionShot.equals("rosedirect-input") ? "ROSE_DIRECT" : "ROSE_WEAPON";
-                    await(() -> frame().dungeon.offered && frame().dungeon.belongings.stream()
-                            .anyMatch(i -> i.kind.equals("ROSE") && frame().dungeon.actions(i).contains(action)));
+                    await(() -> {
+                        PublicDungeon view = frame().dungeon;
+                        return view.offered && view.belongings.stream()
+                                .anyMatch(i -> i.kind.equals("ROSE") && view.actions(i).contains(action));
+                    });
                     PublicDungeon before = frame().dungeon;
                     long seq = frame().lastAction;
                     if (action.equals("ROSE_WEAPON")) {
                         PublicDungeon.Loot gear = before.belongings.stream().filter(i -> i.sprite ==
                                 com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.SHORTSWORD
                                 && before.source.rows.containsKey("roseweapon"+i.id)).findFirst().orElseThrow();
-                        bagAction("ROSE","rose_weapon");
+                        openRoseWeaponSlot();
                         await(() -> selectorOpen());
                         shot("equipment");
                         java.awt.Robot keys = new java.awt.Robot();
                         keys.keyPress(java.awt.event.KeyEvent.VK_ESCAPE); keys.keyRelease(java.awt.event.KeyEvent.VK_ESCAPE);
                         await(() -> !selectorOpen());
                         if (frame().lastAction != seq) throw new AssertionError("Outfit cancel sent a request");
-                        bagAction("ROSE","rose_weapon");
+                        openRoseWeaponSlot();
                         await(() -> selectorOpen());
                         openInventoryTab(gear.bagIndex);
                         press(inventoryPoint(gear.id));

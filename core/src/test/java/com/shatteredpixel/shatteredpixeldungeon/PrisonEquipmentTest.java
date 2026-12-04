@@ -83,6 +83,63 @@ public class PrisonEquipmentTest extends HeadlessDungeon {
         }
     }
 
+    @Test public void nativeStaminaRecipeSpendsSharedEnergyAndTheDrinkStaysWithItsOwner() {
+        for (int seat=0;seat<2;seat++) {
+            Bundle save;
+            try (CoopSession game=CoopSession.open(572,11,HeroClass.WARRIOR)) {
+                game.join(22,HeroClass.WARRIOR);
+                Hero owner=game.hero(seat);
+                var haste=new com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste();
+                haste.setKnown();
+                MultiAlchemyTest.pick(game,seat,haste);
+                int pot=MultiAlchemyTest.station(game,seat);
+                Dungeon.energy=4;
+                assertTrue(CoopFloorsTest.step(game,BREW_EXOTIC,pot,haste));
+                assertEquals(0,Dungeon.energy);
+                var result=owner.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfStamina.class);
+                assertNotNull(result);
+                assertTrue(result.isKnown());
+                assertEquals(game.player(seat),game.ownership.owner(result));
+                SewerBeeTest.offer(game,seat);
+                assertTrue(CoopFloorsTest.step(game,DRINK,0,result));
+                assertFalse(owner.belongings.contains(result));
+                assertTrue(owner.buff(Stamina.class).cooldown() >= Stamina.DURATION-2);
+                save=game.checkpoint();
+            }
+            try (CoopSession game=CoopSession.restore(save)) {
+                assertNotNull(game.hero(seat).buff(Stamina.class));
+                assertNull(game.hero(1-seat).buff(Stamina.class));
+            }
+        }
+    }
+
+    @Test public void questSeedRootUsesTheWardensNativeSurgeWithoutSeedingGas() {
+        for (int seat=0;seat<2;seat++) {
+            try (CoopSession game=CoopSession.open(572,11,HeroClass.HUNTRESS)) {
+                game.join(22,HeroClass.HUNTRESS);
+                Hero owner=game.hero(seat);
+                CoopMageTest.encounter(game,seat);
+                owner.subClass=com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass.WARDEN;
+                SandalsOfNature shoes=new SandalsOfNature();
+                MultiAlchemyTest.pick(game,seat,shoes);
+                assertTrue(CoopFloorsTest.step(game,EQUIP,0,shoes));
+                Rotberry.Seed seed=new Rotberry.Seed();
+                MultiAlchemyTest.pick(game,seat,seed);
+                assertTrue(CoopFloorsTest.step(game,FEED_SEED,RoseCompanionTest.index(owner,seed),shoes));
+                assertFalse(owner.belongings.contains(seed));
+                shoes.charge(owner,20);
+                SewerBeeTest.offer(game,seat);
+                int before=shoes.charges();
+                assertTrue(CoopFloorsTest.step(game,ROOT_SELF,owner.pos,shoes));
+                assertEquals(before-8,shoes.charges());
+                assertNotNull(owner.buff(AdrenalineSurge.class));
+                assertNull(game.hero(1-seat).buff(AdrenalineSurge.class));
+                assertEquals(0,com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob.volumeAt(owner.pos,
+                        com.shatteredpixel.shatteredpixeldungeon.actors.blobs.ToxicGas.class));
+            }
+        }
+    }
+
     @Test public void dirkSneaksAndSickleConvertsItsStrikeToBleeding() {
         for (int seat=0;seat<2;seat++) for (boolean sneak:new boolean[]{true,false}) {
             try (CoopSession game=CoopSession.open(572,11,HeroClass.DUELIST)) {

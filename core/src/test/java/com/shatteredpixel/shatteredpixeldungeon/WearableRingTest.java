@@ -131,7 +131,8 @@ public class WearableRingTest extends HeadlessDungeon {
         for (int seat=0; seat<2; seat++) {
             for (TrinityDiscoveries.Choice choice : List.of(TrinityDiscoveries.Choice.ACCURACY,
                     TrinityDiscoveries.Choice.EVASION, TrinityDiscoveries.Choice.ENERGY,
-                    TrinityDiscoveries.Choice.FUROR, TrinityDiscoveries.Choice.TENACITY, TrinityDiscoveries.Choice.MIGHT)) {
+                    TrinityDiscoveries.Choice.FUROR, TrinityDiscoveries.Choice.TENACITY, TrinityDiscoveries.Choice.MIGHT,
+                    TrinityDiscoveries.Choice.ARCANA, TrinityDiscoveries.Choice.ELEMENTS)) {
                 Bundle saved;
                 try (CoopSession game=CoopSession.open(572,11,HeroClass.CLERIC)) {
                     game.join(22,HeroClass.CLERIC);

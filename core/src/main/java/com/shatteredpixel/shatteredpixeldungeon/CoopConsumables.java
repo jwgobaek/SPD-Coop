@@ -15,7 +15,8 @@ public final class CoopConsumables {
     public static boolean drinkable(Item item) {
         if (!(item instanceof Potion)) return false;
         if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.ExoticPotion)
-            return item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfShielding && ((Potion)item).isKnown();
+            return ((Potion)item).isKnown() && (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfShielding
+                    || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfStamina);
         if (!((Potion)item).isKnown()) {
             // Use only party identification knowledge to decide an unknown regular bottle's menu.
             java.util.Set<Class<? extends Potion>> unknown = Potion.getUnknown();

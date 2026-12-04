@@ -160,6 +160,7 @@ public final class PublicDungeon {
         if (source.rows.containsKey("rosesummon"+item.id)) verbs.add("ROSE_SUMMON");
         if (source.rows.containsKey("rosedirect"+item.id)) verbs.add("ROSE_DIRECT");
         if (source.rows.containsKey("roseoutfit"+item.id)) {
+            verbs.add("ROSE_OUTFIT");
             verbs.add("ROSE_WEAPON");
             verbs.add("ROSE_ARMOR");
         }

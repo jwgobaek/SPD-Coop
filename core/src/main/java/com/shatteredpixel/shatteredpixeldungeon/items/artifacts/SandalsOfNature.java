@@ -350,7 +350,9 @@ public class SandalsOfNature extends Artifact {
 
     public boolean canRootSelf(Hero hero) {
         return (curSeedEffect == Earthroot.Seed.class || curSeedEffect == Sungrass.Seed.class
-                || curSeedEffect == Mageroyal.Seed.class) && actions(hero).contains(AC_ROOT);
+                || curSeedEffect == Mageroyal.Seed.class || curSeedEffect == Swiftthistle.Seed.class
+                || curSeedEffect == Rotberry.Seed.class && hero.subClass == com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroSubClass.WARDEN)
+                && actions(hero).contains(AC_ROOT);
     }
 
     public boolean canAimPlant(Hero hero) {

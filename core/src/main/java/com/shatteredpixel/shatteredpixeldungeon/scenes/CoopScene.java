@@ -55,6 +55,9 @@ public class CoopScene extends PixelScene {
     public void useItem(PublicDungeon view, PublicDungeon.Loot item, String action) {
         if (controller.frame().image!=view.source || !view.actions(item).contains(action)) return;
         switch (action) {
+            case "ROSE_OUTFIT":
+                add(new com.shatteredpixel.shatteredpixeldungeon.windows.WndRoseOutfit(this,view,item));
+                break;
             case "CHAIN_CAST": case "ROOT_AIM": case "ROSE_DIRECT": case "SCRY":
                 targetView=view; targetMove=action; targetStaff=item; renderFrame();
                 break;

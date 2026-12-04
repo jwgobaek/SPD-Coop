@@ -174,6 +174,12 @@ public final class WndSeatInventory extends WndTabbed {
         if (view.source.rows.containsKey("armorcharge"+item.id))
             info+="\n"+msg("charges",Integer.parseInt(view.source.rows.get("armorcharge"+item.id)),100);
         List<String> verbs=view.actions(item);
+        if (verbs.contains("ROSE_OUTFIT")) {
+            verbs.remove("ROSE_WEAPON");
+            verbs.remove("ROSE_ARMOR");
+            verbs.remove("ROSE_RETURN_WEAPON");
+            verbs.remove("ROSE_RETURN_ARMOR");
+        }
         String[] options=new String[verbs.size()+1];
         for (int i=0;i<verbs.size();i++) options[i]=msg(verbs.get(i).toLowerCase(Locale.ROOT));
         options[verbs.size()]=msg("back");

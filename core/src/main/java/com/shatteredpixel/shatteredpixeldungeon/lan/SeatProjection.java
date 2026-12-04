@@ -494,7 +494,9 @@ final class SeatProjection {
                         if (rose.canSummon(hero)) rows.put("rosesummon"+id, "1");
                         if (rose.activeGhost(hero) != null) rows.put("rosedirect"+id, "1");
                         if (rose.canOutfit()) {
-                            rows.put("roseoutfit"+id, "1");
+                            rows.put("roseoutfit"+id, rose.ghostStrength()+","
+                                    +(rose.outfit(true)==null ? -1 : rose.outfit(true).image())+","
+                                    +(rose.outfit(false)==null ? -1 : rose.outfit(false).image()));
                             if (rose.outfit(true) != null) rows.put("rosereturnweapon"+id, "1");
                             if (rose.outfit(false) != null) rows.put("rosereturnarmor"+id, "1");
                         }

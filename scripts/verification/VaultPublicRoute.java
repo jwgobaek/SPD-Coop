@@ -466,6 +466,24 @@ public final class VaultPublicRoute {
             return saferStep(view, choice, true);
         }
 
+        Input withdrawFromSwarm(PublicDungeon view, Input choice) {
+            if (view.depth < 6 || view.depth > 9 || !view.heroClass.equals("ROGUE")
+                    || !view.monsters.containsValue("Swarm") || dangerDistance(view,view.pos) > 4
+                    || choice.action.equals("REVIVE") || choice.action.equals("DRINK")) return choice;
+            for (PublicDungeon.Loot cloak : view.belongings) {
+                if (!cloak.kind.equals("CLOAK")) continue;
+                boolean hidden = view.source.rows.containsKey("cloaked"+cloak.id);
+                if (!hidden && cloak.charges > 0 && view.actions(cloak).contains("CLOAK"))
+                    return new Input("CLOAK",0,cloak.id);
+                if (hidden) {
+                    Input retreat = saferStep(view,choice,lastAlly>=0 && view.ally<0);
+                    if (!retreat.action.equals("MOVE")) retreat = saferStep(view,choice,false);
+                    return retreat;
+                }
+            }
+            return choice;
+        }
+
         private int swarmApproaches(PublicDungeon view, int cell) {
             int approaches = 0;
             for (int y = cell/view.width-1; y <= cell/view.width+1; y++) {
