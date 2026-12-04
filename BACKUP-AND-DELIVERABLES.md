@@ -2,7 +2,7 @@
 
 ## SYNC53 비공개 Cloud 작업물
 
-실제 APK 게임 소스는 be80b654b이다. 미서명 APK와 QA 증거는 Cloud 작업 공간의 SPD-Coop-rose-outfit 아래에 있다. Android 검증은 BLOCKED이고 신규 실기는 NOT RUN이다. [SYNC53 실행 기록](docs/coop/rose-outfit-results.md)
+미서명 APK 게임 소스는 `be80b654b1a9a3fe8a988efc3bf53fb88507fcc9`다. 현재 Cloud의 `/workspace/shared/downloads/SPD-Coop-rose-outfit/SYNC53-QA-private.zip`은 증거 655개, 56,728,616바이트, SHA-256 `eebec5b9363f92ddce24511d9e5314e0c45fd29a84637d006c0e047dba41c4d3`이다. 별도 검증에서 전 멤버의 해시를 다시 읽고 부모와 6층 저장 두 개의 원래 바이트를 복원했다. SYNC49·50·51 QA도 기존 체크섬으로 다시 확인했다. 외부 영속 저장소에서의 복원은 미실행이다. Android 검증은 BLOCKED이고 신규 실기는 NOT RUN이다. [SYNC53 실행 기록](docs/coop/rose-outfit-results.md)
 
 ## SYNC51 Cloud 전용 보존
 

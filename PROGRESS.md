@@ -2,7 +2,7 @@
 
 ## SYNC53 장미 유령과 감옥 장비
 
-자기 장미의 소환·지시·장비·꽃잎을 연결했다. 자기 사슬의 이동과 적 당기기, 신발의 조준, Dirk와 Sickle 기술, 지구력 물약, Arcana·Elements 형상을 실제 실행했다. [SYNC53 실행 기록](docs/coop/rose-outfit-results.md)
+자기 장미의 소환·지시·장비·꽃잎을 연결했다. 자기 사슬의 이동과 적 당기기, 신발의 조준, Dirk와 Sickle 기술, 지구력 물약, Arcana·Elements 형상을 실제 실행했다. 전체 JUnit 453/453, Desktop 36/36, TCP 확정 응답 유실 복구 48/48이었다. 시드 1105 정상 감옥에서 두 영웅이 레벨 4에 도달했고, 6층 Turn 6138의 HP 14/18 재개 저장과 Turn 6160의 HP 2/18 생존 저장이 있다. [SYNC53 실행 기록](docs/coop/rose-outfit-results.md)
 
 ## SYNC51 유물·검·형상과 정상 감옥
 

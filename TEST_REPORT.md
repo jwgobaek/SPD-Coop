@@ -2,7 +2,7 @@
 
 ## SYNC53 Cloud 시험
 
-한·영 장미 장비창, 독립 TCP 호스트 종료·재인증, 원본 장비와 생존 저장 복원, 동일 방 장기 표본의 명령과 관측값을 기록했다. [SYNC53 실행 기록](docs/coop/rose-outfit-results.md)
+전체 JUnit 453/453, 기존 446개 보존 및 신규 7개, XML 107개. 중간 SYNC52의 449/451과 시간 초과 두 건을 별도로 보존했다. Desktop 36/36, TCP 응답 유실·복구 48/48, 이전 저장 이행 16/16, 배치형 일반 승리 12/12와 Ascension을 확인했다. 정상 감옥의 최장 양쪽 생존은 6층 Turn 6160, HP 2/18이다. [SYNC53 실행 기록](docs/coop/rose-outfit-results.md)
 
 ## SYNC51 Cloud 회귀와 정상 감옥
 
