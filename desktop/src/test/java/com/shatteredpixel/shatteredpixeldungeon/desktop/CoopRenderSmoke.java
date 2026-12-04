@@ -104,7 +104,7 @@ public final class CoopRenderSmoke {
         }
     }
 
-    private static void guestSelectors(File directory, int port) throws Exception {
+    private static void guestScenario(File directory, int port) throws Exception {
         String address = "127.0.0.1:" + port;
         Process host = new ProcessBuilder(System.getProperty("java.home")+"/bin/java", "-cp",
                 System.getProperty("java.class.path"), CoopRenderSmoke.class.getName(), "selector-host",
@@ -119,6 +119,30 @@ public final class CoopRenderSmoke {
             client.reconnect(room, address);
             await(() -> client.frame().dungeon != null && client.frame().seat == 1);
             await(() -> client.frame().dungeon.offered);
+            if (roseScenario()) {
+                exerciseRose();
+                long action = frame().lastAction;
+                client.leave(false);
+                await(() -> client.frame().page == CoopController.Page.MENU && !client.busy());
+                client.reconnect(room, address);
+                await(() -> client.frame().seat == 1 && client.frame().dungeon != null
+                        && client.frame().dungeon.offered);
+                if (!frame().dungeon.monsters.containsValue("GhostHero") || frame().pending != 0)
+                    throw new AssertionError("Guest ghost missing after reconnect");
+                if (regionShot.equals("roseoutfit-input")) {
+                    PublicDungeon restored = frame().dungeon;
+                    var rose = restored.belongings.stream().filter(item -> item.kind.equals("ROSE")).findFirst().orElseThrow();
+                    String[] slots = restored.source.rows.get("roseoutfit"+rose.id).split(",");
+                    if (Integer.parseInt(slots[1]) != com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.SHORTSWORD)
+                        throw new AssertionError("Guest weapon missing from restored rose");
+                }
+                waitAndRegainTurn();
+                if (frame().lastAction <= action || frame().pending != 0 || !"APPLIED".equals(frame().lastResult))
+                    throw new AssertionError("Guest next action missing");
+                shot("guest-restored-next-action");
+                System.out.println("PASS guest rose reauthentication and next action " + regionShot);
+                return;
+            }
             int unopenedCharge = ownTome().charges;
             String memoryLabel = Boolean.getBoolean("spd.selector.history")
                     ? discoveryLabel(discoveryChoice(frame().dungeon)) : null;
@@ -454,6 +478,47 @@ public final class CoopRenderSmoke {
             return cell.camera().cameraToScreen(cell.left()+cell.width()/2,cell.top()+cell.height()/2);
         });
     }
+    private static boolean roseScenario() {
+        return regionShot.matches("rose(summon|direct|outfit)-input");
+    }
+
+    private static void exerciseRose() throws Exception {
+        String action = regionShot.equals("rosesummon-input") ? "ROSE_SUMMON"
+                : regionShot.equals("rosedirect-input") ? "ROSE_DIRECT" : "ROSE_WEAPON";
+        await(() -> {
+            PublicDungeon view = frame().dungeon;
+            return view.offered && view.belongings.stream()
+                    .anyMatch(i -> i.kind.equals("ROSE") && view.actions(i).contains(action));
+        });
+        PublicDungeon before = frame().dungeon;
+        long seq = frame().lastAction;
+        if (action.equals("ROSE_WEAPON")) {
+            PublicDungeon.Loot gear = before.belongings.stream().filter(i -> i.sprite ==
+                    com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.SHORTSWORD
+                    && before.source.rows.containsKey("roseweapon"+i.id)).findFirst().orElseThrow();
+            openRoseWeaponSlot();
+            await(() -> selectorOpen());
+            shot("equipment");
+            java.awt.Robot keys = new java.awt.Robot();
+            keys.keyPress(java.awt.event.KeyEvent.VK_ESCAPE); keys.keyRelease(java.awt.event.KeyEvent.VK_ESCAPE);
+            await(() -> !selectorOpen());
+            if (frame().lastAction != seq) throw new AssertionError("Outfit cancel sent a request");
+            openRoseWeaponSlot();
+            await(() -> selectorOpen());
+            openInventoryTab(gear.bagIndex);
+            press(inventoryPoint(gear.id));
+        } else {
+            bagAction("ROSE",action.toLowerCase(java.util.Locale.ROOT));
+            if (action.equals("ROSE_DIRECT")) {
+                shot("aim");
+                press(mapPoint(before,before.pos-2));
+            }
+        }
+        await(() -> frame().lastAction > seq && "APPLIED".equals(frame().lastResult)
+                && frame().pending == 0 && frame().dungeon.monsters.containsValue("GhostHero"));
+        shot("applied");
+    }
+
     private static void openRoseWeaponSlot() throws Exception {
         bagAction("ROSE","rose_outfit");
         await(() -> render(() -> find(Game.scene(),g -> g instanceof com.shatteredpixel.shatteredpixeldungeon.windows.WndRoseOutfit) != null));
@@ -1259,8 +1324,8 @@ public final class CoopRenderSmoke {
         });
         click("title"); await(()->button("host")!=null);
         if (guestProfile != null) {
-            if (!regionShot.startsWith("selector-")) throw new IllegalArgumentException("Expected a selector scenario");
-            guestSelectors(new File(guestProfile), testPort);
+            if (!regionShot.startsWith("selector-") && !roseScenario()) throw new IllegalArgumentException("Unsupported guest scenario");
+            guestScenario(new File(guestProfile), testPort);
             return;
         }
         sceneMetrics("before-room");
@@ -1339,41 +1404,8 @@ public final class CoopRenderSmoke {
                     shot("cleave-hit");
                     return;
                 }
-                if (regionShot.matches("rose(summon|direct|outfit)-input")) {
-                    String action = regionShot.equals("rosesummon-input") ? "ROSE_SUMMON"
-                            : regionShot.equals("rosedirect-input") ? "ROSE_DIRECT" : "ROSE_WEAPON";
-                    await(() -> {
-                        PublicDungeon view = frame().dungeon;
-                        return view.offered && view.belongings.stream()
-                                .anyMatch(i -> i.kind.equals("ROSE") && view.actions(i).contains(action));
-                    });
-                    PublicDungeon before = frame().dungeon;
-                    long seq = frame().lastAction;
-                    if (action.equals("ROSE_WEAPON")) {
-                        PublicDungeon.Loot gear = before.belongings.stream().filter(i -> i.sprite ==
-                                com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.SHORTSWORD
-                                && before.source.rows.containsKey("roseweapon"+i.id)).findFirst().orElseThrow();
-                        openRoseWeaponSlot();
-                        await(() -> selectorOpen());
-                        shot("equipment");
-                        java.awt.Robot keys = new java.awt.Robot();
-                        keys.keyPress(java.awt.event.KeyEvent.VK_ESCAPE); keys.keyRelease(java.awt.event.KeyEvent.VK_ESCAPE);
-                        await(() -> !selectorOpen());
-                        if (frame().lastAction != seq) throw new AssertionError("Outfit cancel sent a request");
-                        openRoseWeaponSlot();
-                        await(() -> selectorOpen());
-                        openInventoryTab(gear.bagIndex);
-                        press(inventoryPoint(gear.id));
-                    } else {
-                        bagAction("ROSE",action.toLowerCase(java.util.Locale.ROOT));
-                        if (action.equals("ROSE_DIRECT")) {
-                            shot("aim");
-                            press(mapPoint(before,before.pos-2));
-                        }
-                    }
-                    await(() -> frame().lastAction > seq && "APPLIED".equals(frame().lastResult)
-                            && frame().pending == 0 && frame().dungeon.monsters.containsValue("GhostHero"));
-                    shot("applied");
+                if (roseScenario()) {
+                    exerciseRose();
                     return;
                 }
                 if (regionShot.equals("hornstore-input") || regionShot.equals("sandalsfeed-input")) {

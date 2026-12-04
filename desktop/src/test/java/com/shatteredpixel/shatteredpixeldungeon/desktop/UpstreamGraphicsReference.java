@@ -45,6 +45,7 @@ public class UpstreamGraphicsReference {
             Thread.sleep(50);
         }
         render(()->{
+            if (mode.equals("rose-outfit")) Gdx.graphics.setWindowedMode(1280,900);
             GamesInProgress.curSlot=1;
             GamesInProgress.selectedClass=boss?HeroClass.MAGE:HeroClass.WARRIOR;
             SPDSettings.intro(false);
@@ -77,6 +78,15 @@ public class UpstreamGraphicsReference {
         while (!render(()->Game.scene() instanceof GameScene)) {
             if (System.nanoTime()>until) throw new AssertionError("Scene timeout");
             Thread.sleep(50);
+        }
+        if (mode.equals("rose-outfit")) {
+            render(()->{
+                var rose = new com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose();
+                rose.execute(Dungeon.hero, com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose.AC_OUTFIT);
+                return null;
+            });
+            shot("outfit");
+            return;
         }
         if (tengu) {
             // Render the original staged geometry as a visual reference. These are fixture frames.

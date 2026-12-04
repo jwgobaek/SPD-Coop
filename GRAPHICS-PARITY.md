@@ -1,5 +1,11 @@
 # 원본과 협동 던전 화면 대조
 
+## SYNC53 말라버린 장미 장비창
+
+공식 v4.0.2 커밋 `57a4e06a4caf162446d1c28caa7983f0493fecf0`의 독립 Desktop 빌드에서 실제 장미의 OUTFIT을 열었다. 영어와 한국어로 1280×900에서 촬영했다. 같은 해상도의 SYNC52 장비 선택 목록과 SYNC53 원본식 두 슬롯 창도 보존했다. 소유자가 자기 유령의 힘을 읽고 무기·갑옷 슬롯을 선택하면 자기 장비 목록이 열린다. 협동 화면은 호스트가 이 좌석에 보낸 공개 스프라이트를 그린다.
+
+Cloud QA의 `graphics/{en,ko}/official/outfit.png`, `coop-SYNC52-target-picker.png`, `coop-SYNC53-slots.png`에서 언어별 세 화면을 비교할 수 있다. 영웅·가방·던전은 각 실행의 시험 장면이다. [입력 및 복원 결과](docs/coop/rose-outfit-results.md)
+
 ## SYNC37 마법 부여와 매의 시야
 
 한국어와 영어 Desktop에서 원본 번역이 적용된 선택창의 읽기·취소·확정을 실행했다. 감지된 적은 기존 감지 표시로 구분하고, 실제 영웅 또는 자기 매가 직접 보는 칸만 직접 시야에 더한다. [검증 범위](docs/coop/enchantment-results.md)

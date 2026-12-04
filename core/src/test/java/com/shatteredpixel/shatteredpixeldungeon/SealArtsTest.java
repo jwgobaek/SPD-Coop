@@ -244,6 +244,11 @@ public class SealArtsTest extends HeadlessDungeon {
                     return historyInput(game, seat, reference, missile ? TrinityDiscoveries.Choice.MAGIC_MISSILE : talent == Talent.MIND_FORM
                             ? TrinityDiscoveries.Choice.LIGHTNING : stagedSpirit());
                 }
+                if (type.equals("trinityspirit") && Boolean.getBoolean("spd.selector.history")) {
+                    StagedInput memory = historyInput(game, seat, reference, stagedSpirit());
+                    assertTrue(CoopFloorsTest.step(game, CoopSession.Action.SPIRIT_FORM, memory.cell, hero.belongings.artifact));
+                    return new StagedInput(game, "TRINITY_SPIRIT", hero.pos);
+                }
                 if (type.endsWith("select")) return new StagedInput(game, talent.name(), index);
                 assertTrue(CoopFloorsTest.step(game,CoopSession.Action.valueOf(talent.name()),index,hero.belongings.artifact));
                 return new StagedInput(game,talent==Talent.MIND_FORM ? "TRINITY_MIND" : "TRINITY_SPIRIT",talent==Talent.MIND_FORM ? rat.pos : hero.pos);
@@ -352,7 +357,21 @@ public class SealArtsTest extends HeadlessDungeon {
         case "monkdash": return Dungeon.level.mobs.stream().anyMatch(m -> m instanceof Rat && m.pos==hero.pos+5);
         case "monkmeditate": return hero.buff(MonkEnergy.MonkAbility.Meditate.MeditationRecharge.class)!=null || hero.buff(Recharging.class)!=null;
         case "trinitymind": return Dungeon.level.mobs.stream().anyMatch(m->m.HP<m.HT) && ((ClassArmor)armor).charge<26;
-        case "trinityspirit": return hero.buff(SpiritForm.SpiritFormBuff.class)!=null && hero.buff(SpiritForm.SpiritFormBuff.class).ring() instanceof com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfHaste;
+        case "trinityspirit": {
+            TrinityDiscoveries.Choice choice = stagedSpirit();
+            SpiritForm.SpiritFormBuff effect = hero.buff(SpiritForm.SpiritFormBuff.class);
+            if (effect == null || effect.ring().getClass() != choice.effect
+                    || game.hero(1-seat).buff(SpiritForm.SpiritFormBuff.class) != null) return false;
+            if (Boolean.getBoolean("spd.selector.history")) {
+                assertTrue(game.discoveries(seat).knows(choice));
+                assertFalse(game.discoveries(1-seat).knows(choice));
+                assertNull(hero.belongings.getItem(effect.ring().getClass()));
+                assertTrue(((ClassArmor)armor).charge < 100);
+                WearableRingTest.nativeEffect(effect.ring(), hero, 2);
+                WearableRingTest.nativeEffect(effect.ring(), game.hero(1-seat), 0);
+            }
+            return true;
+        }
         case "readlullaby": case "recalllullaby": {
             boolean original = type.equals("readlullaby");
             return (original == RecallInscription.hasUntargetedScroll(hero))

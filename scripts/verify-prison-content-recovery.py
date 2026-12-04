@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check persisted receipts and continued play across a real host exit for both roles."""
 import argparse
+import os
 from pathlib import Path
 import runpy
 from tempfile import TemporaryDirectory
@@ -14,6 +15,8 @@ def main():
     parser.add_argument('--rose', action='store_true', help='Exercise rose summon, direct, and outfit on both seats.')
     parser.add_argument('--prison-equipment', action='store_true',
                         help='Exercise chains, targeted sandals, Dirk, Sickle and the stamina drink on both seats.')
+    parser.add_argument('--spirit-ring', choices=('ARCANA', 'ELEMENTS'),
+                        help='Select a personal ring memory and cast its Spirit Form after removing the ring.')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     launch = runpy.run_path(str(root / 'scripts/verify-alpha-migration.py'))['run']
@@ -26,6 +29,10 @@ def main():
         features = ('rosesummon', 'rosedirect', 'roseoutfit')
     if args.prison_equipment:
         features = ('prisonitemchain', 'prisonitemblind', 'prisonitemdirk', 'prisonitemsickle', 'prisonitemstamina')
+    if args.spirit_ring:
+        features = ('trinityspirithistory', 'trinityspirit')
+        options = os.environ.get('JAVA_TOOL_OPTIONS', '')
+        os.environ['JAVA_TOOL_OPTIONS'] = f'{options} -Dspd.selector.history=true -Dspd.selector.spirit={args.spirit_ring}'.strip()
     for feature in features:
         for seat in range(2):
             stage = f'{feature}{seat}'

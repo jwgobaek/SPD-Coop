@@ -82,7 +82,7 @@ public class WearableRingTest extends HeadlessDungeon {
                 && ring.level()==1 && game.ownership.owner(ring)==game.player(seat);
     }
 
-    private static void nativeEffect(Ring ring, Hero owner, int bonus) {
+    static void nativeEffect(Ring ring, Hero owner, int bonus) {
         double actual, expected;
         if (ring instanceof RingOfEnergy) {
             expected = Math.pow(1.175, bonus);
