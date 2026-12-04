@@ -1,5 +1,9 @@
 # 미해결 문제
 
+## SYNC53의 남은 범위
+
+Firebloom·Icecap과 일반 Rotberry의 신발 활성화는 동료 피해 정책에 걸려 있다. 복합 착지, 장미의 모든 휴면 분기, 6층 이후 생존 진행과 정상 Tengu 보상은 미검증이다. 기존 개발 키의 Cloud 서명은 BLOCKED다. [SYNC53 실행 기록](docs/coop/rose-outfit-results.md)
+
 ## SYNC51 검증 범위
 
 기존 개발 서명은 이 Cloud에서 사용할 수 없다. Android는 사용자 지시에 따라 중단했다. 신발의 세 가지 자기 발동은 양쪽 역할에서 확인했다. 새 프로세스의 상태 복원은 세 종류, HEAD 발행 직후 강제 종료 검사는 뱀뿌리에서 수행했다. 정상 감옥의 계단 발견 및 두 영웅의 합류 이동은 별도 과제다. [SYNC51 검증 자료](docs/coop/horn-foresight-results.md)

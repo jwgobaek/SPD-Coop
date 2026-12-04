@@ -1,5 +1,9 @@
 # 협동 저장 스키마 1–28
 
+## SYNC52–53 장미와 장비 저장
+
+저장 1–28 및 floor_schema 1–15를 유지한다. GhostHero의 원본 Actor 번들에 summoner(영웅 Actor ID)와 source_rose(물리적 장미 ID)를 함께 저장한다. 귀속 꽃잎도 source_rose를 저장한다. 장미의 장비는 소유자 장비 경로의 _weapon 및 _armor 하위 실물로 검사한다. 모든 실물 ID를 복원한 뒤 활성 및 STASIS 보관 유령을 원래 장미에 다시 연결한다. 장미와 사슬의 coop_recharge는 기존 원본 충전 버프의 상태와 Actor ID를 복원한다. [SYNC53 실행 기록](rose-outfit-results.md)
+
 ## SYNC51 유물 상태와 저장 호환성
 
 저장 1–28, floor_schema 1–15를 유지한다. 착용 유물의 기존 원본 Bundle과 coop_recharge에 뿔의 부분 성장량, 부적의 경험·부분 충전, 신발의 이전 씨앗·현재 효과와 Naturalism을 보존한다. 감지 효과는 원래 버프와 층·Actor ID에 귀속되며 탐험 기록은 소유 좌석에 남는다. Trinity는 기존 개인 발견과 기억 슬롯을 복원한다. 실제 이전 작성기 스키마 21–28을 각 두 역할의 새 JVM으로 복원해 다음 행동까지 실행했다.

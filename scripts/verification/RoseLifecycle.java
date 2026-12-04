@@ -5,6 +5,11 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat;
 import com.shatteredpixel.shatteredpixeldungeon.items.Ankh;
+import com.shatteredpixel.shatteredpixeldungeon.items.BrokenSeal;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClothArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.PlateArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Flow;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose.GhostHero;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Shortsword;
@@ -30,7 +35,43 @@ public class RoseLifecycle extends HeadlessDungeon {
                 evidence.put("ghost",ghost.id());
                 evidence.put("rose",room.ownership.identity(rose));
                 evidence.put("gear",room.ownership.identity(rose.outfit(true)));
-                if (event.equals("travel")) {
+                if (event.equals("petal")) {
+                    DriedRose otherRose = new DriedRose();
+                    MultiAlchemyTest.pick(room,1-seat,otherRose);
+                    DriedRose.Petal petal = new DriedRose.Petal();
+                    petal.bindToRose(rose);
+                    assertSame(rose,petal.roseFor(owner));
+                    assertNull(petal.roseFor(room.hero(1-seat)));
+                    Dungeon.level.drop(petal,owner.pos);
+                    evidence.put("petal",room.ownership.identity(petal));
+                    evidence.put("cell",owner.pos);
+                    evidence.put("level",rose.level());
+                    evidence.put("other_level",otherRose.level());
+                } else if (event.equals("armor")) {
+                    ClothArmor cloth = new ClothArmor();
+                    cloth.inscribe(new Flow());
+                    cloth.augment = Armor.Augment.DEFENSE;
+                    cloth.identify(false);
+                    // The native selector rejects actual curses, unknown curse state and seals.
+                    cloth.cursed = true;
+                    assertFalse(rose.acceptsGear(cloth));
+                    cloth.cursed = false;
+                    cloth.cursedKnown = false;
+                    assertFalse(rose.acceptsGear(cloth));
+                    cloth.cursedKnown = true;
+                    ClothArmor sealed = new ClothArmor();
+                    sealed.identify(false);
+                    sealed.affixSeal(new BrokenSeal(), owner);
+                    assertFalse(rose.acceptsGear(sealed));
+                    PlateArmor heavy = new PlateArmor();
+                    heavy.cursedKnown = true;
+                    assertFalse(rose.acceptsGear(heavy));
+                    MultiAlchemyTest.pick(room,seat,cloth);
+                    assertTrue(CoopFloorsTest.step(room,ROSE_ARMOR,RoseCompanionTest.index(owner,cloth),rose));
+                    assertFalse(owner.belongings.contains(cloth));
+                    assertSame(cloth,ghost.armor());
+                    evidence.put("armor",room.ownership.identity(cloth));
+                } else if (event.equals("travel")) {
                     SewerSpecialActorTest.atGate(room,Dungeon.level.exit());
                     CoopFloorsTest.cross(room);
                     assertEquals(2,Dungeon.depth);
@@ -108,6 +149,39 @@ public class RoseLifecycle extends HeadlessDungeon {
                         GhostHero ghost=rose.activeGhost(owner);
                         assertSame(owner,ghost.commander());
                         assertEquals(evidence.getInt("ghost"),ghost.id());
+                    }
+                    if (event.equals("petal")) {
+                        DriedRose.Petal petal = (DriedRose.Petal)Dungeon.level.heaps.get(evidence.getInt("cell")).peek();
+                        assertEquals(evidence.getLong("petal"),room.ownership.identity(petal));
+                        assertEquals(room.player(seat),room.ownership.owner(petal));
+                        assertNull(petal.roseFor(room.hero(1-seat)));
+                        SewerBeeTest.offer(room,seat);
+                        assertTrue(CoopFloorsTest.step(room,PICK_UP,owner.pos,petal));
+                        assertEquals(evidence.getInt("level")+1,rose.level());
+                        assertEquals(evidence.getInt("other_level"),room.hero(1-seat).belongings.getItem(DriedRose.class).level());
+                    }
+                    if (event.equals("armor")) {
+                        GhostHero ghost = rose.activeGhost(owner);
+                        Armor restored = ghost.armor();
+                        assertTrue(restored instanceof ClothArmor && restored.glyph instanceof Flow);
+                        assertEquals(Armor.Augment.DEFENSE, restored.augment);
+                        assertEquals(evidence.getLong("armor"), room.ownership.identity(restored));
+                        assertEquals(room.player(seat), room.ownership.owner(restored));
+                        var enemy = Dungeon.level.mobs.stream().filter(m -> m instanceof Rat).findFirst().orElseThrow();
+                        int before = enemy.HP;
+                        com.watabou.utils.Random.pushGenerator(55103L);
+                        try {
+                            for (int n=0; n<16 && enemy.HP==before; n++) ghost.attack(enemy);
+                            assertTrue("Actual ghost attack must deal damage", enemy.HP<before);
+                            assertTrue(ghost.drRoll() >= restored.DRMin());
+                        } finally {
+                            com.watabou.utils.Random.popGenerator();
+                        }
+                        SewerBeeTest.offer(room,seat);
+                        assertTrue(CoopFloorsTest.step(room,ROSE_RETURN_ARMOR,0,rose));
+                        assertNull(ghost.armor());
+                        assertTrue(owner.belongings.contains(restored));
+                        assertEquals(evidence.getLong("armor"),room.ownership.identity(restored));
                     }
                     assertSame(rose.outfit(true),rose.activeGhost(owner).weapon());
                 }

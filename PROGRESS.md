@@ -1,5 +1,9 @@
 # SPD-Coop 개발 진행 기록
 
+## SYNC53 장미 유령과 감옥 장비
+
+자기 장미의 소환·지시·장비·꽃잎을 연결했다. 자기 사슬의 이동과 적 당기기, 신발의 조준, Dirk와 Sickle 기술, 지구력 물약, Arcana·Elements 형상을 실제 실행했다. [SYNC53 실행 기록](docs/coop/rose-outfit-results.md)
+
 ## SYNC51 유물·검·형상과 정상 감옥
 
 풍요의 뿔의 음식 저장·성장, 예지의 부적의 개인 탐색, 자연의 신발의 씨앗 흡수·자기 발동, 검·장검·특대검의 Cleave, 보호막 물약 및 수호·재성장 형상을 추가했다. 정상 6층에서 은신 중인 도적이 해골을 지나 성직자와 합류했다. [SYNC51 검증 자료](docs/coop/horn-foresight-results.md)

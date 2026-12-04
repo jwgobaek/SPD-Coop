@@ -86,6 +86,10 @@ public final class MixedRoomStability {
             "wall0","wall1","warpwraith0","warpwraith1","hornhit0","hornhit1","cloakring0","cloakring1",
             "packedcloak0","packedcloak1","bookward0","bookward1","spark0","monkfocus1","poisontip0","elestrike1","food","dart","floor","mine"};
 
+    static final String[] PRISON_EQUIPMENT = {"prisonitemchain0", "prisonitemblind1", "prisonitemdirk0",
+            "prisonitemsickle1", "prisonitemstamina0", "roseoutfit1", "prisonitemchain1", "prisonitemblind0",
+            "prisonitemdirk1", "prisonitemsickle0", "prisonitemstamina1", "floor", "mine"};
+
     static final String[] ROSE = {"rosesummon0","rosedirect1","roseoutfit0","floor","rosesummon1","rosedirect0","roseoutfit1","mine"};
     static final String[] HORN_FORESIGHT = {"hornstore0","scry1","sandalsroot0","shielddrink1","trinitymindwardcast0",
             "trinitymindgrowcast1","sandalsfeed1","floor","kitbrew1","mine","hornsnack1","scry0","hornstore1","shielddrink0",
@@ -145,6 +149,7 @@ public final class MixedRoomStability {
         if (stage.startsWith("ninjalog")) return "ROGUE";
         if (stage.startsWith("cacheinvest")) return seat == stage.charAt(stage.length()-1)-'0' ? "ROGUE" : "MAGE";
         if (stage.matches("(remoteplace|rayblast|warpwraith|hornhit|spark|ice|iceimbue|iceblast|icevolley|imbue|volley)[01]")) return "MAGE";
+        if (stage.startsWith("prisonitemdirk") || stage.startsWith("prisonitemsickle")) return "DUELIST";
         if (stage.matches("(swordcleave|strikekinetic|strikebloom|strikeblock|strikeshock|strikevenom|heroicenergy|challenge|elestrike|feint|monkflurry|monkdash|monkdragonkick|monkmeditate|swap|monkfocus|stance|guardshield|lunge|spike|charged)[01]")) return "DUELIST";
         if (stage.matches("(beamingray|lifelink|divineshield|bookward|paladinheal|paladinaura|prayer|hallow|wall|holylance|cleanse|trinitymindmissilehistory|trinityblockhistory|readrecharge|recallrecharge|trinitybodyhistory|trinitymindhistory|trinityspirithistory|trinityfirehistory|trinity|trinityselect|trinitymind|trinitymindselect|trinityspirit|trinityspiritselect|lightally|lightorder|ascendform|intuition|bless|recallid|radiance|smite|divinesense|sunray|lightshield|light|ward|blessweapon)[01]")) return "CLERIC";
         if (stage.matches("(bowstone|bowrank|bowthrow|poisontip|scoutshot|hawk|direct)[01]") || stage.startsWith("blades")) return "HUNTRESS";
@@ -238,7 +243,7 @@ public final class MixedRoomStability {
             String visible=verb.equals("DETACH_SEAL") ? verb : "AFFIX_SEAL";
             item=view.belongings.stream().filter(it->view.actions(it).contains(visible)).findFirst().get().id;
         }
-        if(Arrays.asList("FEED_SEED","ROOT_SELF","SCRY","STORE_FOOD","SNACK","PRICK","DETECT_MAGIC","GUESS_ITEM","AUGMENT_GEAR","ENCHANT_BOW","READ_RECHARGING","READ_LULLABY","WEAPON_ABILITY","IMBUE","THROW","EAT","DRINK","ZAP","USE_CROWN","CLOAK","ARMOR_ABILITY").contains(verb)) {
+        if(Arrays.asList("CHAIN_CAST","ROOT_AIM","FEED_SEED","ROOT_SELF","SCRY","STORE_FOOD","SNACK","PRICK","DETECT_MAGIC","GUESS_ITEM","AUGMENT_GEAR","ENCHANT_BOW","READ_RECHARGING","READ_LULLABY","WEAPON_ABILITY","IMBUE","THROW","EAT","DRINK","ZAP","USE_CROWN","CLOAK","ARMOR_ABILITY").contains(verb)) {
             item=view.belongings.stream().filter(it->view.actions(it).contains(verb))
                     .filter(it->!verb.equals("THROW") || it.kind.equals("THROW_STONE") || it.kind.equals("DART") || it.kind.equals("SPIKE") || it.kind.equals("STONE") || it.kind.equals("FOOD") && view.heroClass.equals("WARRIOR"))
                     .findFirst().orElseThrow(()->new AssertionError("missing public action "+verb)).id;
@@ -370,8 +375,17 @@ public final class MixedRoomStability {
             InetSocketAddress address=new InetSocketAddress(loop,room.tcpPort());
             CompletableFuture<VaultPublicRoute.Input> ready=new CompletableFuture<>();
             Future<?> run=worker.submit(()-> {play(room,address,budget,stage,ready);return null;});
+            long opened = System.nanoTime();
+            int appliedBefore = latencies.size();
+            boolean profile = Boolean.getBoolean("stability.profileRoom");
+            int peakActors = 0;
+            long observedTurn = -1;
             while(!run.isDone()) {
                 room.pump();
+                if (profile && Dungeon.coop != null && observedTurn != Dungeon.coop.turn()) {
+                    observedTurn = Dungeon.coop.turn();
+                    peakActors = Math.max(peakActors, Actor.all().size());
+                }
                 if(stage!=null && !ready.isDone() && room.state()==LanRoom.State.IN_GAME) {
                     try {
                         VaultPublicRoute.Input first=arrange(stage);
@@ -385,6 +399,16 @@ public final class MixedRoomStability {
                 Thread.sleep(1);
             }
             run.get();
+            if (profile && Dungeon.coop != null) {
+                long elapsed = System.nanoTime()-opened;
+                com.watabou.utils.Bundle snapshot = Dungeon.coop.checkpoint();
+                int parked = snapshot.contains("parked") ? 1 : snapshot.contains("dormant")
+                        ? snapshot.getBundle("dormant").getKeys().size() : 0;
+                System.out.printf(Locale.ROOT,
+                        "ACTIVE stage=%s applied=%d seconds=%.3f actionsPerSecond=%.3f actorsNow=%d peakActorsAtTurn=%d dormantAtEnd=%d%n",
+                        stage,latencies.size()-appliedBefore,elapsed/1e9,(latencies.size()-appliedBefore)*1e9/elapsed,
+                        Actor.all().size(),peakActors,parked);
+            }
             long start=System.nanoTime();
             room.saveAndClose();
             saveNanos=System.nanoTime()-start;
@@ -453,6 +477,7 @@ public final class MixedRoomStability {
                 if (Boolean.getBoolean("stability.originalItems")) stage = ORIGINAL_ITEMS[i % ORIGINAL_ITEMS.length];
                 if (Boolean.getBoolean("stability.stasisWarp")) stage = STASIS_WARP[i % STASIS_WARP.length];
                 if (Boolean.getBoolean("stability.paidRace")) stage = "paired-exotic"+(i%2);
+                if (Boolean.getBoolean("stability.prisonEquipment")) stage = PRISON_EQUIPMENT[i % PRISON_EQUIPMENT.length];
                 if (Boolean.getBoolean("stability.rose")) stage = ROSE[i % ROSE.length];
                 if (Boolean.getBoolean("stability.hornForesight")) stage=HORN_FORESIGHT[i % HORN_FORESIGHT.length];
                 if (Boolean.getBoolean("stability.ringEffects")) stage=RING_EFFECTS[i % RING_EFFECTS.length];

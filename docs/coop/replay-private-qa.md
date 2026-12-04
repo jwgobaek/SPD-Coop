@@ -1,5 +1,9 @@
 # 비공개 캠페인 및 QA 재생
 
+## SYNC53 감옥 부모와 재생
+
+SPD-Coop-rose-outfit/campaign 아래의 sync51-before-swarm.bundle이 부모다. entrance-rally의 inputs.tsv와 manifest.json을 사용해 prefix 24 또는 103을 새 JVM에서 재생한다. 게임 커밋 be80b654b의 클래스패스와 실행 당시 안내기 소스 해시를 사용한다. [SYNC53 실행 기록](rose-outfit-results.md)
+
 필요한 자료는 두 비공개 아카이브, 해당 SHA-256, 게임·안내기 리비전, JDK 및 프로젝트의 Gradle 의존성이다. 새 환경에서 두 아카이브를 먼저 읽어 모든 멤버를 확인한다. 개인 방 데이터나 인증 및 서명 비밀은 필요하지 않다.
 
 ```sh

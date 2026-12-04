@@ -1,5 +1,11 @@
 # 협동 게임 동기화 프로토콜
 
+## SYNC53 좌석별 유물·장비 행동
+
+rosesummon<ID>와 rosedirect<ID>는 자기 실물 장미의 현재 행동을 나타낸다. roseoutfit<ID> 값은 유령의 현재 힘, 무기 스프라이트, 방어구 스프라이트의 쉼표 구분 정수 세 개다. 빈 슬롯은 -1이다. roseweapon<ID>, rosearmor<ID>는 자기 가방의 후보가 가리키는 1부터 시작하는 장비 선택 번호다. rosereturnweapon<ID>·rosereturnarmor<ID>는 장착 중인 슬롯의 회수를 표시한다. 실제 요청의 물품 핸들은 장미이며 호스트가 현재 선택 번호, 실물과 소유권을 다시 확인한다.
+
+ROSE_SUMMON, ROSE_DIRECT, ROSE_WEAPON, ROSE_ARMOR, ROSE_RETURN_WEAPON, ROSE_RETURN_ARMOR를 권위 행동으로 처리한다. ROSE_OUTFIT은 로컬 창 열기다. CHAIN_CAST, ROOT_AIM, WEAPON_ABILITY는 착용한 실물을 참조하며 조준 칸은 해당 좌석의 공개 지도에서 선택한다. ROOT_SELF는 시전자 위치를 사용한다. 룸의 좌석별 전체 및 델타 상태와 영수증 형식은 기존 구조를 따른다. [SYNC53 실행 기록](rose-outfit-results.md)
+
 ## SYNC51 개인 유물 행동과 기억
 
 LAN v1의 기존 Action ID, 요청 좌석, State Version 및 영수증 형식을 사용한다. 착용자에게만 `hornstore<ID>`, `hornfood<ID>`, `sandalsfeed<ID>`, `sandalsseed<ID>`, `sandalsroot<ID>`, `scry<ID>`를 내보낸다. 음식과 씨앗 행의 값은 소유 가방에서의 선택 번호다. `STORE_FOOD`와 `FEED_SEED`의 cell에 그 번호를, item에 해당 유물의 물리적 ID를 보낸다. 서버는 현재 가방의 같은 선택 번호와 수량, 유물과 재료의 소유자, 착용 상태와 허용 조건을 확인한다. 목록 열기와 취소는 재료를 소비하지 않는다.

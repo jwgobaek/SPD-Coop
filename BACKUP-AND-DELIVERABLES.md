@@ -1,5 +1,9 @@
 # 최종 검증판 발행
 
+## SYNC53 비공개 Cloud 작업물
+
+실제 APK 게임 소스는 be80b654b이다. 미서명 APK와 QA 증거는 Cloud 작업 공간의 SPD-Coop-rose-outfit 아래에 있다. Android 검증은 BLOCKED이고 신규 실기는 NOT RUN이다. [SYNC53 실행 기록](docs/coop/rose-outfit-results.md)
+
 ## SYNC51 Cloud 전용 보존
 
 Cloud 보존 디렉터리는 `/workspace/shared/downloads/SPD-Coop-horn-prison/`이다. 게임 소스 `9211b89d207918b8c5e4f59f199928c596f7d9c9`의 미서명 APK와 `SYNC51-QA-private.zip`을 별도로 보존했다. QA ZIP은 430개 항목, 25,270,746바이트, SHA-256 `be933cb45e3670476375f3dec8480a34ccdafd5baf73a6013b2e2fdc44932e9c`다. 기존 SYNC49·50 아카이브도 원래 해시로 다시 읽었다. 기존 개발 키의 Cloud 가용성은 BLOCKED이며 별도 영속 비공개 저장소는 사용하지 않았다. Drive는 이번 0/0/0이다. [빌드와 재생 결과](docs/coop/horn-foresight-results.md)

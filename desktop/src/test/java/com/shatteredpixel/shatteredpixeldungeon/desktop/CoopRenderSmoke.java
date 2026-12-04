@@ -37,7 +37,7 @@ public final class CoopRenderSmoke {
             return;
         }
         if(args[0].equals("guest")) { guest(new File(args[1]),args.length>2); return; }
-        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|swordcleave(regular|long|great)?-input|hornsnack-input|rose(summon|direct|outfit)-input|hornstore-input|sandalsfeed-input|scry-input|shielddrink-input|prick-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
+        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|swordcleave(regular|long|great)?-input|hornsnack-input|rose(summon|direct|outfit)-input|prisonitem(chain|blind|dirk|sickle|stamina)-input|hornstore-input|sandalsfeed-input|scry-input|shielddrink-input|prick-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
         knife=args.length>1 && args[1].equals("knife");
         scribe=knife || args.length>1 && args[1].equals("scrolls");
         market=args.length>1 && args[1].equals("market");
@@ -1275,7 +1275,7 @@ public final class CoopRenderSmoke {
                     break;
                 }
             }
-        } else click(regionShot.equals("cache-input")?"rogueClass":(regionShot.equals("lunge-input") || regionShot.startsWith("swordcleave"))?"duelistClass":(regionShot.matches("(stasis|earthhold|wardhold)-input") || regionShot.equals("tome-input") || regionShot.equals("recharging-input") || regionShot.equals("lullaby-input") || regionShot.startsWith("selector-") || regionShot.equals("intuition-input") || regionShot.equals("sunray-input"))?"clericClass":kit || regionShot.equals("scroll-enchant-input") || regionShot.equals("eagle-input") || regionShot.equals("bow-enchant-input") || regionShot.equals("hawk-input")?"huntressClass":mage?"mageClass":"warriorClass");
+        } else click(regionShot.equals("cache-input")?"rogueClass":(regionShot.equals("lunge-input") || regionShot.startsWith("swordcleave") || regionShot.matches("prisonitem(dirk|sickle)-input"))?"duelistClass":(regionShot.matches("(stasis|earthhold|wardhold)-input") || regionShot.equals("tome-input") || regionShot.equals("recharging-input") || regionShot.equals("lullaby-input") || regionShot.startsWith("selector-") || regionShot.equals("intuition-input") || regionShot.equals("sunray-input"))?"clericClass":kit || regionShot.equals("scroll-enchant-input") || regionShot.equals("eagle-input") || regionShot.equals("bow-enchant-input") || regionShot.equals("hawk-input")?"huntressClass":mage?"mageClass":"warriorClass");
         if(mage) shot("mage-selected");
         File root=java.nio.file.Files.createTempDirectory("spd-render-seat").toFile();
         java.nio.file.Files.writeString(new File(root,"port").toPath(),Integer.toString(testPort));
@@ -1290,6 +1290,40 @@ public final class CoopRenderSmoke {
             await(()->frame().dungeon!=null); await(()->button("bag")!=null);
             if (!regionShot.isEmpty()) {
                 RenderEncounter.tengu(hostController(),regionShot);
+                if (regionShot.startsWith("prisonitem")) {
+                    String action;
+                    switch (regionShot) {
+                        case "prisonitemchain-input": action = "CHAIN_CAST"; break;
+                        case "prisonitemblind-input": action = "ROOT_AIM"; break;
+                        case "prisonitemstamina-input": action = "DRINK"; break;
+                        default: action = "WEAPON_ABILITY"; break;
+                    }
+                    await(() -> {
+                        PublicDungeon view = frame().dungeon;
+                        return view.offered && view.monsters.containsValue("Rat") &&
+                                view.belongings.stream().anyMatch(item -> view.actions(item).contains(action));
+                    });
+                    PublicDungeon view = frame().dungeon;
+                    long sequence = frame().lastAction;
+                    var item = view.belongings.stream().filter(it -> view.actions(it).contains(action)).findFirst().orElseThrow();
+                    click("bag");
+                    press(inventoryPoint(item.id));
+                    click(action.toLowerCase(java.util.Locale.ROOT));
+                    if (!action.equals("DRINK")) {
+                        int rat = view.monsters.entrySet().stream().filter(e -> "Rat".equals(e.getValue())).findFirst().orElseThrow().getKey();
+                        int target = regionShot.equals("prisonitemdirk-input") ? view.pos-2 : rat;
+                        shot("aim");
+                        press(mapPoint(view,target));
+                    }
+                    await(() -> frame().lastAction>sequence && frame().image.version>view.source.version
+                            && "APPLIED".equals(frame().lastResult) && frame().pending==0);
+                    if (regionShot.equals("prisonitemdirk-input") && frame().dungeon.pos != view.pos-2)
+                        throw new AssertionError("Dirk did not move its wearer to the selected tile");
+                    if (action.equals("CHAIN_CAST") && !"Rat".equals(frame().dungeon.monsters.get(view.pos+1)))
+                        throw new AssertionError("Chain did not pull the selected rat");
+                    shot("applied");
+                    return;
+                }
                 if (regionShot.startsWith("swordcleave")) {
                     await(()->{ PublicDungeon view=frame().dungeon; return view.offered && view.monsters.containsValue("Rat")
                             && view.belongings.stream().anyMatch(item->view.actions(item).contains("WEAPON_ABILITY")); });

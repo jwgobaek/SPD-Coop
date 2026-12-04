@@ -1,5 +1,9 @@
 # 협동 콘텐츠 지원표
 
+## SYNC53 유물·장비
+
+실사용 근거가 있는 원본 소스는 동일 기준 134/399행이다. 장미·사슬·지구력 물약의 실사용 세 행이 추가됐다. 신발·기존 무기·반지의 기존 행을 보강했다. Trinity는 25/113이다. [SYNC53 실행 기록](docs/coop/rose-outfit-results.md)
+
 ## SYNC51 원본 사용 범위
 
 Trinity는 Body 5/48, Mind 11/41, Spirit 7/24로 총 23/113이다. 새 수호 형상의 발동에는 사용자의 실제 수호 지팡이 충전기가 필요하다. 재성장 형상은 식생과 뿌리 효과를 적용한다. 장부의 legacy_scope는 과거 집계다. [SYNC51 검증 자료](docs/coop/horn-foresight-results.md)
