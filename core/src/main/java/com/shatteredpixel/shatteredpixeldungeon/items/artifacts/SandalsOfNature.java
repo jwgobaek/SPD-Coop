@@ -24,6 +24,7 @@ package com.shatteredpixel.shatteredpixeldungeon.items.artifacts;
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -350,6 +351,24 @@ public class SandalsOfNature extends Artifact {
     public boolean canRootSelf(Hero hero) {
         return (curSeedEffect == Earthroot.Seed.class || curSeedEffect == Sungrass.Seed.class
                 || curSeedEffect == Mageroyal.Seed.class) && actions(hero).contains(AC_ROOT);
+    }
+
+    public boolean canAimPlant(Hero hero) {
+        if (!actions(hero).contains(AC_ROOT)) return false;
+        return curSeedEffect == Starflower.Seed.class || curSeedEffect == Blindweed.Seed.class
+                || curSeedEffect == Sorrowmoss.Seed.class || curSeedEffect == Stormvine.Seed.class
+                || curSeedEffect == Fadeleaf.Seed.class;
+    }
+
+    public boolean aimPlant(Hero hero, int cell) {
+        if (!canAimPlant(hero) || !Dungeon.level.insideMap(cell) || !Dungeon.coop.knowledge(hero).visible(cell)
+                || Dungeon.level.distance(hero.pos, cell) > 3) return false;
+        Char target = Actor.findChar(cell);
+        if (target != null && target != hero && (target.alignment != Char.Alignment.ENEMY
+                || target.invisible > 0)) return false;
+        if (curSeedEffect == Fadeleaf.Seed.class && Fadeleaf.requiresWardenReturn(target)) return false;
+        activatePlant(hero, cell);
+        return true;
     }
 
     public void rootForOwner(Hero hero) {

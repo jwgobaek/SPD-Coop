@@ -323,8 +323,10 @@ public final class CoopFloors {
         Level old=Dungeon.level;
         java.util.ArrayList<Mob> companions=new java.util.ArrayList<>();
         for (Mob mob : new java.util.ArrayList<>(old.mobs)) {
-            if (mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.cleric.PowerOfMany.LightAlly || mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.huntress.SpiritHawk.HawkAlly || mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.rogue.ShadowClone.ShadowAlly) {
-                ((DirectableAlly)mob).followHero();
+            if (mob instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose.GhostHero || mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.cleric.PowerOfMany.LightAlly || mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.huntress.SpiritHawk.HawkAlly || mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.rogue.ShadowClone.ShadowAlly) {
+                if (mob instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose.GhostHero)
+                    ((DirectableAlly)mob).clearDefensingPos();
+                else ((DirectableAlly)mob).followHero();
                 old.mobs.remove(mob);
                 companions.add(mob);
             } else if (mob instanceof EarthGuardian) {

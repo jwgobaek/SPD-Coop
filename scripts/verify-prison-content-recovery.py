@@ -11,6 +11,7 @@ def main():
     parser.add_argument('classpath', help='Complete, freshly compiled core test runtime classpath')
     parser.add_argument('--horn-foresight', action='store_true', help='Exercise both roles of the SYNC51 actions.')
     parser.add_argument('--extra-swords', action='store_true', help='Exercise the three additional native Cleave weapons.')
+    parser.add_argument('--rose', action='store_true', help='Exercise rose summon, direct, and outfit on both seats.')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     launch = runpy.run_path(str(root / 'scripts/verify-alpha-migration.py'))['run']
@@ -19,6 +20,8 @@ def main():
                 'prick', 'hornsnack', 'swordcleave', 'trinitymindearthhistory', 'trinitymindearthcast')
     if args.extra_swords:
         features = ('swordcleaveregular', 'swordcleavelong', 'swordcleavegreat')
+    if args.rose:
+        features = ('rosesummon', 'rosedirect', 'roseoutfit')
     for feature in features:
         for seat in range(2):
             stage = f'{feature}{seat}'

@@ -55,15 +55,16 @@ public class CoopScene extends PixelScene {
     public void useItem(PublicDungeon view, PublicDungeon.Loot item, String action) {
         if (controller.frame().image!=view.source || !view.actions(item).contains(action)) return;
         switch (action) {
-            case "SCRY":
+            case "CHAIN_CAST": case "ROOT_AIM": case "ROSE_DIRECT": case "SCRY":
                 targetView=view; targetMove=action; targetStaff=item; renderFrame();
                 break;
             case "ROOT_SELF":
                 controller.act(view.source, action, view.pos, item.id);
                 break;
+            case "ROSE_WEAPON": case "ROSE_ARMOR":
             case "FEED_SEED":
             case "STORE_FOOD":
-                String ingredient = action.equals("STORE_FOOD") ? "hornfood" : "sandalsseed";
+                String ingredient = action.equals("ROSE_WEAPON") ? "roseweapon" : action.equals("ROSE_ARMOR") ? "rosearmor" : action.equals("STORE_FOOD") ? "hornfood" : "sandalsseed";
                 add(WndSeatInventory.select(view, controller, new WndSeatInventory.Selection() {
                     public boolean accepts(PublicDungeon.Loot food) {
                         return view.source.rows.containsKey(ingredient+food.id);
@@ -93,7 +94,8 @@ public class CoopScene extends PixelScene {
                 showSpells(view,item);
                 break;
             case "WEAPON_ABILITY":
-                if (item.sprite==ItemSpriteSheet.RAPIER || item.sprite==ItemSpriteSheet.WORN_SHORTSWORD
+                if (item.sprite==ItemSpriteSheet.DIRK || item.sprite==ItemSpriteSheet.SICKLE
+                        || item.sprite==ItemSpriteSheet.RAPIER || item.sprite==ItemSpriteSheet.WORN_SHORTSWORD
                         || item.sprite==ItemSpriteSheet.SHORTSWORD || item.sprite==ItemSpriteSheet.SWORD
                         || item.sprite==ItemSpriteSheet.LONGSWORD || item.sprite==ItemSpriteSheet.GREATSWORD) {
                     targetView=view; targetMove=action; targetStaff=item; renderFrame();
@@ -499,7 +501,8 @@ public class CoopScene extends PixelScene {
         }
         if (targetMove != null) {
             boolean armor = "BEAMING_RAY".equals(targetMove) || "FLASH".equals(targetMove) || "HALLOWED_GROUND".equals(targetMove) || "WALL_OF_LIGHT".equals(targetMove) || "MNEMONIC_PRAYER".equals(targetMove) || "LAY_ON_HANDS".equals(targetMove) || "HOLY_LANCE".equals(targetMove) || "TRINITY_MIND".equals(targetMove) || "BLESS".equals(targetMove) || "ARMOR_ABILITY".equals(targetMove) || "GUIDING_LIGHT".equals(targetMove) || "SHIELD_OF_LIGHT".equals(targetMove) || "SMITE".equals(targetMove) || "SUNRAY".equals(targetMove);
-            boolean weapon = "WEAPON_ABILITY".equals(targetMove) || "SCRY".equals(targetMove);
+            boolean weapon = "WEAPON_ABILITY".equals(targetMove) || "SCRY".equals(targetMove) || "ROSE_DIRECT".equals(targetMove)
+                    || "CHAIN_CAST".equals(targetMove) || "ROOT_AIM".equals(targetMove);
             if (targetView == view && (weapon || ("FLASH".equals(targetMove) || "ARMOR_ABILITY".equals(targetMove) && view.source.rows.containsKey("remotebeacon")) && view.terrain(cell)>=0 || view.visible(cell) && (armor || "MONK_DASH".equals(targetMove) || view.monsters.containsKey(cell)))
                     && controller.act(view.source, targetMove, cell, armor || weapon ? targetStaff.id : 0)) cancelAim();
             return;

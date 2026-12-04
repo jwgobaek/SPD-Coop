@@ -466,6 +466,40 @@ public final class VaultPublicRoute {
             return saferStep(view, choice, true);
         }
 
+        private int swarmApproaches(PublicDungeon view, int cell) {
+            int approaches = 0;
+            for (int y = cell/view.width-1; y <= cell/view.width+1; y++) {
+                for (int x = cell%view.width-1; x <= cell%view.width+1; x++) {
+                    if (x < 0 || x >= view.width || y < 0 || y >= view.height) continue;
+                    int neighbor = y*view.width+x;
+                    if (neighbor == cell) continue;
+                    int terrain = view.terrain(neighbor);
+                    if (terrain < 0 || (Terrain.flags[terrain] & Terrain.PASSABLE) != 0) approaches++;
+                }
+            }
+            return approaches;
+        }
+
+        Input takeSwarmCover(PublicDungeon view, Input choice) {
+            if (view.depth < 6 || view.depth > 9 || !view.monsters.containsValue("Swarm")
+                    || !(choice.action.equals("MOVE") || choice.action.equals("ATTACK") || choice.action.equals("WAIT"))) return choice;
+            int best = -1, bestWidth = swarmApproaches(view, view.pos);
+            int gap = dangerDistance(view, view.pos);
+            for (int y = Math.max(0,view.pos/view.width-1); y <= Math.min(view.height-1,view.pos/view.width+1); y++) {
+                for (int x = Math.max(0,view.pos%view.width-1); x <= Math.min(view.width-1,view.pos%view.width+1); x++) {
+                    int tile = y*view.width+x, terrain = view.terrain(tile);
+                    if (tile == view.pos || tile == view.ally || terrain < 0 || !view.visible(tile)
+                            || (Terrain.flags[terrain] & Terrain.PASSABLE) == 0 || blocked.contains(tile)
+                            || view.monsters.containsKey(tile) || view.source.rows.containsKey("trap"+tile)
+                            || view.source.rows.containsKey("aim"+tile) || dangerDistance(view,tile) < Math.min(2,gap)) continue;
+                    if (view.ally >= 0 && distance(tile,view.ally,view.width) > distance(view.pos,view.ally,view.width)) continue;
+                    int width = swarmApproaches(view,tile);
+                    if (width < bestWidth) { bestWidth = width; best = tile; }
+                }
+            }
+            return best < 0 ? choice : new Input("MOVE",best,0);
+        }
+
         private Input saferStep(PublicDungeon view, Input choice, boolean returnToPartner) {
             int best = -1, bestScore = Integer.MIN_VALUE, currentGap = dangerDistance(view, view.pos);
             for (int y = Math.max(0, view.pos/view.width-1); y <= Math.min(view.height-1, view.pos/view.width+1); y++)

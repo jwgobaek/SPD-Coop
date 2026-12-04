@@ -612,7 +612,7 @@ public final class RestartClient {
                     String selected=verb.equals("DETACH_SEAL") ? verb : "AFFIX_SEAL";
                     handle=view.belongings.stream().filter(it -> view.actions(it).contains(selected)).findFirst().get().id;
                 }
-                if (growth && (verb.equals("FEED_SEED") || verb.equals("ROOT_SELF") || verb.equals("STORE_FOOD") || verb.equals("SCRY") || verb.equals("PRICK") || verb.equals("SNACK"))) {
+                if (growth && (verb.startsWith("ROSE_") || verb.equals("FEED_SEED") || verb.equals("ROOT_SELF") || verb.equals("STORE_FOOD") || verb.equals("SCRY") || verb.equals("PRICK") || verb.equals("SNACK"))) {
                     String itemAction = verb;
                     handle=view.belongings.stream().filter(it -> view.actions(it).contains(itemAction))
                             .findFirst().orElseThrow(AssertionError::new).id;

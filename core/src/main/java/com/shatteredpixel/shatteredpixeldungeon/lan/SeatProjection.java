@@ -26,6 +26,8 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.*;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Plant;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.EtherealChains;
 import java.util.*;
 
 /** Host-only projection. Handles survive continuous observation, including floor-to-bag movement. */
@@ -484,6 +486,25 @@ final class SeatProjection {
                         rows.put("cloaked"+ids.get(item), "1");
                 }
                 if (game.ownership.owner(item)==game.player(seat)) {
+                    if (item instanceof EtherealChains && item.actions(hero).contains(EtherealChains.AC_CAST))
+                        rows.put("chaincast"+ids.get(item), "1");
+                    if (item instanceof DriedRose) {
+                        DriedRose rose = (DriedRose)item;
+                        long id = ids.get(item);
+                        if (rose.canSummon(hero)) rows.put("rosesummon"+id, "1");
+                        if (rose.activeGhost(hero) != null) rows.put("rosedirect"+id, "1");
+                        if (rose.canOutfit()) {
+                            rows.put("roseoutfit"+id, "1");
+                            if (rose.outfit(true) != null) rows.put("rosereturnweapon"+id, "1");
+                            if (rose.outfit(false) != null) rows.put("rosereturnarmor"+id, "1");
+                        }
+                    }
+                    if (hero.belongings.getItem(DriedRose.class) != null && hero.belongings.backpack.contains(item)
+                            && (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon
+                                || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor)) {
+                        String key = item instanceof com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor ? "rosearmor" : "roseweapon";
+                        rows.put(key+ids.get(item), Integer.toString(selection));
+                    }
                     if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood
                             && ((com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood)item).canPrick(hero))
                         rows.put("prick"+ids.get(item), Integer.toString(item.level()));
@@ -501,6 +522,7 @@ final class SeatProjection {
                         rows.put("scry"+ids.get(item), "1");
                     if (item == sandals && feedsSeeds) {
                         rows.put("sandalsfeed"+ids.get(item), "1");
+                        if (sandals.canAimPlant(hero)) rows.put("sandalsaim"+ids.get(item), "1");
                         if (sandals.canRootSelf(hero)) rows.put("sandalsroot"+ids.get(item), "1");
                     }
                     if (feedsSeeds && hero.belongings.backpack.contains(item)
@@ -713,6 +735,15 @@ final class SeatProjection {
         if (!slot.startsWith("F") && item.isIdentified() && CoopSession.supportedWearableRing(item))
             kind = item instanceof com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfHaste ? "HASTE_RING" : "RING";
         String charges="";
+        if (!slot.startsWith("F") && item instanceof EtherealChains) {
+            kind = "CHAINS";
+            int count = ((EtherealChains)item).charges();
+            charges = ","+count+","+Math.max(count,5+2*item.level());
+        }
+        if (!slot.startsWith("F") && item instanceof DriedRose) {
+            kind = "ROSE";
+            charges = ","+((DriedRose)item).charges()+",100";
+        }
         if (!slot.startsWith("F") && item instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SandalsOfNature) {
             kind = "SANDALS";
             charges = ","+((com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SandalsOfNature)item).charges()+",100";

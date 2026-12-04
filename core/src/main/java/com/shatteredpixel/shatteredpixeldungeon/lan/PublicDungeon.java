@@ -20,7 +20,7 @@ public final class PublicDungeon {
         public final boolean weaponSkill, usableFromPack;
         public final int sprite,quantity,charges,capacity,bagIndex,order;
         public boolean showsCharges() {
-            return weaponSkill || kind.equals("WAND") || kind.equals("STAFF") || kind.equals("CLOAK") || kind.equals("TOME") || kind.equals("SANDALS") || kind.equals("TALISMAN") || kind.equals("HORN");
+            return weaponSkill || kind.equals("WAND") || kind.equals("STAFF") || kind.equals("CLOAK") || kind.equals("TOME") || kind.equals("SANDALS") || kind.equals("CHAINS") || kind.equals("ROSE") || kind.equals("TALISMAN") || kind.equals("HORN");
         }
         Loot(String key,String value,Map<String,String> rows) {
             String[] f=value.split(",");
@@ -40,7 +40,7 @@ public final class PublicDungeon {
             weaponSkill=pool!=null;
             usableFromPack=rows.containsKey("spells"+id) || rows.containsKey("stealth"+id);
             String[] numbers=weaponSkill ? pool.split(",") : f;
-            int chargeLimit = kind.equals("SANDALS") || kind.equals("TALISMAN") ? 100 : 10;
+            int chargeLimit = kind.equals("CHAINS") ? Integer.MAX_VALUE : kind.equals("SANDALS") || kind.equals("ROSE") || kind.equals("TALISMAN") ? 100 : 10;
             charges=showsCharges() ? number(numbers[weaponSkill ? 0 : 5],0,chargeLimit) : 0;
             capacity=showsCharges() ? number(numbers[weaponSkill ? 1 : 6],charges,chargeLimit) : 0;
         }
@@ -83,7 +83,7 @@ public final class PublicDungeon {
             case 'm':
                 String[] mob=value.split(",");
                 if (source.rows.containsKey("wardtier"+key.substring(1))) number(source.rows.get("wardtier"+key.substring(1)),1,6);
-                if(!mob[1].matches("Ward|Lotus|EarthGuardian|NinjaLog|AfterImage|LightAlly|ShadowAlly|HawkAlly|Rat|Albino|Snake|Gnoll|Sentry|Piranha|Ghost|FetidRat|Bee|Mimic|CrystalMimic|GoldenMimic|Sheep|Statue|ArmoredStatue|GnollExile|PhantomPiranha|Crab|HermitCrab|Swarm|Slime|CausticSlime|Thief|GnollTrickster|GreatCrab|RatKing|Goo|Tengu|Brute|ArmoredBrute|RedShaman|BlueShaman|PurpleShaman|Spinner|Blacksmith|DM200|DM201|DM300|Pylon|Succubus|DemonSpawner|YogDzewa|BurningFist|SoiledFist|RottingFist|RustedFist|BrightFist|DarkFist|Larva|YogRipper|RipperDemon|Eye|Scorpio|Acidic|VaultShaman|VaultFire|VaultFrost|VaultBossElemental|VaultDM100|VaultDM200|VaultGhoul|VaultGolem|VaultLaser|VaultMirror|VaultSentry|VaultSkeleton|VaultTokenDoor|DwarfKing|DKGhoul|DKMonk|DKWarlock|DKGolem|Monk|Golem|Imp|FireElemental|ShockElemental|Ghoul|Warlock|FrostElemental|GnollGeomancer|GnollSapper|GnollGuard|CrystalSpire|CrystalWisp|CrystalGuardian|Skeleton|Necromancer|NecroSkeleton|SpectralNecromancer|Bat|DM100|Guard|Shopkeeper|RotHeart|RotLasher|Wandmaker|DustWraith|Wraith|TormentedSpirit|NewbornFireElemental")) throw new IllegalArgumentException("Monster");
+                if(!mob[1].matches("GhostHero|Ward|Lotus|EarthGuardian|NinjaLog|AfterImage|LightAlly|ShadowAlly|HawkAlly|Rat|Albino|Snake|Gnoll|Sentry|Piranha|Ghost|FetidRat|Bee|Mimic|CrystalMimic|GoldenMimic|Sheep|Statue|ArmoredStatue|GnollExile|PhantomPiranha|Crab|HermitCrab|Swarm|Slime|CausticSlime|Thief|GnollTrickster|GreatCrab|RatKing|Goo|Tengu|Brute|ArmoredBrute|RedShaman|BlueShaman|PurpleShaman|Spinner|Blacksmith|DM200|DM201|DM300|Pylon|Succubus|DemonSpawner|YogDzewa|BurningFist|SoiledFist|RottingFist|RustedFist|BrightFist|DarkFist|Larva|YogRipper|RipperDemon|Eye|Scorpio|Acidic|VaultShaman|VaultFire|VaultFrost|VaultBossElemental|VaultDM100|VaultDM200|VaultGhoul|VaultGolem|VaultLaser|VaultMirror|VaultSentry|VaultSkeleton|VaultTokenDoor|DwarfKing|DKGhoul|DKMonk|DKWarlock|DKGolem|Monk|Golem|Imp|FireElemental|ShockElemental|Ghoul|Warlock|FrostElemental|GnollGeomancer|GnollSapper|GnollGuard|CrystalSpire|CrystalWisp|CrystalGuardian|Skeleton|Necromancer|NecroSkeleton|SpectralNecromancer|Bat|DM100|Guard|Shopkeeper|RotHeart|RotLasher|Wandmaker|DustWraith|Wraith|TormentedSpirit|NewbornFireElemental")) throw new IllegalArgumentException("Monster");
                 enemies.put(number(mob[0],0,65535),mob[1]); break;
             case 'b': effects.add(number(value.split(",")[0],0,255)); break;
             case 't': number(value,0,63); break;
@@ -125,7 +125,8 @@ public final class PublicDungeon {
             case "TOME": return item.slot.equals("BAG") && !item.usableFromPack ? "EQUIP" : "CAST";
             case "CLOAK": return item.slot.equals("BAG") && !item.usableFromPack ? "EQUIP" : "CLOAK";
             case "STAFF": return item.slot.equals("WEAPON") ? "ZAP" : "EQUIP";
-            case "CHALICE": case "HASTE_RING": case "RING": case "MELEE": case "CLASS_ARMOR": case "ARMOR": return item.slot.equals("BAG") ? "EQUIP" : "UNEQUIP";
+            case "CHAINS": return item.slot.equals("BAG") ? "EQUIP" : "CHAIN_CAST";
+            case "ROSE": case "CHALICE": case "HASTE_RING": case "RING": case "MELEE": case "CLASS_ARMOR": case "ARMOR": return item.slot.equals("BAG") ? "EQUIP" : "UNEQUIP";
             case "HONEYPOT": return "SHATTER";
             default: return "";
         }
@@ -154,6 +155,16 @@ public final class PublicDungeon {
         if (weapon && item.slot.equals("BAG") && "CHAMPION".equals(source.rows.get("subclass"))) verbs.add("EQUIP_SECOND");
         if (source.rows.containsKey("sandalsfeed"+item.id)) verbs.add("FEED_SEED");
         if (source.rows.containsKey("sandalsroot"+item.id)) verbs.add("ROOT_SELF");
+        if (source.rows.containsKey("chaincast"+item.id)) verbs.add("CHAIN_CAST");
+        if (source.rows.containsKey("sandalsaim"+item.id)) verbs.add("ROOT_AIM");
+        if (source.rows.containsKey("rosesummon"+item.id)) verbs.add("ROSE_SUMMON");
+        if (source.rows.containsKey("rosedirect"+item.id)) verbs.add("ROSE_DIRECT");
+        if (source.rows.containsKey("roseoutfit"+item.id)) {
+            verbs.add("ROSE_WEAPON");
+            verbs.add("ROSE_ARMOR");
+        }
+        if (source.rows.containsKey("rosereturnweapon"+item.id)) verbs.add("ROSE_RETURN_WEAPON");
+        if (source.rows.containsKey("rosereturnarmor"+item.id)) verbs.add("ROSE_RETURN_ARMOR");
         if (source.rows.containsKey("scry"+item.id)) verbs.add("SCRY");
         if (item.kind.equals("CHALICE") && source.rows.containsKey("prick"+item.id)) verbs.add("PRICK");
         if (item.kind.equals("ALCHEMY_KIT") && source.rows.containsKey("kitenergy"+item.id)) verbs.add("PORTABLE_BREW");
@@ -181,10 +192,10 @@ public final class PublicDungeon {
             if(item.kind.equals("BOW")) verbs.add("SHOOT");
             if(item.kind.equals("FOOD")) verbs.add("EAT");
             if(inVault() && item.kind.equals("VAULT_BEACON")) verbs.add("VAULT_RECALL");
-            if(weapon || item.kind.equals("HASTE_RING") || item.kind.equals("RING") || item.kind.equals("TOME") || item.kind.equals("CLOAK") || item.kind.equals("HORN") || item.kind.equals("SANDALS") || item.kind.equals("TALISMAN") || item.kind.equals("CHALICE") || item.kind.equals("ALCHEMY_KIT") || item.kind.equals("ARMOR") || item.kind.equals("CLASS_ARMOR")) verbs.add("EQUIP");
+            if(weapon || item.kind.equals("HASTE_RING") || item.kind.equals("RING") || item.kind.equals("TOME") || item.kind.equals("CLOAK") || item.kind.equals("HORN") || item.kind.equals("SANDALS") || item.kind.equals("CHAINS") || item.kind.equals("ROSE") || item.kind.equals("TALISMAN") || item.kind.equals("CHALICE") || item.kind.equals("ALCHEMY_KIT") || item.kind.equals("ARMOR") || item.kind.equals("CLASS_ARMOR")) verbs.add("EQUIP");
             if(item.kind.equals("HONEYPOT")) verbs.add("SHATTER");
             if(item.kind.equals("CANDLE") || item.kind.equals("FOOD") || weapon || item.kind.equals("ARMOR") || item.kind.equals("INSCRIBED") || item.kind.equals("HONEYPOT") || item.kind.equals("SHELL")) verbs.add("DROP");
-        } else if(item.kind.equals("HASTE_RING") || item.kind.equals("RING") || item.kind.equals("TOME") || item.kind.equals("CLOAK") || item.kind.equals("HORN") || item.kind.equals("SANDALS") || item.kind.equals("TALISMAN") || item.kind.equals("CHALICE") || item.kind.equals("ALCHEMY_KIT") || (item.slot.equals("WEAPON") && weapon) || (item.slot.equals("ARMOR") && (item.kind.equals("ARMOR") || item.kind.equals("CLASS_ARMOR")))) verbs.add("UNEQUIP");
+        } else if(item.kind.equals("HASTE_RING") || item.kind.equals("RING") || item.kind.equals("TOME") || item.kind.equals("CLOAK") || item.kind.equals("HORN") || item.kind.equals("SANDALS") || item.kind.equals("CHAINS") || item.kind.equals("ROSE") || item.kind.equals("TALISMAN") || item.kind.equals("CHALICE") || item.kind.equals("ALCHEMY_KIT") || (item.slot.equals("WEAPON") && weapon) || (item.slot.equals("ARMOR") && (item.kind.equals("ARMOR") || item.kind.equals("CLASS_ARMOR")))) verbs.add("UNEQUIP");
         return verbs;
     }
     public boolean use(CoopController c,Loot item,String verb) {

@@ -86,6 +86,7 @@ public final class MixedRoomStability {
             "wall0","wall1","warpwraith0","warpwraith1","hornhit0","hornhit1","cloakring0","cloakring1",
             "packedcloak0","packedcloak1","bookward0","bookward1","spark0","monkfocus1","poisontip0","elestrike1","food","dart","floor","mine"};
 
+    static final String[] ROSE = {"rosesummon0","rosedirect1","roseoutfit0","floor","rosesummon1","rosedirect0","roseoutfit1","mine"};
     static final String[] HORN_FORESIGHT = {"hornstore0","scry1","sandalsroot0","shielddrink1","trinitymindwardcast0",
             "trinitymindgrowcast1","sandalsfeed1","floor","kitbrew1","mine","hornsnack1","scry0","hornstore1","shielddrink0",
             "sandalsroot1","trinitymindwardcast1","trinitymindgrowcast0","seedbrew0"};
@@ -215,6 +216,8 @@ public final class MixedRoomStability {
     static VaultPublicRoute.Input fromView(PublicDungeon view,VaultPublicRoute.Input staged) {
         String verb=staged.action;
         long item=0;
+        if (verb.startsWith("ROSE_")) item=view.belongings.stream()
+                .filter(it -> view.actions(it).contains(verb)).findFirst().orElseThrow().id;
         if (verb.equals("EQUIP")) item=view.belongings.stream()
                 .filter(it->(it.kind.equals("RING") || it.kind.equals("CHALICE")) && view.actions(it).contains(verb)).findFirst().orElseThrow().id;
         if (verb.equals("BREW_SEEDS") || verb.equals("BREW_ENCHANTMENT")) {
@@ -450,6 +453,7 @@ public final class MixedRoomStability {
                 if (Boolean.getBoolean("stability.originalItems")) stage = ORIGINAL_ITEMS[i % ORIGINAL_ITEMS.length];
                 if (Boolean.getBoolean("stability.stasisWarp")) stage = STASIS_WARP[i % STASIS_WARP.length];
                 if (Boolean.getBoolean("stability.paidRace")) stage = "paired-exotic"+(i%2);
+                if (Boolean.getBoolean("stability.rose")) stage = ROSE[i % ROSE.length];
                 if (Boolean.getBoolean("stability.hornForesight")) stage=HORN_FORESIGHT[i % HORN_FORESIGHT.length];
                 if (Boolean.getBoolean("stability.ringEffects")) stage=RING_EFFECTS[i % RING_EFFECTS.length];
                 if (Boolean.getBoolean("stability.poweredSummons")) stage=SUMMONS_AND_RINGS[i % SUMMONS_AND_RINGS.length];

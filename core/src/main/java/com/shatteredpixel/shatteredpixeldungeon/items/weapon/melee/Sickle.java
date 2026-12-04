@@ -60,9 +60,13 @@ public class Sickle extends MeleeWeapon {
 
 	@Override
 	protected void duelistAbility(Hero hero, Integer target) {
+		harvest(hero, target);
+	}
+
+	public boolean harvest(Hero hero, Integer target) {
 		//replaces damage with 15+2.5*lvl bleed, roughly 138% avg base dmg, 125% avg scaling
 		int bleedAmt = augment.damageFactor(Math.round(15f + 2.5f*buffedLvl()));
-		Sickle.harvestAbility(hero, target, 0f, bleedAmt, this);
+		return Sickle.harvestAbility(hero, target, 0f, bleedAmt, this);
 	}
 
 	@Override
@@ -80,45 +84,49 @@ public class Sickle extends MeleeWeapon {
 		return Integer.toString(augment.damageFactor(Math.round(15f + 2.5f*level)));
 	}
 
-	public static void harvestAbility(Hero hero, Integer target, float bleedMulti, int bleedBoost, MeleeWeapon wep){
+	public static boolean harvestAbility(Hero hero, Integer target, float bleedMulti, int bleedBoost, MeleeWeapon wep){
 
 		if (target == null) {
-			return;
+			return false;
 		}
 
 		Char enemy = Actor.findChar(target);
-		if (enemy == null || enemy == hero || hero.isCharmedBy(enemy) || !Dungeon.level.heroFOV[target]) {
+		if (enemy == null || enemy == hero || hero.isCharmedBy(enemy) || (Dungeon.coop == null ? !Dungeon.level.heroFOV[target] : !Dungeon.coop.knowledge(hero).visible(target)
+				|| enemy.alignment != Char.Alignment.ENEMY || enemy.invisible > 0)) {
 			GLog.w(Messages.get(wep, "ability_no_target"));
-			return;
+			return false;
 		}
 
 		hero.belongings.abilityWeapon = wep;
 		if (!hero.canAttack(enemy)){
 			GLog.w(Messages.get(wep, "ability_target_range"));
 			hero.belongings.abilityWeapon = null;
-			return;
+			return false;
 		}
 		hero.belongings.abilityWeapon = null;
 
-		hero.sprite.attack(enemy.pos, new Callback() {
+		Callback strike = new Callback() {
 			@Override
 			public void call() {
 				wep.beforeAbilityUsed(hero, enemy);
-				AttackIndicator.target(enemy);
+				if (Dungeon.coop == null) AttackIndicator.target(enemy);
 
 				Buff.affect(hero, HarvestBleedTracker.class, 0);
 				if (hero.attack(enemy, bleedMulti, bleedBoost, Char.INFINITE_ACCURACY)){
 					Sample.INSTANCE.play(Assets.Sounds.HIT_STRONG);
 				}
 
-				Invisibility.dispel();
+				Invisibility.dispel(hero);
 				hero.spendAndNext(hero.attackDelay());
 				if (!enemy.isAlive()){
 					wep.onAbilityKill(hero, enemy);
 				}
 				wep.afterAbilityUsed(hero);
 			}
-		});
+		};
+		if (Dungeon.coop == null) hero.sprite.attack(enemy.pos, strike);
+		else strike.call();
+		return true;
 
 	}
 

@@ -510,6 +510,8 @@ public abstract class RegularLevel extends Level {
 
 		Random.pushGenerator( Random.Long() );
 			DriedRose rose = Dungeon.hero.belongings.getItem( DriedRose.class );
+			if (Dungeon.coop != null && rose == null && Dungeon.coop.hero(1) != null)
+				rose = Dungeon.coop.hero(1).belongings.getItem(DriedRose.class);
 			if (rose != null && rose.isIdentified() && !rose.cursed && Ghost.Quest.completed()){
 				//aim to drop 1 petal every 2 floors
 				int petalsNeeded = (int) Math.ceil((float)((Dungeon.depth / 2) - rose.droppedPetals) / 3);
@@ -517,7 +519,8 @@ public abstract class RegularLevel extends Level {
 				for (int i=1; i <= petalsNeeded; i++) {
 					//the player may miss a single petal and still max their rose.
 					if (rose.droppedPetals < 11) {
-						Item item = new DriedRose.Petal();
+						DriedRose.Petal item = new DriedRose.Petal();
+						if (Dungeon.coop != null) item.bindToRose(rose);
 						int cell = randomDropCell();
 						drop( item, cell ).type = Heap.Type.HEAP;
 						if (map[cell] == Terrain.HIGH_GRASS || map[cell] == Terrain.FURROWED_GRASS) {

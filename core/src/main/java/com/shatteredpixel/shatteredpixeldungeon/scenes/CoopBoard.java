@@ -400,6 +400,7 @@ final class CoopBoard extends Group {
                         sprite=ward;
                         break;
                     case "Lotus": sprite=new LotusSprite();break;
+                    case "GhostHero": sprite=new com.shatteredpixel.shatteredpixeldungeon.sprites.GhostSprite();break;
                     case "EarthGuardian": sprite=new com.shatteredpixel.shatteredpixeldungeon.sprites.EarthGuardianSprite();break;
                     case "NinjaLog": sprite=new com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.rogue.SmokeBomb.NinjaLogSprite();break;
                     case "AfterImage": sprite=new com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.duelist.Feint.AfterImage.AfterImageSprite();break;

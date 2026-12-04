@@ -37,7 +37,7 @@ public final class CoopRenderSmoke {
             return;
         }
         if(args[0].equals("guest")) { guest(new File(args[1]),args.length>2); return; }
-        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|swordcleave(regular|long|great)?-input|hornsnack-input|hornstore-input|sandalsfeed-input|scry-input|shielddrink-input|prick-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
+        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|swordcleave(regular|long|great)?-input|hornsnack-input|rose(summon|direct|outfit)-input|hornstore-input|sandalsfeed-input|scry-input|shielddrink-input|prick-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
         knife=args.length>1 && args[1].equals("knife");
         scribe=knife || args.length>1 && args[1].equals("scrolls");
         market=args.length>1 && args[1].equals("market");
@@ -1292,6 +1292,40 @@ public final class CoopRenderSmoke {
                             && frame().pending==0 && !frame().dungeon.monsters.containsKey(target)
                             && frame().dungeon.belongings.stream().anyMatch(i->i.id==sword.id && i.charges==sword.charges-1));
                     shot("cleave-hit");
+                    return;
+                }
+                if (regionShot.matches("rose(summon|direct|outfit)-input")) {
+                    String action = regionShot.equals("rosesummon-input") ? "ROSE_SUMMON"
+                            : regionShot.equals("rosedirect-input") ? "ROSE_DIRECT" : "ROSE_WEAPON";
+                    await(() -> frame().dungeon.offered && frame().dungeon.belongings.stream()
+                            .anyMatch(i -> i.kind.equals("ROSE") && frame().dungeon.actions(i).contains(action)));
+                    PublicDungeon before = frame().dungeon;
+                    long seq = frame().lastAction;
+                    if (action.equals("ROSE_WEAPON")) {
+                        PublicDungeon.Loot gear = before.belongings.stream().filter(i -> i.sprite ==
+                                com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.SHORTSWORD
+                                && before.source.rows.containsKey("roseweapon"+i.id)).findFirst().orElseThrow();
+                        bagAction("ROSE","rose_weapon");
+                        await(() -> selectorOpen());
+                        shot("equipment");
+                        java.awt.Robot keys = new java.awt.Robot();
+                        keys.keyPress(java.awt.event.KeyEvent.VK_ESCAPE); keys.keyRelease(java.awt.event.KeyEvent.VK_ESCAPE);
+                        await(() -> !selectorOpen());
+                        if (frame().lastAction != seq) throw new AssertionError("Outfit cancel sent a request");
+                        bagAction("ROSE","rose_weapon");
+                        await(() -> selectorOpen());
+                        openInventoryTab(gear.bagIndex);
+                        press(inventoryPoint(gear.id));
+                    } else {
+                        bagAction("ROSE",action.toLowerCase(java.util.Locale.ROOT));
+                        if (action.equals("ROSE_DIRECT")) {
+                            shot("aim");
+                            press(mapPoint(before,before.pos-2));
+                        }
+                    }
+                    await(() -> frame().lastAction > seq && "APPLIED".equals(frame().lastResult)
+                            && frame().pending == 0 && frame().dungeon.monsters.containsValue("GhostHero"));
+                    shot("applied");
                     return;
                 }
                 if (regionShot.equals("hornstore-input") || regionShot.equals("sandalsfeed-input")) {

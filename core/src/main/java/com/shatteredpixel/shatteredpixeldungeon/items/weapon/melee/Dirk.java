@@ -76,7 +76,11 @@ public class Dirk extends MeleeWeapon {
 
 	@Override
 	protected void duelistAbility(Hero hero, Integer target) {
-		Dagger.sneakAbility(hero, target, 4, 2+buffedLvl(), this);
+		sneak(hero, target);
+	}
+
+	public boolean sneak(Hero hero, Integer target) {
+		return Dagger.sneakAbility(hero, target, 4, 2+buffedLvl(), this);
 	}
 
 	@Override

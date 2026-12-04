@@ -1,0 +1,114 @@
+package com.shatteredpixel.shatteredpixeldungeon;
+
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.*;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.EtherealChains;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SandalsOfNature;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.*;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
+import com.shatteredpixel.shatteredpixeldungeon.plants.*;
+import com.watabou.utils.Bundle;
+import org.junit.Test;
+import static com.shatteredpixel.shatteredpixeldungeon.CoopSession.Action.*;
+import static org.junit.Assert.*;
+
+public class PrisonEquipmentTest extends HeadlessDungeon {
+    @Test public void chainsPullOnlyTheEligibleEnemyOrWearerAtNativeDistanceCost() {
+        for (int seat=0; seat<2; seat++) {
+            Bundle save;
+            long id;
+            int pos;
+            try (CoopSession game=CoopSession.open(572,11,HeroClass.WARRIOR)) {
+                game.join(22,HeroClass.WARRIOR);
+                var rat=CoopMageTest.encounter(game,seat);
+                Hero hero=game.hero(seat), peer=game.hero(1-seat);
+                EtherealChains chains=new EtherealChains();
+                MultiAlchemyTest.pick(game,seat,chains);
+                assertTrue(CoopFloorsTest.step(game,EQUIP,0,chains));
+                SewerBeeTest.offer(game,seat);
+                int start=hero.pos, charge=chains.charges(), peerPos=peer.pos;
+                assertFalse(CoopFloorsTest.step(game,CHAIN_CAST,peer.pos,chains));
+                assertEquals(charge,chains.charges());
+                assertEquals(peerPos,peer.pos);
+                assertTrue(CoopFloorsTest.step(game,CHAIN_CAST,rat.pos,chains));
+                assertEquals(start+1,rat.pos);
+                assertEquals(charge-2,chains.charges());
+                SewerBeeTest.offer(game,seat);
+                pos=start-2;
+                Level.set(pos-1,Terrain.WALL);
+                game.observe(seat);
+                assertTrue(CoopFloorsTest.step(game,CHAIN_CAST,pos,chains));
+                assertEquals(pos,hero.pos);
+                assertEquals(charge-4,chains.charges());
+                id=game.ownership.identity(chains);
+                save=game.checkpoint();
+            }
+            try (CoopSession game=CoopSession.restore(save)) {
+                Hero hero=game.hero(seat);
+                assertEquals(pos,hero.pos);
+                assertEquals(id,game.ownership.identity(hero.belongings.getItem(EtherealChains.class)));
+                assertNotNull(hero.buff(EtherealChains.chainsRecharge.class));
+            }
+        }
+    }
+
+    @Test public void aimedSeedsConsumeTheOriginalCostAndRejectTheOtherHero() {
+        Plant.Seed[] seeds={new Blindweed.Seed(),new Sorrowmoss.Seed(),new Stormvine.Seed(),new Starflower.Seed(),new Fadeleaf.Seed()};
+        Class<?>[] effects={Blindness.class,Poison.class,Vertigo.class,Bless.class,null};
+        int[] costs={12,20,20,40,12};
+        for (int seat=0;seat<2;seat++) for (int i=0;i<seeds.length;i++) {
+            try (CoopSession game=CoopSession.open(572,11,HeroClass.WARRIOR)) {
+                game.join(22,HeroClass.WARRIOR);
+                Hero hero=game.hero(seat);
+                var rat=CoopMageTest.encounter(game,seat);
+                SandalsOfNature shoes=new SandalsOfNature();
+                MultiAlchemyTest.pick(game,seat,shoes);
+                assertTrue(CoopFloorsTest.step(game,EQUIP,0,shoes));
+                Plant.Seed seed=com.watabou.utils.Reflection.newInstance(seeds[i].getClass());
+                MultiAlchemyTest.pick(game,seat,seed);
+                assertTrue(CoopFloorsTest.step(game,FEED_SEED,RoseCompanionTest.index(hero,seed),shoes));
+                shoes.charge(hero,100);
+                SewerBeeTest.offer(game,seat);
+                int before=shoes.charges(), old=rat.pos;
+                assertFalse(CoopFloorsTest.step(game,ROOT_AIM,game.hero(1-seat).pos,shoes));
+                assertEquals(before,shoes.charges());
+                assertTrue(CoopFloorsTest.step(game,ROOT_AIM,old,shoes));
+                assertEquals(before-costs[i],shoes.charges());
+                if (effects[i]==null) assertNotEquals(old,rat.pos);
+                else { Class<?> effectClass=effects[i]; assertTrue(rat.buffs().stream().anyMatch(e -> e.getClass()==effectClass)); }
+            }
+        }
+    }
+
+    @Test public void dirkSneaksAndSickleConvertsItsStrikeToBleeding() {
+        for (int seat=0;seat<2;seat++) for (boolean sneak:new boolean[]{true,false}) {
+            try (CoopSession game=CoopSession.open(572,11,HeroClass.DUELIST)) {
+                game.join(22,HeroClass.DUELIST);
+                Hero hero=game.hero(seat);
+                hero.STR=20;
+                var rat=CoopMageTest.encounter(game,seat);
+                rat.pos=hero.pos+1;
+                MeleeWeapon weapon=sneak ? new Dirk() : new Sickle();
+                weapon.identify(false);
+                MultiAlchemyTest.pick(game,seat,weapon);
+                assertTrue(CoopFloorsTest.step(game,EQUIP,0,weapon));
+                SewerBeeTest.offer(game,seat);
+                var pool=hero.buff(MeleeWeapon.Charger.class);
+                int before=pool.charges, peer=game.hero(1-seat).pos, target=sneak ? hero.pos-2 : rat.pos;
+                assertFalse(CoopFloorsTest.step(game,WEAPON_ABILITY,peer,weapon));
+                assertEquals(before,pool.charges);
+                assertTrue(CoopFloorsTest.step(game,WEAPON_ABILITY,target,weapon));
+                assertEquals(before-1,pool.charges);
+                assertEquals(peer,game.hero(1-seat).pos);
+                if (sneak) {
+                    assertEquals(target,hero.pos);
+                    assertTrue(hero.invisible>0);
+                } else assertNotNull(rat.buff(Bleeding.class));
+                game.checkpoint();
+            }
+        }
+    }
+}

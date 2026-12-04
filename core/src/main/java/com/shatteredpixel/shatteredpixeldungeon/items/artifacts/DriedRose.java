@@ -101,6 +101,7 @@ public class DriedRose extends Artifact {
 	
 	private GhostHero ghost = null;
 	private int ghostID = 0;
+	private Bundle savedRecharge;
 	
 	private MeleeWeapon weapon = null;
 	private Armor armor = null;
@@ -218,7 +219,112 @@ public class DriedRose extends Artifact {
 		}
 	}
 
+	/** The inventory and the native summon must point back to the same physical rose. */
+	public boolean canSummon(Hero hero) {
+		return Ghost.Quest.completed() && isEquipped(hero) && !cursed && charge == chargeCap
+				&& hero.buff(MagicImmune.class) == null && ghostID == 0;
+	}
+
+	public boolean summonForSeat(Hero hero) {
+		if (!canSummon(hero)) return false;
+		ArrayList<Integer> cells = new ArrayList<>();
+		for (int offset : PathFinder.NEIGHBOURS8) {
+			int cell = hero.pos + offset;
+			if (Dungeon.level.insideMap(cell) && Actor.findChar(cell) == null
+					&& (Dungeon.level.passable[cell] || Dungeon.level.avoid[cell])
+					&& com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(cell)) cells.add(cell);
+		}
+		if (cells.isEmpty()) return false;
+		ghost = new GhostHero(this, hero);
+		ghostID = ghost.id();
+		ghost.pos = Random.element(cells);
+		GameScene.add(ghost, 1f);
+		Dungeon.level.occupyCell(ghost);
+		if (firstSummon) {
+			if (BossHealthBar.isAssigned()) ghost.sayBoss();
+			else ghost.sayAppeared();
+		} else {
+			firstSummon = true;
+			ghost.yell(Messages.get(GhostHero.class, "hello", Messages.titleCase(hero.name())));
+		}
+		Invisibility.dispel(hero);
+		Talent.onArtifactUsed(hero);
+		charge = 0;
+		partialCharge = 0;
+		hero.spendAndNext(1f);
+		return true;
+	}
+
+	public GhostHero activeGhost(Hero owner) {
+		Actor actor = ghostID > 0 ? Actor.findById(ghostID) : null;
+		if (!(actor instanceof GhostHero) || !Dungeon.level.mobs.contains(actor)) return null;
+		GhostHero ally = (GhostHero) actor;
+		return ally.linkedTo(owner, this) ? ally : null;
+	}
+
+	public boolean directForSeat(Hero owner, int cell) {
+		GhostHero ally = activeGhost(owner);
+		if (ally == null || !Ghost.Quest.completed() || !Dungeon.level.insideMap(cell)
+				|| !Dungeon.coop.knowledge(owner).visible(cell) || Dungeon.level.solid[cell]) return false;
+		ally.directTocell(cell);
+		return true;
+	}
+
+	public boolean canOutfit() {
+		return Ghost.Quest.completed() && isIdentified() && !cursed && !(Dungeon.level instanceof VaultLevel);
+	}
+
+	public Item outfit(boolean weaponSlot) {
+		return weaponSlot ? weapon : armor;
+	}
+
+	public boolean acceptsGear(Item item) {
+		if (item == null || item.unique || item.cursed || !item.cursedKnown) return false;
+		if (item instanceof MeleeWeapon) {
+			MeleeWeapon gear = (MeleeWeapon) item;
+			return (gear.levelKnown || gear.STRReq(0) <= ghostStrength()) && gear.STRReq() <= ghostStrength();
+		}
+		if (item instanceof Armor) {
+			Armor gear = (Armor) item;
+			return gear.checkSeal() == null && (gear.levelKnown || gear.STRReq(0) <= ghostStrength())
+					&& gear.STRReq() <= ghostStrength();
+		}
+		return false;
+	}
+
+	public boolean changeOutfit(Hero owner, boolean weaponSlot, Item next) {
+		if (!canOutfit() || !owner.belongings.contains(this)) return false;
+		Item prev = outfit(weaponSlot);
+		if (next == null && prev == null) return false;
+		if (next != null && (!owner.belongings.backpack.contains(next) || !acceptsGear(next)
+				|| weaponSlot != (next instanceof MeleeWeapon)
+				|| Dungeon.coop.ownership.owner(next) != Dungeon.coop.playerOf(owner))) return false;
+		if (prev != null && !owner.belongings.backpack.canHold(prev)
+				&& !com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(owner.pos)) return false;
+		if (next != null) next.detachAll(owner.belongings.backpack);
+		if (weaponSlot) weapon = (MeleeWeapon) next;
+		else armor = (Armor) next;
+		if (prev != null && !prev.collect(owner.belongings.backpack)) Dungeon.level.drop(prev, owner.pos);
+		return true;
+	}
+
+	public int charges() { return charge; }
+
 	private void findGhost(){
+		if (Dungeon.coop != null) {
+			if (ghostID < 0) ghostID = 0;
+			for (int seat = 0; seat < 2 && ghostID > 0; seat++) {
+				Hero owner = Dungeon.coop.hero(seat);
+				if (owner == null || !owner.belongings.contains(this)) continue;
+				ghost = activeGhost(owner);
+				if (ghost == null && Stasis.getStasisAlly(owner) instanceof GhostHero) {
+					GhostHero stored = (GhostHero) Stasis.getStasisAlly(owner);
+					if (stored.id() == ghostID && stored.linkedTo(owner, this)) ghost = stored;
+				}
+				break;
+			}
+			return;
+		}
 		Actor a = Actor.findById(ghostID);
 		if (a != null){
 			ghost = (GhostHero)a;
@@ -304,7 +410,12 @@ public class DriedRose extends Artifact {
 	
 	@Override
 	protected ArtifactBuff passiveBuff() {
-		return new roseRecharge();
+		roseRecharge recharge = new roseRecharge();
+		if (savedRecharge != null) {
+			recharge.restoreFromBundle(savedRecharge);
+			savedRecharge = null;
+		}
+		return recharge;
 	}
 	
 	@Override
@@ -376,6 +487,11 @@ public class DriedRose extends Artifact {
 		bundle.put( TALKEDTO, talkedTo );
 		bundle.put( FIRSTSUMMON, firstSummon );
 		bundle.put( GHOSTID, ghostID );
+		if (Dungeon.coop != null && passiveBuff != null && passiveBuff.target != null) {
+			Bundle state = new Bundle();
+			passiveBuff.storeInBundle(state);
+			bundle.put("coop_recharge", state);
+		}
 		bundle.put( PETALS, droppedPetals );
 		
 		if (weapon != null) bundle.put( WEAPON, weapon );
@@ -389,6 +505,7 @@ public class DriedRose extends Artifact {
 		talkedTo = bundle.getBoolean( TALKEDTO );
 		firstSummon = bundle.getBoolean( FIRSTSUMMON );
 		ghostID = bundle.getInt( GHOSTID );
+		if (Dungeon.coop != null && bundle.contains("coop_recharge")) savedRecharge = bundle.getBundle("coop_recharge");
 		droppedPetals = bundle.getInt( PETALS );
 		
 		if (bundle.contains(WEAPON)) weapon = (MeleeWeapon)bundle.get( WEAPON );
@@ -414,7 +531,7 @@ public class DriedRose extends Artifact {
 			if (ghost != null && !cursed && target.buff(MagicImmune.class) == null){
 				
 				//heals to full over 500 turns
-				if (ghost.HP < ghost.HT && Regeneration.regenOn()) {
+				if (ghost.HP < ghost.HT && Regeneration.regenOn((Hero)target)) {
 					partialCharge += (ghost.HT / 500f) * RingOfEnergy.artifactChargeMultiplier(target);
 					updateQuickslot();
 					
@@ -435,7 +552,7 @@ public class DriedRose extends Artifact {
 			if (charge < chargeCap
 					&& !cursed
 					&& target.buff(MagicImmune.class) == null
-					&& Regeneration.regenOn()) {
+					&& Regeneration.regenOn((Hero)target)) {
 				//500 turns to a full charge
 				partialCharge += (1/5f * RingOfEnergy.artifactChargeMultiplier(target));
 				while (partialCharge > 1){
@@ -489,6 +606,35 @@ public class DriedRose extends Artifact {
 	};
 
 	public static class Petal extends Item {
+		private long sourceRose;
+
+		public void bindToRose(DriedRose rose) {
+			long player = Dungeon.coop.ownership.owner(rose);
+			if (player <= 0) throw new IllegalStateException("Unowned rose for petal");
+			sourceRose = Dungeon.coop.ownership.identity(rose);
+			Dungeon.coop.ownership.claim(this, player);
+		}
+
+		public DriedRose roseFor(Hero owner) {
+			for (Item item : owner.belongings) {
+				if (item instanceof DriedRose && Dungeon.coop.ownership.owner(item) == Dungeon.coop.playerOf(owner)
+						&& (sourceRose == 0 || sourceRose == Dungeon.coop.ownership.identity(item))) return (DriedRose)item;
+			}
+			return null;
+		}
+
+		@Override
+		public void storeInBundle(Bundle bundle) {
+			super.storeInBundle(bundle);
+			if (sourceRose != 0) bundle.put("source_rose", sourceRose);
+		}
+
+		@Override
+		public void restoreFromBundle(Bundle bundle) {
+			super.restoreFromBundle(bundle);
+			sourceRose = bundle.getLong("source_rose");
+		}
+
 
 		{
 			stackable = true;
@@ -501,7 +647,7 @@ public class DriedRose extends Artifact {
 		public boolean doPickUp(Hero hero, int pos) {
 			Catalog.setSeen(getClass());
 			Statistics.itemTypesDiscovered.add(getClass());
-			DriedRose rose = hero.belongings.getItem( DriedRose.class );
+			DriedRose rose = Dungeon.coop == null ? hero.belongings.getItem(DriedRose.class) : roseFor(hero);
 
 			if (rose == null){
 				GLog.w( Messages.get(this, "no_rose") );
@@ -558,8 +704,31 @@ public class DriedRose extends Artifact {
 			super();
 		}
 
+		private int summonerID;
+		private long roseID;
+
 		public GhostHero(DriedRose rose){
-			super();
+			this(rose, ownerOf(rose));
+		}
+
+		private static Hero ownerOf(DriedRose rose) {
+			if (Dungeon.coop == null) return Dungeon.hero;
+			for (int seat = 0; seat < 2; seat++) {
+				Hero hero = Dungeon.coop.hero(seat);
+				if (hero != null && hero.belongings.contains(rose)
+						&& Dungeon.coop.ownership.owner(rose) == Dungeon.coop.playerOf(hero)) return hero;
+			}
+			throw new IllegalArgumentException("Missing ghost summoner");
+		}
+
+		public GhostHero(DriedRose rose, Hero owner){
+			if (Dungeon.coop != null) {
+				if (Dungeon.coop.ownership.owner(rose) != Dungeon.coop.playerOf(owner)
+						|| !owner.belongings.contains(rose))
+					throw new IllegalArgumentException("Unowned ghost rose");
+				summonerID = owner.id();
+				roseID = Dungeon.coop.ownership.identity(rose);
+			}
 			this.rose = rose;
 			updateRose();
 			HP = HT;
@@ -583,8 +752,51 @@ public class DriedRose extends Artifact {
 			super.targetChar(ch);
 		}
 
+		@Override
+		public Hero commander() {
+			if (Dungeon.coop == null) return super.commander();
+			for (int seat = 0; seat < 2; seat++) {
+				Hero hero = Dungeon.coop.hero(seat);
+				if (hero != null && hero.id() == summonerID) return hero;
+			}
+			return null;
+		}
+
+		public boolean linkedTo(Hero owner, DriedRose source) {
+			return owner != null && owner == commander() && source.ghostID == id()
+					&& Dungeon.coop.ownership.owner(source) == Dungeon.coop.playerOf(owner)
+					&& Dungeon.coop.ownership.identity(source) == roseID;
+		}
+
+		@Override
+		public void storeInBundle(Bundle bundle) {
+			super.storeInBundle(bundle);
+			if (summonerID > 0) {
+				bundle.put("summoner", summonerID);
+				bundle.put("source_rose", roseID);
+			}
+		}
+
+		@Override
+		public void restoreFromBundle(Bundle bundle) {
+			super.restoreFromBundle(bundle);
+			summonerID = bundle.getInt("summoner");
+			roseID = bundle.getLong("source_rose");
+		}
+
 		private void updateRose(){
-			if (rose == null) {
+			Hero owner = commander();
+			if (owner == null) return;
+			if (Dungeon.coop != null && rose == null) {
+				for (Item item : owner.belongings) {
+					if (item instanceof DriedRose && linkedTo(owner, (DriedRose)item)) {
+						rose = (DriedRose)item;
+						rose.ghost = this;
+						break;
+					}
+				}
+			}
+			if (Dungeon.coop == null && rose == null) {
 				rose = Dungeon.hero.belongings.getItem(DriedRose.class);
 				if (rose != null) {
 					rose.ghost = this;
@@ -593,9 +805,14 @@ public class DriedRose extends Artifact {
 			}
 			
 			//same dodge as the hero
-			defenseSkill = (Dungeon.hero.lvl+4);
+			defenseSkill = owner.lvl + 4;
 			if (rose == null) return;
 			HT = 40 + 10*rose.level();
+		}
+
+		public boolean restoreRoseLink() {
+			updateRose();
+			return rose != null && linkedTo(commander(), rose);
 		}
 
 		public Weapon weapon(){
@@ -616,8 +833,8 @@ public class DriedRose extends Artifact {
 		protected boolean act() {
 			updateRose();
 			if (rose == null
-					|| !rose.isEquipped(Dungeon.hero)
-					|| Dungeon.hero.buff(MagicImmune.class) != null){
+					|| !rose.isEquipped(commander())
+					|| commander().buff(MagicImmune.class) != null){
 				damage(1, new NoRoseDamage());
 			}
 			
@@ -633,7 +850,7 @@ public class DriedRose extends Artifact {
 		public int attackSkill(Char target) {
 			
 			//same accuracy as the hero.
-			int acc = Dungeon.hero.lvl + 9;
+			int acc = commander().lvl + 9;
 			
 			if (weapon() != null){
 				acc *= weapon().accuracyFactor( this, target );
@@ -681,7 +898,7 @@ public class DriedRose extends Artifact {
 
 			if (weapon() != null) {
 				damage = weapon().proc(this, enemy, damage);
-				if (!enemy.isAlive() && enemy == Dungeon.hero) {
+				if (Dungeon.coop == null && !enemy.isAlive() && enemy == Dungeon.hero) {
 					Dungeon.fail(this);
 					GLog.n(Messages.capitalize(Messages.get(Char.class, "kill", name())));
 				}
@@ -713,7 +930,7 @@ public class DriedRose extends Artifact {
 			//moves 2 tiles at a time when returning to the hero
 			if (state == WANDERING
 					&& defendingPos == -1
-					&& Dungeon.level.distance(pos, Dungeon.hero.pos) > 1){
+					&& Dungeon.level.distance(pos, commander().pos) > 1){
 				speed *= 2;
 			}
 			
@@ -755,7 +972,7 @@ public class DriedRose extends Artifact {
 		@Override
 		public boolean interact(Char c) {
 			updateRose();
-			if (c == Dungeon.hero && rose != null && !rose.talkedTo){
+			if (c == commander() && rose != null && !rose.talkedTo){
 				rose.talkedTo = true;
 				Game.runOnRenderThread(new Callback() {
 					@Override
@@ -789,7 +1006,7 @@ public class DriedRose extends Artifact {
 		}
 		
 		public void sayAppeared(){
-			if (Dungeon.hero.buff(AscensionChallenge.class) != null){
+			if (commander().buff(AscensionChallenge.class) != null){
 				yell( Messages.get( this, "dialogue_ascension_" + Random.IntRange(1, 6) ));
 
 			} else {

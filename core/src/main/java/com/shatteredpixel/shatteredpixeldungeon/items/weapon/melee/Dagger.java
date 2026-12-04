@@ -107,38 +107,42 @@ public class Dagger extends MeleeWeapon {
 		return Integer.toString(2+level);
 	}
 
-	public static void sneakAbility(Hero hero, Integer target, int maxDist, int invisTurns, MeleeWeapon wep){
+	public static boolean sneakAbility(Hero hero, Integer target, int maxDist, int invisTurns, MeleeWeapon wep){
 		if (target == null) {
-			return;
+			return false;
 		}
 
-		PathFinder.buildDistanceMap(Dungeon.hero.pos, BArray.or(Dungeon.level.passable, Dungeon.level.avoid, null), maxDist);
-		if (PathFinder.distance[target] == Integer.MAX_VALUE || !Dungeon.level.heroFOV[target] || hero.rooted) {
+		PathFinder.buildDistanceMap(hero.pos, BArray.or(Dungeon.level.passable, Dungeon.level.avoid, null), maxDist);
+		if (PathFinder.distance[target] == Integer.MAX_VALUE || (Dungeon.coop == null ? !Dungeon.level.heroFOV[target] : !Dungeon.coop.knowledge(hero).visible(target)) || hero.rooted) {
 			GLog.w(Messages.get(wep, "ability_target_range"));
-			if (Dungeon.hero.rooted) PixelScene.shake( 1, 1f );
-			return;
+			if (Dungeon.coop == null && hero.rooted) PixelScene.shake( 1, 1f );
+			return false;
 		}
 
-		if (Actor.findChar(target) != null) {
+		if (Actor.findChar(target) != null || Dungeon.coop != null && (!com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(target)
+				|| Dungeon.level.plants.get(target) instanceof com.shatteredpixel.shatteredpixeldungeon.plants.Fadeleaf
+				&& com.shatteredpixel.shatteredpixeldungeon.plants.Fadeleaf.requiresWardenReturn(hero))) {
 			GLog.w(Messages.get(wep, "ability_occupied"));
-			return;
+			return false;
 		}
 
 		wep.beforeAbilityUsed(hero, null);
 		Buff.prolong(hero, Invisibility.class, invisTurns-1); //1 fewer turns as ability is instant
 
-		Dungeon.hero.sprite.turnTo( Dungeon.hero.pos, target);
-		Dungeon.hero.pos = target;
-		Dungeon.level.occupyCell(Dungeon.hero);
-		Dungeon.observe();
-		GameScene.updateFog();
-		Dungeon.hero.checkVisibleMobs();
-
-		Dungeon.hero.sprite.place( Dungeon.hero.pos );
-		CellEmitter.get( Dungeon.hero.pos ).burst( Speck.factory( Speck.WOOL ), 6 );
-		Sample.INSTANCE.play( Assets.Sounds.PUFF );
+		if (Dungeon.coop == null) hero.sprite.turnTo(hero.pos, target);
+		hero.pos = target;
+		Dungeon.level.occupyCell(hero);
+		if (Dungeon.coop == null) {
+			Dungeon.observe();
+			GameScene.updateFog();
+			hero.checkVisibleMobs();
+			hero.sprite.place(hero.pos);
+			CellEmitter.get(hero.pos).burst(Speck.factory(Speck.WOOL), 6);
+			Sample.INSTANCE.play(Assets.Sounds.PUFF);
+		}
 
 		hero.next();
 		wep.afterAbilityUsed(hero);
+		return true;
 	}
 }

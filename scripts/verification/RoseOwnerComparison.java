@@ -18,10 +18,11 @@ public class RoseOwnerComparison extends HeadlessDungeon {
             int mismatches = 0;
             for (int seat = 0; seat < 2; seat++) {
                 Hero wearer = room.hero(seat);
-                // Isolated native fixture. Public co-op pickup, summon and outfit are still gated.
+                // Isolated constructor comparison, separate from the network and UI tests.
                 wearer.lvl = 1 + seat * 3;
                 DriedRose rose = roses[seat] = new DriedRose();
                 assertTrue(rose.collect(wearer.belongings.backpack));
+                room.ownership.claim(rose,room.player(seat));
                 rose.identify();
                 for (int level = 0; level <= seat; level++) rose.upgrade();
                 Bundle saved = new Bundle();
@@ -37,7 +38,7 @@ public class RoseOwnerComparison extends HeadlessDungeon {
             for (int seat = 0; seat < 2; seat++) {
                 Hero wearer = room.hero(seat);
                 DriedRose rose = roses[seat];
-                DriedRose.GhostHero ghost = new DriedRose.GhostHero(rose);
+                DriedRose.GhostHero ghost = new DriedRose.GhostHero(rose,wearer);
                 assertEquals(40 + 10 * rose.level(), ghost.HT);
                 assertEquals(ghost.HT, ghost.HP);
                 int expected = wearer.lvl + 9, actual = ghost.attackSkill(null);

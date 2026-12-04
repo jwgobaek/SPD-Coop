@@ -172,6 +172,7 @@ public class PlayerGrowthTest extends HeadlessDungeon {
         int seat=stage.endsWith("1")?1:0;
         if (stage.startsWith("wealthkill")) return WearableRingTest.prepareWealthKill(g,seat);
         if (stage.startsWith("swordcleave")) return SwordCleaveTest.prepare(g, seat, stage);
+        if (stage.startsWith("rose")) return RoseCompanionTest.stage(g,seat,stage);
         if (stage.startsWith("sandals") || stage.startsWith("hornstore") || stage.startsWith("scry") || stage.startsWith("shielddrink")) return FoodAndForesightTest.stage(g,seat,stage);
         if (stage.startsWith("hornsnack")) return HornSnackTest.prepare(g,seat);
         if (stage.startsWith("prick")) return ChaliceUseTest.preparePrick(g,seat);
@@ -214,6 +215,7 @@ public class PlayerGrowthTest extends HeadlessDungeon {
         int seat=stage.endsWith("1")?1:0;
         if (stage.startsWith("wealthkill")) return WearableRingTest.wealthKillPublished(g,seat);
         if (stage.startsWith("swordcleave")) return g.hero(seat).buff(com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword.CleaveTracker.class) != null;
+        if (stage.startsWith("rose")) return RoseCompanionTest.published(g,seat,stage);
         if (stage.startsWith("sandals") || stage.startsWith("hornstore") || stage.startsWith("scry") || stage.startsWith("shielddrink")) return FoodAndForesightTest.published(g,seat,stage);
         if (stage.startsWith("hornsnack")) return HornSnackTest.published(g,seat);
         if (stage.startsWith("prick")) return ChaliceUseTest.published(g,seat)
@@ -253,6 +255,7 @@ public class PlayerGrowthTest extends HeadlessDungeon {
 
     public static String signature(CoopSession g, String stage) {
         if (stage.startsWith("wealthkill")) return WearableRingTest.wealthKillSignature(g,stage.endsWith("1") ? 1 : 0);
+        if (stage.startsWith("rose")) return RoseCompanionTest.signature(g,stage.endsWith("1") ? 1 : 0);
         if (stage.startsWith("sandals") || stage.startsWith("hornstore") || stage.startsWith("scry") || stage.startsWith("shielddrink")) return FoodAndForesightTest.signature(g,stage.endsWith("1") ? 1 : 0,stage);
         if (stage.startsWith("hornsnack")) {
             int seat = stage.endsWith("1") ? 1 : 0;

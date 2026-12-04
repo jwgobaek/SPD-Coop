@@ -48,6 +48,7 @@ import com.shatteredpixel.shatteredpixeldungeon.tiles.DungeonTilemap;
 import com.watabou.utils.BArray;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.audio.Sample;
+import com.watabou.utils.Bundle;
 import com.watabou.utils.Callback;
 import com.watabou.utils.PathFinder;
 import com.watabou.utils.Random;
@@ -151,6 +152,54 @@ public class EtherealChains extends Artifact {
 		}
 	};
 	
+	public int charges() { return charge; }
+
+	public boolean castForSeat(Hero hero, int target) {
+		if (!actions(hero).contains(AC_CAST) || !Dungeon.level.insideMap(target) || target == hero.pos
+				|| !Dungeon.coop.knowledge(hero).visible(target)) return false;
+		PathFinder.buildDistanceMap(target, BArray.or(Dungeon.level.passable, Dungeon.level.avoid, null));
+		if (!(Dungeon.level instanceof MiningLevel) && PathFinder.distance[hero.pos] == Integer.MAX_VALUE) return false;
+		Ballistica ray = new Ballistica(hero.pos, target, Ballistica.STOP_TARGET);
+		int landing = ray.collisionPos;
+		Char occupant = Actor.findChar(landing);
+		if (occupant != null) {
+			if (occupant.alignment != Char.Alignment.ENEMY || occupant.invisible > 0
+					|| occupant.properties().contains(Char.Property.IMMOVABLE)) return false;
+			landing = enemyLanding(ray, occupant);
+			if (landing < 0) return false;
+		} else {
+			if (hero.rooted || Dungeon.level.solid[landing]
+					|| !(Dungeon.level.passable[landing] || Dungeon.level.avoid[landing]) || !hasAnchor(landing)) return false;
+		}
+		Char moving = occupant == null ? hero : occupant;
+		int cost = Dungeon.level.distance(moving.pos, landing);
+		if (cost <= 0 || cost > charge || !com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(landing)
+				|| (Dungeon.level.plants.get(landing) instanceof com.shatteredpixel.shatteredpixeldungeon.plants.Fadeleaf
+					&& com.shatteredpixel.shatteredpixeldungeon.plants.Fadeleaf.requiresWardenReturn(moving))) return false;
+		moving.pos = landing;
+		charge -= cost;
+		Invisibility.dispel(hero);
+		Talent.onArtifactUsed(hero);
+		updateQuickslot();
+		Dungeon.level.occupyCell(moving);
+		hero.spendAndNext(1f);
+		if (occupant != null) artifactProc(hero, occupant, visiblyUpgraded(), cost);
+		return true;
+	}
+
+	private int enemyLanding(Ballistica chain, Char enemy) {
+		for (int cell : chain.subPath(1, chain.dist)) {
+			if (!Dungeon.level.solid[cell] && Actor.findChar(cell) == null
+					&& (!Char.hasProp(enemy, Char.Property.LARGE) || Dungeon.level.openSpace[cell])) return cell;
+		}
+		return -1;
+	}
+
+	private boolean hasAnchor(int cell) {
+		for (int offset : PathFinder.NEIGHBOURS8) if (Dungeon.level.solid[cell + offset]) return true;
+		return false;
+	}
+
 	//pulls an enemy to a position along the chain's path, as close to the hero as possible
 	private void chainEnemy( Ballistica chain, final Hero hero, final Char enemy ){
 		
@@ -159,17 +208,7 @@ public class EtherealChains extends Artifact {
 			return;
 		}
 		
-		int bestPos = -1;
-		for (int i : chain.subPath(1, chain.dist)){
-			//prefer to the earliest point on the path
-			if (!Dungeon.level.solid[i]
-					&& Actor.findChar(i) == null
-					&& (!Char.hasProp(enemy, Char.Property.LARGE) || Dungeon.level.openSpace[i])){
-				bestPos = i;
-				break;
-			}
-		}
-		
+		int bestPos = enemyLanding(chain, enemy);
 		if (bestPos == -1) {
 			GLog.i(Messages.get(this, "does_nothing"));
 			return;
@@ -231,14 +270,7 @@ public class EtherealChains extends Artifact {
 		}
 		
 		//don't pull if there are no solid objects next to the pull location
-		boolean solidFound = false;
-		for (int i : PathFinder.NEIGHBOURS8){
-			if (Dungeon.level.solid[chain.collisionPos + i]){
-				solidFound = true;
-				break;
-			}
-		}
-		if (!solidFound){
+		if (!hasAnchor(chain.collisionPos)){
 			GLog.i( Messages.get(EtherealChains.class, "nothing_to_grab") );
 			return;
 		}
@@ -281,7 +313,12 @@ public class EtherealChains extends Artifact {
 
 	@Override
 	protected ArtifactBuff passiveBuff() {
-		return new chainsRecharge();
+		chainsRecharge recharge = new chainsRecharge();
+		if (savedRecharge != null) {
+			recharge.restoreFromBundle(savedRecharge);
+			savedRecharge = null;
+		}
+		return recharge;
 	}
 	
 	@Override
@@ -312,6 +349,24 @@ public class EtherealChains extends Artifact {
 		return desc;
 	}
 
+	private Bundle savedRecharge;
+
+	@Override
+	public void storeInBundle(Bundle bundle) {
+		super.storeInBundle(bundle);
+		if (Dungeon.coop != null && passiveBuff != null && passiveBuff.target != null) {
+			Bundle state = new Bundle();
+			passiveBuff.storeInBundle(state);
+			bundle.put("coop_recharge", state);
+		}
+	}
+
+	@Override
+	public void restoreFromBundle(Bundle bundle) {
+		super.restoreFromBundle(bundle);
+		if (Dungeon.coop != null && bundle.contains("coop_recharge")) savedRecharge = bundle.getBundle("coop_recharge");
+	}
+
 	public class chainsRecharge extends ArtifactBuff{
 
 		@Override
@@ -320,7 +375,7 @@ public class EtherealChains extends Artifact {
 			if (charge < chargeTarget
 					&& !cursed
 					&& target.buff(MagicImmune.class) == null
-					&& Regeneration.regenOn()) {
+					&& Regeneration.regenOn((Hero)target)) {
 				//gains a charge in 40 - 2*missingCharge turns
 				float chargeGain = (1 / (40f - (chargeTarget - charge)*2f));
 				chargeGain *= RingOfEnergy.artifactChargeMultiplier(target);
