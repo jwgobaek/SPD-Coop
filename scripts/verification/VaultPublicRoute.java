@@ -498,6 +498,39 @@ public final class VaultPublicRoute {
             return approaches;
         }
 
+        Input guardVisiblePartner(PublicDungeon view, Input choice) {
+            if (view.depth != 6 || view.branch != 0 || !view.offered || view.ally < 0 || !lastAllyAlive)
+                return choice;
+            if (!(choice.action.equals("MOVE") || choice.action.equals("SEARCH") || choice.action.equals("WAIT")))
+                return choice;
+            // Keep the cleric's target and position private unless this seat can actually see both.
+            int enemy = -1;
+            for (var target : new TreeMap<>(view.monsters).entrySet()) {
+                if (view.visible(target.getKey()) && hostile(target.getValue())
+                        && distance(view.ally,target.getKey(),view.width) == 1
+                        && (enemy < 0 || distance(target.getKey(),view.pos,view.width) < distance(enemy,view.pos,view.width)))
+                    enemy = target.getKey();
+            }
+            if (enemy < 0 || view.hp*2 < view.maxHp) return choice;
+            if (distance(view.pos,enemy,view.width)==1) return new Input("ATTACK",enemy,0);
+            for (int y=Math.max(0,view.pos/view.width-1); y<=Math.min(view.height-1,view.pos/view.width+1); y++) {
+                for (int x=Math.max(0,view.pos%view.width-1); x<=Math.min(view.width-1,view.pos%view.width+1); x++) {
+                    int cell=y*view.width+x;
+                    int tile=view.terrain(cell);
+                    if (!view.visible(cell) || tile<0 || (Terrain.flags[tile]&Terrain.PASSABLE)==0
+                            || cell==view.ally || cell==view.pos || blocked.contains(cell) || view.monsters.containsKey(cell)
+                            || view.source.rows.containsKey("trap"+cell) || view.source.rows.containsKey("aim"+cell)
+                            || distance(cell,enemy,view.width)!=1 || distance(cell,view.ally,view.width)>1) continue;
+                    int adjacent = 0;
+                    for (var mob : view.monsters.entrySet()) {
+                        if (hostile(mob.getValue()) && distance(cell,mob.getKey(),view.width)==1) adjacent++;
+                    }
+                    if (adjacent==1) return new Input("MOVE",cell,0);
+                }
+            }
+            return choice;
+        }
+
         private int rallyActions;
 
         Input rallyAtEntrance(PublicDungeon view, Input choice) {

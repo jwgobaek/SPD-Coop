@@ -226,6 +226,7 @@ public final class ExperienceProgress {
                 if (Boolean.getBoolean("trial.withdrawSwarm")) input=guides[seat].withdrawFromSwarm(v,input);
                 if (Boolean.getBoolean("trial.withdrawInvisible")) input=guides[seat].withdrawWhileInvisible(v,input);
                 if (Boolean.getBoolean("trial.entranceRally")) input=guides[seat].rallyAtEntrance(v,input);
+                if (Boolean.getBoolean("trial.guardPartner")) input=guides[seat].guardVisiblePartner(v,input);
                 if (v.stair>=0 && VaultPublicRoute.Guide.downstairs(v.terrain(v.stair))) {
                     PublicDungeon other=view(clients[1-seat],room,1-seat);
                     if (!v.consent && other.stair==v.stair) {
