@@ -177,7 +177,7 @@ public final class RestartClient {
                 if (mode.startsWith("tengu-setup-growth-")) {
                     character=i==0?"WARRIOR":"HUNTRESS";
                     if (mode.matches(".*-(warppropose|warpreturn)[01]")) character="MAGE";
-                    if (mode.matches(".*-swordcleave(regular|long|great)?[01]")) character="DUELIST";
+                    if (mode.matches(".*-(swordcleave(regular|long|great)?|prisonitemdirk|prisonitemsickle)[01]")) character="DUELIST";
                     if (mode.matches(".*-(earthhold|earthfree|wardhold|wardfree|mapread|maprecall|stasisfloor|stasisorder|stasisexpiry|stasisblocked|stasisrank|stasishold|stasisrelease|divineshield|beamingray|lifelink|bookward|paladinheal|paladinaura|prayer|hallow|wall|holylance|cleanse|trinitymindwardhistory|trinitymindwardcast|trinitymindgrowhistory|trinitymindgrowcast|trinitymindearthhistory|trinitymindearthcast|trinitymindrayhistory|trinitymindraycast|trinitymindprismhistory|trinitymindmissilehistory|recallid|readrecharge|recallrecharge|readlullaby|recalllullaby|trinitymind|trinityspirit|trinitybodyhistory|trinitymindhistory|trinityspirithistory|trinitybloomhistory|trinityfirehistory|trinityblockhistory|trinitymindselect|trinityspiritselect|intuition|bless|trinityselect|trinity|ascendform|lightally|lightorder|radiance|smite|sunray|divinesense|lightshield|light|blessweapon|ward)[01]")) character="CLERIC";
                     if (mode.matches(".*-(monkflurry|monkdash|monkmeditate|monkdragonkick|strikeshock|strikeblock|strikevenom|strikekinetic|strikebloom|heroicenergy|challenge|elestrike|feint|swap|monkfocus|guardshield|stance|lunge|spike|charged)[01]")) character="DUELIST";
                     if (mode.matches(".*-(cacheinvest|cachepickup)[01]")) character=i==mode.charAt(mode.length()-1)-'0'?"ROGUE":"MAGE";
@@ -612,12 +612,12 @@ public final class RestartClient {
                     String selected=verb.equals("DETACH_SEAL") ? verb : "AFFIX_SEAL";
                     handle=view.belongings.stream().filter(it -> view.actions(it).contains(selected)).findFirst().get().id;
                 }
-                if (growth && (verb.startsWith("ROSE_") || verb.equals("FEED_SEED") || verb.equals("ROOT_SELF") || verb.equals("STORE_FOOD") || verb.equals("SCRY") || verb.equals("PRICK") || verb.equals("SNACK"))) {
+                if (growth && (verb.startsWith("ROSE_") || verb.equals("CHAIN_CAST") || verb.equals("ROOT_AIM") || verb.equals("WEAPON_ABILITY") || verb.equals("FEED_SEED") || verb.equals("ROOT_SELF") || verb.equals("STORE_FOOD") || verb.equals("SCRY") || verb.equals("PRICK") || verb.equals("SNACK"))) {
                     String itemAction = verb;
                     handle=view.belongings.stream().filter(it -> view.actions(it).contains(itemAction))
                             .findFirst().orElseThrow(AssertionError::new).id;
                 }
-                if (growth && boundary.startsWith("growth-shielddrink") && verb.equals("DRINK"))
+                if (growth && (boundary.startsWith("growth-shielddrink") || boundary.startsWith("growth-prisonitemstamina")) && verb.equals("DRINK"))
                     handle = view.belongings.stream().filter(it -> view.actions(it).contains("DRINK")
                             && it.kind.equals("POTION")).findFirst().orElseThrow(AssertionError::new).id;
                 if (growth && verb.equals("EQUIP")) handle=view.belongings.stream()

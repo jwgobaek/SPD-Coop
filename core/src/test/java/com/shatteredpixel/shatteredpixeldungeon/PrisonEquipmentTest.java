@@ -16,6 +16,64 @@ import static com.shatteredpixel.shatteredpixeldungeon.CoopSession.Action.*;
 import static org.junit.Assert.*;
 
 public class PrisonEquipmentTest extends HeadlessDungeon {
+    static StagedInput prepare(CoopSession game, int seat, String feature) {
+        Hero owner = game.hero(seat);
+        var enemy = CoopMageTest.encounter(game, seat);
+        if (feature.startsWith("prisonitemstamina")) {
+            var haste = new com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste();
+            haste.setKnown();
+            MultiAlchemyTest.pick(game, seat, haste);
+            int station = MultiAlchemyTest.station(game, seat);
+            Dungeon.energy = 4;
+            assertTrue(CoopFloorsTest.step(game, BREW_EXOTIC, station, haste));
+            SewerBeeTest.offer(game, seat);
+            return new StagedInput(game, "DRINK", 0);
+        }
+        if (feature.startsWith("prisonitemchain")) {
+            EtherealChains chains = new EtherealChains();
+            MultiAlchemyTest.pick(game, seat, chains);
+            assertTrue(CoopFloorsTest.step(game, EQUIP, 0, chains));
+            SewerBeeTest.offer(game, seat);
+            return new StagedInput(game, "CHAIN_CAST", enemy.pos);
+        }
+        if (feature.startsWith("prisonitemblind")) {
+            SandalsOfNature shoes = new SandalsOfNature();
+            MultiAlchemyTest.pick(game, seat, shoes);
+            assertTrue(CoopFloorsTest.step(game, EQUIP, 0, shoes));
+            Plant.Seed seed = new Blindweed.Seed();
+            MultiAlchemyTest.pick(game, seat, seed);
+            assertTrue(CoopFloorsTest.step(game, FEED_SEED, RoseCompanionTest.index(owner,seed), shoes));
+            shoes.charge(owner, 100);
+            SewerBeeTest.offer(game, seat);
+            return new StagedInput(game, "ROOT_AIM", enemy.pos);
+        }
+        boolean sneak = feature.startsWith("prisonitemdirk");
+        MeleeWeapon weapon = sneak ? new Dirk() : new Sickle();
+        owner.STR = 20;
+        enemy.pos = owner.pos + 1;
+        weapon.identify(false);
+        MultiAlchemyTest.pick(game, seat, weapon);
+        assertTrue(CoopFloorsTest.step(game, EQUIP, 0, weapon));
+        SewerBeeTest.offer(game, seat);
+        return new StagedInput(game, "WEAPON_ABILITY", sneak ? owner.pos-2 : enemy.pos);
+    }
+
+    static boolean published(CoopSession game, int seat, String feature) {
+        Hero hero = game.hero(seat);
+        if (feature.startsWith("prisonitemstamina")) {
+            return hero.buff(Stamina.class) != null && game.hero(1-seat).buff(Stamina.class) == null
+                    && hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfStamina.class) == null
+                    && Dungeon.energy == 0;
+        }
+        if (feature.startsWith("prisonitemdirk")) return hero.invisible > 0 && hero.belongings.weapon instanceof Dirk;
+        return Dungeon.level.mobs.stream().anyMatch(mob -> {
+            if (!(mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat)) return false;
+            if (feature.startsWith("prisonitemchain")) return mob.pos == hero.pos+1;
+            if (feature.startsWith("prisonitemblind")) return mob.buff(Blindness.class) != null;
+            return mob.buff(Bleeding.class) != null && hero.belongings.weapon instanceof Sickle;
+        });
+    }
+
     @Test public void chainsPullOnlyTheEligibleEnemyOrWearerAtNativeDistanceCost() {
         for (int seat=0; seat<2; seat++) {
             Bundle save;

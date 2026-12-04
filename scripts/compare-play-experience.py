@@ -52,6 +52,7 @@ parser.add_argument('--recover-shop-pair',action='store_true',help='Pause in a q
 parser.add_argument('--withdraw-invisible', action='store_true', help='Keep concealment and move away from visible enemies when isolated in prison.')
 parser.add_argument('--screen-swarm', action='store_true', help='Turn back toward last observed support when a separated scout first sees a prison swarm.')
 parser.add_argument('--swarm-cover', action='store_true', help='Use visible narrower approaches against prison swarms.')
+parser.add_argument('--entrance-rally', action='store_true', help='Rally at the known prison entrance before first contact with a missing partner.')
 parser.add_argument('--withdraw-swarm', action='store_true', help='Use an owned cloak to disengage before the swarm surrounds a scout.')
 args=parser.parse_args()
 if (args.record_inputs or args.replay_inputs) and (len(args.seeds)!=1 or args.policies!=['last'] or not args.save_game):
@@ -79,6 +80,8 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.replayInputs='+str(args.replay_inputs.resolve()))
     if args.cleric_ankh:
         guide_options.append('-Dtrial.clericAnkh=true')
+    if args.entrance_rally:
+        guide_options.append('-Dtrial.entranceRally=true')
     if args.withdraw_swarm:
         guide_options.append('-Dtrial.withdrawSwarm=true')
     if args.swarm_cover:

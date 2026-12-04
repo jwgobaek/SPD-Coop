@@ -498,6 +498,42 @@ public final class VaultPublicRoute {
             return approaches;
         }
 
+        private int rallyActions;
+
+        Input rallyAtEntrance(PublicDungeon view, Input choice) {
+            if (!view.offered || view.depth != 6 || view.branch != 0 || lastAlly >= 0
+                    || view.ally >= 0 || rallyActions >= 24) return choice;
+            if (!choice.action.equals("MOVE") && !choice.action.equals("SEARCH") && !choice.action.equals("WAIT"))
+                return choice;
+            boolean cloaked = view.belongings.stream().anyMatch(item -> view.source.rows.containsKey("cloaked"+item.id));
+            if (dangerDistance(view, view.pos) <= 1 && !cloaked) return choice;
+            int[] first = new int[view.width*view.height];
+            Arrays.fill(first, -1);
+            first[view.pos] = view.pos;
+            ArrayDeque<Integer> fringe = new ArrayDeque<>();
+            fringe.add(view.pos);
+            while (!fringe.isEmpty()) {
+                int cell = fringe.remove();
+                if (view.terrain(cell) == Terrain.ENTRANCE) {
+                    rallyActions++;
+                    if (cell == view.pos) return view.monsters.isEmpty() ? new Input("WAIT",0,0) : choice;
+                    return new Input("MOVE",first[cell],0);
+                }
+                for (int y=Math.max(0,cell/view.width-1); y<=Math.min(view.height-1,cell/view.width+1); y++) {
+                    for (int x=Math.max(0,cell%view.width-1); x<=Math.min(view.width-1,cell%view.width+1); x++) {
+                        int next = y*view.width+x, tile = view.terrain(next);
+                        if (first[next]>=0 || tile<0 || (Terrain.flags[tile]&Terrain.PASSABLE)==0
+                                || blocked.contains(next) || view.monsters.containsKey(next)
+                                || view.source.rows.containsKey("trap"+next) || view.source.rows.containsKey("aim"+next)) continue;
+                        if (cell==view.pos && (!view.visible(next) || (!cloaked && dangerDistance(view,next)<2))) continue;
+                        first[next] = cell==view.pos ? next : first[cell];
+                        fringe.add(next);
+                    }
+                }
+            }
+            return choice;
+        }
+
         Input takeSwarmCover(PublicDungeon view, Input choice) {
             if (view.depth < 6 || view.depth > 9 || !view.monsters.containsValue("Swarm")
                     || !(choice.action.equals("MOVE") || choice.action.equals("ATTACK") || choice.action.equals("WAIT"))) return choice;
