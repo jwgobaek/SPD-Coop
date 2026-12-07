@@ -40,7 +40,7 @@ import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.BArray;
 import com.watabou.utils.PathFinder;
 
-public class Dagger extends MeleeWeapon {
+public class Dagger extends MeleeWeapon implements MeleeWeapon.TargetedAbility {
 	
 	{
 		image = ItemSpriteSheet.DAGGER;
@@ -90,7 +90,12 @@ public class Dagger extends MeleeWeapon {
 
 	@Override
 	protected void duelistAbility(Hero hero, Integer target) {
-		sneakAbility(hero, target, 5, 2+buffedLvl(), this);
+		useTargetedAbility(hero, target);
+	}
+
+	@Override
+	public boolean useTargetedAbility(Hero hero, Integer target) {
+		return sneakAbility(hero, target, 5, 2+buffedLvl(), this);
 	}
 
 	@Override

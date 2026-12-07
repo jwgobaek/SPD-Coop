@@ -62,6 +62,11 @@ import java.util.ArrayList;
 
 public class MeleeWeapon extends Weapon {
 
+	/** Native abilities which can validate and resolve a selected cell on the room thread. */
+	public interface TargetedAbility {
+		boolean useTargetedAbility(Hero hero, Integer cell);
+	}
+
 	public static String AC_ABILITY = "ABILITY";
 
 	@Override

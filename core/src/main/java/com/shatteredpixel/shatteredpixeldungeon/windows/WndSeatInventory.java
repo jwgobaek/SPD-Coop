@@ -164,6 +164,12 @@ public final class WndSeatInventory extends WndTabbed {
         if (curse != null) info+="\n"+CoopScene.msg(curse.equals("1")?"rune_cursed":"rune_uncursed");
         if (item.showsCharges()) info+="  "+msg("charges",item.charges,item.capacity);
         if (!Messages.NO_TEXT_FOUND.equals(description)) info=description+"\n\n"+info;
+        String pages = view.source.rows.get("bookindex"+item.id);
+        if (pages != null) {
+            info += "\n\n"+Messages.get("items.artifacts.unstablespellbook.desc_index");
+            for (String page : pages.split(","))
+                info += "\n_"+Messages.get("items.scrolls."+page.toLowerCase(Locale.ROOT)+".name")+"_";
+        }
         String enchantment = view.source.rows.get("bowenchant"+item.id);
         if (enchantment != null) {
             name = Messages.get(enchantment+".name", (Object)name);

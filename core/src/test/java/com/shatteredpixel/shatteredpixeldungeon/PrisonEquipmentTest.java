@@ -47,8 +47,12 @@ public class PrisonEquipmentTest extends HeadlessDungeon {
             SewerBeeTest.offer(game, seat);
             return new StagedInput(game, "ROOT_AIM", enemy.pos);
         }
-        boolean sneak = feature.startsWith("prisonitemdirk");
-        MeleeWeapon weapon = sneak ? new Dirk() : new Sickle();
+        MeleeWeapon weapon;
+        if (feature.startsWith("prisonitemdagger")) weapon=new Dagger();
+        else if (feature.startsWith("prisonitemassassin")) weapon=new AssassinsBlade();
+        else if (feature.startsWith("prisonitemscythe")) weapon=new WarScythe();
+        else weapon=feature.startsWith("prisonitemdirk") ? new Dirk() : new Sickle();
+        boolean sneak = !(weapon instanceof WarScythe || weapon instanceof Sickle);
         owner.STR = 20;
         enemy.pos = owner.pos + 1;
         weapon.identify(false);
@@ -65,12 +69,14 @@ public class PrisonEquipmentTest extends HeadlessDungeon {
                     && hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfStamina.class) == null
                     && Dungeon.energy == 0;
         }
+        if (feature.startsWith("prisonitemassassin")) return hero.invisible>0 && hero.belongings.weapon instanceof AssassinsBlade;
+        if (feature.startsWith("prisonitemdagger")) return hero.invisible>0 && hero.belongings.weapon instanceof Dagger;
         if (feature.startsWith("prisonitemdirk")) return hero.invisible > 0 && hero.belongings.weapon instanceof Dirk;
         return Dungeon.level.mobs.stream().anyMatch(mob -> {
             if (!(mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat)) return false;
             if (feature.startsWith("prisonitemchain")) return mob.pos == hero.pos+1;
             if (feature.startsWith("prisonitemblind")) return mob.buff(Blindness.class) != null;
-            return mob.buff(Bleeding.class) != null && hero.belongings.weapon instanceof Sickle;
+            return mob.buff(Bleeding.class) != null && (feature.startsWith("prisonitemscythe") ? hero.belongings.weapon instanceof WarScythe : hero.belongings.weapon instanceof Sickle);
         });
     }
 
@@ -223,6 +229,47 @@ public class PrisonEquipmentTest extends HeadlessDungeon {
                     assertTrue(hero.invisible>0);
                 } else assertNotNull(rat.buff(Bleeding.class));
                 game.checkpoint();
+            }
+        }
+    }
+
+    @Test public void extraSneakWeaponsAndWarScytheSpendTheWearersAbilityChargeAndRestore() {
+        for (int seat=0;seat<2;seat++) {
+            for (MeleeWeapon weapon : new MeleeWeapon[]{new Dagger(),new AssassinsBlade(),new WarScythe()}) {
+                Bundle save;
+                long id;
+                int dest, remaining;
+                try (CoopSession game=CoopSession.open(572,11,HeroClass.DUELIST)) {
+                    game.join(22,HeroClass.DUELIST);
+                    var enemy=CoopMageTest.encounter(game,seat);
+                    Hero owner=game.hero(seat);
+                    owner.STR=20;
+                    weapon.identify(false);
+                    MultiAlchemyTest.pick(game,seat,weapon);
+                    assertTrue(CoopFloorsTest.step(game,EQUIP,0,weapon));
+                    SewerBeeTest.offer(game,seat);
+                    enemy.pos=owner.pos+1;
+                    dest=weapon instanceof WarScythe ? enemy.pos : owner.pos-2;
+                    var charger=owner.buff(MeleeWeapon.Charger.class);
+                    int initial=charger.charges;
+                    assertTrue(CoopFloorsTest.step(game,WEAPON_ABILITY,dest,weapon));
+                    assertTrue(charger.charges<initial);
+                    if (weapon instanceof WarScythe) assertNotNull(enemy.buff(Bleeding.class));
+                    else { assertEquals(dest,owner.pos); assertTrue(owner.invisible>0); }
+                    assertEquals(0,game.hero(1-seat).invisible);
+                    remaining=charger.charges;
+                    id=game.ownership.identity(weapon);
+                    save=game.checkpoint();
+                }
+                try (CoopSession game=CoopSession.restore(save)) {
+                    Hero owner=game.hero(seat);
+                    assertEquals(id,game.ownership.identity(owner.belongings.weapon));
+                    assertEquals(weapon.getClass(),owner.belongings.weapon.getClass());
+                    assertEquals(remaining,owner.buff(MeleeWeapon.Charger.class).charges);
+                    if (weapon instanceof WarScythe)
+                        assertTrue(Dungeon.level.mobs.stream().anyMatch(m -> m.buff(Bleeding.class)!=null));
+                    else { assertTrue(owner.invisible>0); assertEquals(dest,owner.pos); }
+                }
             }
         }
     }

@@ -76,6 +76,24 @@ public class TimekeepersHourglass extends Artifact {
 		charge = visibleLevel/2 - 1; //grants 4-10 turns of time freeze
 	}
 
+	private Bundle savedRecharge;
+	private boolean restoringStasis;
+	public int charges() { return charge; }
+	public int capacity() { return chargeCap; }
+
+	public boolean canEnterStasis(Hero owner) {
+		return activeBuff == null && actions(owner).contains(AC_ACTIVATE);
+	}
+
+	public boolean enterStasis(Hero owner) {
+		if (!canEnterStasis(owner) || owner.isImmune(timeStasis.class)) return false;
+		activeBuff = new timeStasis();
+		Talent.onArtifactUsed(owner);
+		if (activeBuff.attachTo(owner)) return true;
+		activeBuff = null;
+		return false;
+	}
+
 	public static final String AC_ACTIVATE = "ACTIVATE";
 
 	//keeps track of generated sandbags.
@@ -124,9 +142,7 @@ public class TimekeepersHourglass extends Artifact {
 									GameScene.flash(0x80FFFFFF);
 									Sample.INSTANCE.play(Assets.Sounds.TELEPORT);
 
-									activeBuff = new timeStasis();
-									Talent.onArtifactUsed(Dungeon.hero);
-									activeBuff.attachTo(Dungeon.hero);
+									enterStasis(hero);
 								} else if (index == 1) {
 
 									//This might be really good...
@@ -174,7 +190,12 @@ public class TimekeepersHourglass extends Artifact {
 
 	@Override
 	protected ArtifactBuff passiveBuff() {
-		return new hourglassRecharge();
+		hourglassRecharge recharge = new hourglassRecharge();
+		if (savedRecharge != null) {
+			recharge.restoreFromBundle(savedRecharge);
+			savedRecharge = null;
+		}
+		return recharge;
 	}
 	
 	@Override
@@ -226,6 +247,11 @@ public class TimekeepersHourglass extends Artifact {
 	public void storeInBundle( Bundle bundle ) {
 		super.storeInBundle(bundle);
 		bundle.put( SANDBAGS, sandBags );
+		if (Dungeon.coop != null && passiveBuff != null && passiveBuff.target != null) {
+			Bundle saved = new Bundle();
+			passiveBuff.storeInBundle(saved);
+			bundle.put("coop_recharge", saved);
+		}
 
 		if (activeBuff != null)
 			bundle.put( BUFF , activeBuff );
@@ -235,6 +261,7 @@ public class TimekeepersHourglass extends Artifact {
 	public void restoreFromBundle( Bundle bundle ) {
 		super.restoreFromBundle(bundle);
 		sandBags = bundle.getInt( SANDBAGS );
+		if (Dungeon.coop != null && bundle.contains("coop_recharge")) savedRecharge = bundle.getBundle("coop_recharge");
 
 		//these buffs belong to hourglass, need to handle unbundling within the hourglass class.
 		if (bundle.contains( BUFF )){
@@ -246,6 +273,7 @@ public class TimekeepersHourglass extends Artifact {
 				activeBuff = new timeStasis();
 
 			activeBuff.restoreFromBundle(buffBundle);
+			restoringStasis = Dungeon.coop != null && activeBuff instanceof timeStasis;
 		}
 	}
 
@@ -256,7 +284,7 @@ public class TimekeepersHourglass extends Artifact {
 			if (charge < chargeCap
 					&& !cursed
 					&& target.buff(MagicImmune.class) == null
-					&& Regeneration.regenOn()) {
+					&& Regeneration.regenOn((Hero)target)) {
 				//90 turns to charge at full, 60 turns to charge at 0/10
 				float chargeGain = 1 / (90f - (chargeCap - charge)*3f);
 				chargeGain *= RingOfEnergy.artifactChargeMultiplier(target);
@@ -293,7 +321,14 @@ public class TimekeepersHourglass extends Artifact {
 
 			if (super.attachTo(target)) {
 
-				Invisibility.dispel();
+				if (restoringStasis) {
+					restoringStasis = false;
+					target.invisible++;
+					target.paralysed++;
+					return true;
+				}
+
+				Invisibility.dispel(target);
 
 				int usedCharge = Math.min(charge, 2);
 				//buffs always act last, so the stasis buff should end a turn early.
@@ -313,7 +348,7 @@ public class TimekeepersHourglass extends Artifact {
 
 				updateQuickslot();
 
-				if (Dungeon.hero != null) {
+				if (Dungeon.coop == null && Dungeon.hero != null) {
 					Dungeon.observe();
 				}
 
@@ -335,7 +370,7 @@ public class TimekeepersHourglass extends Artifact {
 			if (target.paralysed > 0) target.paralysed--;
 			super.detach();
 			activeBuff = null;
-			Dungeon.observe();
+			if (Dungeon.coop == null) Dungeon.observe();
 		}
 
 		@Override

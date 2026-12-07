@@ -52,6 +52,7 @@ parser.add_argument('--recover-shop-pair',action='store_true',help='Pause in a q
 parser.add_argument('--withdraw-invisible', action='store_true', help='Keep concealment and move away from visible enemies when isolated in prison.')
 parser.add_argument('--screen-swarm', action='store_true', help='Turn back toward last observed support when a separated scout first sees a prison swarm.')
 parser.add_argument('--swarm-cover', action='store_true', help='Use visible narrower approaches against prison swarms.')
+parser.add_argument('--corridor-after', type=int, help='Warm the public guide with the original inputs until this step, then avoid approaching a visible skeleton in the open.')
 parser.add_argument('--follow-past-shop', action='store_true', help='Keep the rogue within sight of the cleric when leaving the visible prison shop.')
 parser.add_argument('--guard-partner', action='store_true', help='Intercept an enemy visibly engaging the partner in prison.')
 parser.add_argument('--entrance-rally', action='store_true', help='Rally at the known prison entrance before first contact with a missing partner.')
@@ -82,6 +83,8 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.replayInputs='+str(args.replay_inputs.resolve()))
     if args.cleric_ankh:
         guide_options.append('-Dtrial.clericAnkh=true')
+    if args.corridor_after is not None:
+        guide_options.append(f'-Dtrial.corridorAfter={args.corridor_after}')
     if args.follow_past_shop:
         guide_options.append('-Dtrial.followPastShop=true')
     if args.guard_partner:

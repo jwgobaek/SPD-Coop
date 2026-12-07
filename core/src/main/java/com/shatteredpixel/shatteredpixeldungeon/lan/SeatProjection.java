@@ -27,6 +27,8 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Plant;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.UnstableSpellbook;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.EtherealChains;
 import java.util.*;
 
@@ -486,6 +488,8 @@ final class SeatProjection {
                         rows.put("cloaked"+ids.get(item), "1");
                 }
                 if (game.ownership.owner(item)==game.player(seat)) {
+                    if (item instanceof TimekeepersHourglass && ((TimekeepersHourglass)item).canEnterStasis(hero))
+                        rows.put("timestasis"+ids.get(item), "1");
                     if (item instanceof EtherealChains && item.actions(hero).contains(EtherealChains.AC_CAST))
                         rows.put("chaincast"+ids.get(item), "1");
                     if (item instanceof DriedRose) {
@@ -638,6 +642,23 @@ final class SeatProjection {
                     rows.put("ref"+ids.get(item),token);
                 }
             }
+            for (Item artifact : hero.belongings) {
+                if (!(artifact instanceof UnstableSpellbook) || !artifact.isEquipped(hero)
+                        || game.ownership.owner(artifact) != game.player(seat)) continue;
+                UnstableSpellbook book = (UnstableSpellbook)artifact;
+                long bookId = ids.get(book);
+                String index = book.indexPreview();
+                if (!index.isEmpty()) rows.put("bookindex"+bookId, index);
+                if (!book.actions(hero).contains(UnstableSpellbook.AC_ADD)) continue;
+                rows.put("bookadd"+bookId, "1");
+                int order = 0;
+                for (Item page : hero.belongings) {
+                    order++;
+                    if (game.ownership.owner(page) == game.player(seat)
+                            && hero.belongings.backpack.contains(page) && book.acceptsPage(page))
+                        rows.put("bookpage"+bookId+"x"+ids.get(page), Integer.toString(order));
+                }
+            }
             for (TrinityDiscoveries.Choice choice : remembered) rows.put(choice.rowKey(), "1");
             int tab=0;
             for (com.shatteredpixel.shatteredpixeldungeon.items.bags.Bag bag:hero.belongings.getBags()) {
@@ -730,6 +751,8 @@ final class SeatProjection {
                         item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.Dart ? "DART" : "STONE";
         if (!slot.startsWith("F") && item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll
                 && (!((com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll)item).isKnown()
+                || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ScrollOfDread
+                || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRage
                 || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTerror
                 || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfMagicMapping
                 || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ScrollOfEnchantment)) kind="READ_SCROLL";
@@ -737,6 +760,16 @@ final class SeatProjection {
         if (!slot.startsWith("F") && item.isIdentified() && CoopSession.supportedWearableRing(item))
             kind = item instanceof com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfHaste ? "HASTE_RING" : "RING";
         String charges="";
+        if (!slot.startsWith("F") && item instanceof TimekeepersHourglass) {
+            kind = "HOURGLASS";
+            TimekeepersHourglass glass = (TimekeepersHourglass)item;
+            charges = ","+glass.charges()+","+glass.capacity();
+        }
+        if (!slot.startsWith("F") && item instanceof UnstableSpellbook) {
+            kind = "SPELLBOOK";
+            UnstableSpellbook book = (UnstableSpellbook)item;
+            charges = ","+book.charges()+","+book.capacity();
+        }
         if (!slot.startsWith("F") && item instanceof EtherealChains) {
             kind = "CHAINS";
             int count = ((EtherealChains)item).charges();

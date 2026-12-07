@@ -28,7 +28,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 
-public class AssassinsBlade extends MeleeWeapon {
+public class AssassinsBlade extends MeleeWeapon implements MeleeWeapon.TargetedAbility {
 
 	{
 		image = ItemSpriteSheet.ASSASSINS_BLADE;
@@ -76,7 +76,12 @@ public class AssassinsBlade extends MeleeWeapon {
 
 	@Override
 	protected void duelistAbility(Hero hero, Integer target) {
-		Dagger.sneakAbility(hero, target, 3, 2+buffedLvl(), this);
+		useTargetedAbility(hero, target);
+	}
+
+	@Override
+	public boolean useTargetedAbility(Hero hero, Integer target) {
+		return Dagger.sneakAbility(hero, target, 3, 2+buffedLvl(), this);
 	}
 
 	@Override

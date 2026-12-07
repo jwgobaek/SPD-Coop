@@ -37,7 +37,7 @@ public final class CoopRenderSmoke {
             return;
         }
         if(args[0].equals("guest")) { guest(new File(args[1]),args.length>2); return; }
-        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|swordcleave(regular|long|great)?-input|hornsnack-input|rose(summon|direct|outfit)-input|prisonitem(chain|blind|dirk|sickle|stamina)-input|hornstore-input|sandalsfeed-input|scry-input|shielddrink-input|prick-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
+        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|swordcleave(regular|long|great)?-input|hornsnack-input|bookadd-input|rose(summon|direct|outfit)-input|prisonitem(chain|blind|dirk|sickle|stamina)-input|hornstore-input|sandalsfeed-input|scry-input|shielddrink-input|prick-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
         knife=args.length>1 && args[1].equals("knife");
         scribe=knife || args.length>1 && args[1].equals("scrolls");
         market=args.length>1 && args[1].equals("market");
@@ -119,16 +119,18 @@ public final class CoopRenderSmoke {
             client.reconnect(room, address);
             await(() -> client.frame().dungeon != null && client.frame().seat == 1);
             await(() -> client.frame().dungeon.offered);
-            if (roseScenario()) {
-                exerciseRose();
+            if (roseScenario() || regionShot.equals("bookadd-input")) {
+                boolean book = regionShot.equals("bookadd-input");
+                if (book) exerciseBook(); else exerciseRose();
+                String grownIndex = book ? bookIndex() : null;
                 long action = frame().lastAction;
                 client.leave(false);
                 await(() -> client.frame().page == CoopController.Page.MENU && !client.busy());
                 client.reconnect(room, address);
                 await(() -> client.frame().seat == 1 && client.frame().dungeon != null
                         && client.frame().dungeon.offered);
-                if (!frame().dungeon.monsters.containsValue("GhostHero") || frame().pending != 0)
-                    throw new AssertionError("Guest ghost missing after reconnect");
+                if ((book ? !grownIndex.equals(bookIndex()) : !frame().dungeon.monsters.containsValue("GhostHero")) || frame().pending != 0)
+                    throw new AssertionError("Guest artifact state missing after reconnect");
                 if (regionShot.equals("roseoutfit-input")) {
                     PublicDungeon restored = frame().dungeon;
                     var rose = restored.belongings.stream().filter(item -> item.kind.equals("ROSE")).findFirst().orElseThrow();
@@ -140,7 +142,7 @@ public final class CoopRenderSmoke {
                 if (frame().lastAction <= action || frame().pending != 0 || !"APPLIED".equals(frame().lastResult))
                     throw new AssertionError("Guest next action missing");
                 shot("guest-restored-next-action");
-                System.out.println("PASS guest rose reauthentication and next action " + regionShot);
+                System.out.println("PASS guest artifact reauthentication and next action " + regionShot);
                 return;
             }
             int unopenedCharge = ownTome().charges;
@@ -480,6 +482,36 @@ public final class CoopRenderSmoke {
     }
     private static boolean roseScenario() {
         return regionShot.matches("rose(summon|direct|outfit)-input");
+    }
+
+    private static String bookIndex() {
+        PublicDungeon view = frame().dungeon;
+        PublicDungeon.Loot book = view.belongings.stream().filter(i -> i.kind.equals("SPELLBOOK")).findFirst().orElseThrow();
+        return view.source.rows.get("bookindex"+book.id);
+    }
+
+    private static void exerciseBook() throws Exception {
+        await(() -> frame().dungeon.offered && frame().image.rows.keySet().stream().anyMatch(k -> k.startsWith("bookpage")));
+        PublicDungeon view = frame().dungeon;
+        PublicDungeon.Loot book = view.belongings.stream().filter(i -> view.actions(i).contains("BOOK_ADD")).findFirst().orElseThrow();
+        PublicDungeon.Loot page = view.belongings.stream().filter(i -> view.source.rows.containsKey("bookpage"+book.id+"x"+i.id)).findFirst().orElseThrow();
+        String before = bookIndex();
+        long seq = frame().lastAction;
+        bagAction("SPELLBOOK", "book_add");
+        await(CoopRenderSmoke::selectorOpen);
+        shot("pages");
+        java.awt.Robot keys = new java.awt.Robot();
+        keys.keyPress(java.awt.event.KeyEvent.VK_ESCAPE);
+        keys.keyRelease(java.awt.event.KeyEvent.VK_ESCAPE);
+        await(() -> !selectorOpen());
+        if (frame().lastAction != seq || !before.equals(bookIndex())) throw new AssertionError("Cancel changed book");
+        bagAction("SPELLBOOK", "book_add");
+        await(CoopRenderSmoke::selectorOpen);
+        openInventoryTab(page.bagIndex);
+        press(inventoryPoint(page.id));
+        await(() -> frame().lastAction > seq && "APPLIED".equals(frame().lastResult) && frame().pending == 0
+                && !before.equals(bookIndex()) && frame().dungeon.belongings.stream().anyMatch(i -> i.id == page.id && i.quantity == page.quantity-1));
+        shot("absorbed");
     }
 
     private static void exerciseRose() throws Exception {
@@ -1324,7 +1356,7 @@ public final class CoopRenderSmoke {
         });
         click("title"); await(()->button("host")!=null);
         if (guestProfile != null) {
-            if (!regionShot.startsWith("selector-") && !roseScenario()) throw new IllegalArgumentException("Unsupported guest scenario");
+            if (!regionShot.startsWith("selector-") && !roseScenario() && !regionShot.equals("bookadd-input")) throw new IllegalArgumentException("Unsupported guest scenario");
             guestScenario(new File(guestProfile), testPort);
             return;
         }
@@ -1402,6 +1434,10 @@ public final class CoopRenderSmoke {
                             && frame().pending==0 && !frame().dungeon.monsters.containsKey(target)
                             && frame().dungeon.belongings.stream().anyMatch(i->i.id==sword.id && i.charges==sword.charges-1));
                     shot("cleave-hit");
+                    return;
+                }
+                if (regionShot.equals("bookadd-input")) {
+                    exerciseBook();
                     return;
                 }
                 if (roseScenario()) {

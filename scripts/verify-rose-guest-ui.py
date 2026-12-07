@@ -13,6 +13,7 @@ def main():
     parser.add_argument('core_classpath', help='Fresh core test runtime classpath')
     parser.add_argument('desktop_classpath', help='Desktop smoke driver, Desktop release jar and QA profile exporter')
     parser.add_argument('output', type=Path, help='New evidence directory for screenshots and process logs')
+    parser.add_argument('--spellbook', action='store_true', help='Exercise the index, cancel, selection and restored book.')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     output = args.output.resolve()
@@ -21,7 +22,7 @@ def main():
     java = Path(os.environ['JAVA_HOME']) / 'bin/java'
     run_host = runpy.run_path(str(root / 'scripts/verify-alpha-migration.py'))['run']
     for language in ('en', 'ko'):
-        for feature in ('rosesummon', 'rosedirect', 'roseoutfit'):
+        for feature in (('bookadd',) if args.spellbook else ('rosesummon', 'rosedirect', 'roseoutfit')):
             screenshots = output / language / feature
             screenshots.mkdir(parents=True)
             with TemporaryDirectory(prefix='spd-rose-guest-') as folder:

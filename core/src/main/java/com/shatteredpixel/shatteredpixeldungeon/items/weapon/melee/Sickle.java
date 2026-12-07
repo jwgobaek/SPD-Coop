@@ -36,7 +36,7 @@ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Callback;
 
-public class Sickle extends MeleeWeapon {
+public class Sickle extends MeleeWeapon implements MeleeWeapon.TargetedAbility {
 
 	{
 		image = ItemSpriteSheet.SICKLE;
@@ -60,7 +60,12 @@ public class Sickle extends MeleeWeapon {
 
 	@Override
 	protected void duelistAbility(Hero hero, Integer target) {
-		harvest(hero, target);
+		useTargetedAbility(hero, target);
+	}
+
+	@Override
+	public boolean useTargetedAbility(Hero hero, Integer target) {
+		return harvest(hero, target);
 	}
 
 	public boolean harvest(Hero hero, Integer target) {

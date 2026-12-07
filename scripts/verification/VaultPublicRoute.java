@@ -498,6 +498,26 @@ public final class VaultPublicRoute {
             return approaches;
         }
 
+        Input holdPrisonCorridor(PublicDungeon view, Input choice) {
+            if (view.depth < 6 || view.depth > 9 || !view.heroClass.equals("CLERIC")
+                    || !choice.action.equals("MOVE") || !view.monsters.containsValue("Skeleton")) return choice;
+            int currentGap = dangerDistance(view, view.pos);
+            if (currentGap > 5 || dangerDistance(view, choice.cell) >= currentGap) return choice;
+            int best = -1, score = Integer.MIN_VALUE;
+            for (int y=Math.max(0,view.pos/view.width-1); y<=Math.min(view.height-1,view.pos/view.width+1); y++)
+                for (int x=Math.max(0,view.pos%view.width-1); x<=Math.min(view.width-1,view.pos%view.width+1); x++) {
+                    int cell = y*view.width+x;
+                    if (cell==view.pos || cell==view.ally || !view.visible(cell) || !openStep(view,cell)
+                            || view.source.rows.containsKey("trap"+cell) || view.source.rows.containsKey("aim"+cell)) continue;
+                    int gap = dangerDistance(view,cell);
+                    if (gap < currentGap) continue;
+                    int value = 6*Math.min(5,gap) - 4*swarmApproaches(view,cell) - visits.getOrDefault(cell,0);
+                    if (view.ally>=0) value -= 5*distance(cell,view.ally,view.width);
+                    if (value>score) { score=value; best=cell; }
+                }
+            return best<0 ? choice : new Input("MOVE",best,0);
+        }
+
         Input followPastShop(PublicDungeon view, Input choice) {
             if (view.depth != 6 || !view.heroClass.equals("ROGUE") || knownExit>=0 || lastAlly<0
                     || !lastAllyAlive || missingTurns>3 || !view.monsters.containsValue("Shopkeeper")

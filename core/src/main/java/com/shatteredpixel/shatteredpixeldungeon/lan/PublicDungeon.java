@@ -20,7 +20,7 @@ public final class PublicDungeon {
         public final boolean weaponSkill, usableFromPack;
         public final int sprite,quantity,charges,capacity,bagIndex,order;
         public boolean showsCharges() {
-            return weaponSkill || kind.equals("WAND") || kind.equals("STAFF") || kind.equals("CLOAK") || kind.equals("TOME") || kind.equals("SANDALS") || kind.equals("CHAINS") || kind.equals("ROSE") || kind.equals("TALISMAN") || kind.equals("HORN");
+            return weaponSkill || kind.equals("WAND") || kind.equals("STAFF") || kind.equals("CLOAK") || kind.equals("TOME") || kind.equals("SANDALS") || kind.equals("CHAINS") || kind.equals("ROSE") || kind.equals("TALISMAN") || kind.equals("HOURGLASS") || kind.equals("SPELLBOOK") || kind.equals("HORN");
         }
         Loot(String key,String value,Map<String,String> rows) {
             String[] f=value.split(",");
@@ -121,6 +121,8 @@ public final class PublicDungeon {
             case "UNIDENTIFIED_WAND": case "WAND": return "ZAP";
             case "SANDALS": return item.slot.equals("BAG") ? "EQUIP" : "FEED_SEED";
             case "TALISMAN": return item.slot.equals("BAG") ? "EQUIP" : "SCRY";
+            case "HOURGLASS": return item.slot.equals("BAG") ? "EQUIP" : "TIME_STASIS";
+            case "SPELLBOOK": return item.slot.equals("BAG") ? "EQUIP" : "BOOK_ADD";
             case "HORN": return item.slot.equals("BAG") ? "EQUIP" : "EAT";
             case "TOME": return item.slot.equals("BAG") && !item.usableFromPack ? "EQUIP" : "CAST";
             case "CLOAK": return item.slot.equals("BAG") && !item.usableFromPack ? "EQUIP" : "CLOAK";
@@ -155,6 +157,8 @@ public final class PublicDungeon {
         if (weapon && item.slot.equals("BAG") && "CHAMPION".equals(source.rows.get("subclass"))) verbs.add("EQUIP_SECOND");
         if (source.rows.containsKey("sandalsfeed"+item.id)) verbs.add("FEED_SEED");
         if (source.rows.containsKey("sandalsroot"+item.id)) verbs.add("ROOT_SELF");
+        if (source.rows.containsKey("timestasis"+item.id)) verbs.add("TIME_STASIS");
+        if (source.rows.containsKey("bookadd"+item.id)) verbs.add("BOOK_ADD");
         if (source.rows.containsKey("chaincast"+item.id)) verbs.add("CHAIN_CAST");
         if (source.rows.containsKey("sandalsaim"+item.id)) verbs.add("ROOT_AIM");
         if (source.rows.containsKey("rosesummon"+item.id)) verbs.add("ROSE_SUMMON");
@@ -193,10 +197,10 @@ public final class PublicDungeon {
             if(item.kind.equals("BOW")) verbs.add("SHOOT");
             if(item.kind.equals("FOOD")) verbs.add("EAT");
             if(inVault() && item.kind.equals("VAULT_BEACON")) verbs.add("VAULT_RECALL");
-            if(weapon || item.kind.equals("HASTE_RING") || item.kind.equals("RING") || item.kind.equals("TOME") || item.kind.equals("CLOAK") || item.kind.equals("HORN") || item.kind.equals("SANDALS") || item.kind.equals("CHAINS") || item.kind.equals("ROSE") || item.kind.equals("TALISMAN") || item.kind.equals("CHALICE") || item.kind.equals("ALCHEMY_KIT") || item.kind.equals("ARMOR") || item.kind.equals("CLASS_ARMOR")) verbs.add("EQUIP");
+            if(weapon || item.kind.equals("HASTE_RING") || item.kind.equals("RING") || item.kind.equals("TOME") || item.kind.equals("CLOAK") || item.kind.equals("HORN") || item.kind.equals("SANDALS") || item.kind.equals("HOURGLASS") || item.kind.equals("SPELLBOOK") || item.kind.equals("CHAINS") || item.kind.equals("ROSE") || item.kind.equals("TALISMAN") || item.kind.equals("CHALICE") || item.kind.equals("ALCHEMY_KIT") || item.kind.equals("ARMOR") || item.kind.equals("CLASS_ARMOR")) verbs.add("EQUIP");
             if(item.kind.equals("HONEYPOT")) verbs.add("SHATTER");
             if(item.kind.equals("CANDLE") || item.kind.equals("FOOD") || weapon || item.kind.equals("ARMOR") || item.kind.equals("INSCRIBED") || item.kind.equals("HONEYPOT") || item.kind.equals("SHELL")) verbs.add("DROP");
-        } else if(item.kind.equals("HASTE_RING") || item.kind.equals("RING") || item.kind.equals("TOME") || item.kind.equals("CLOAK") || item.kind.equals("HORN") || item.kind.equals("SANDALS") || item.kind.equals("CHAINS") || item.kind.equals("ROSE") || item.kind.equals("TALISMAN") || item.kind.equals("CHALICE") || item.kind.equals("ALCHEMY_KIT") || (item.slot.equals("WEAPON") && weapon) || (item.slot.equals("ARMOR") && (item.kind.equals("ARMOR") || item.kind.equals("CLASS_ARMOR")))) verbs.add("UNEQUIP");
+        } else if(item.kind.equals("HASTE_RING") || item.kind.equals("RING") || item.kind.equals("TOME") || item.kind.equals("CLOAK") || item.kind.equals("HORN") || item.kind.equals("SANDALS") || item.kind.equals("HOURGLASS") || item.kind.equals("SPELLBOOK") || item.kind.equals("CHAINS") || item.kind.equals("ROSE") || item.kind.equals("TALISMAN") || item.kind.equals("CHALICE") || item.kind.equals("ALCHEMY_KIT") || (item.slot.equals("WEAPON") && weapon) || (item.slot.equals("ARMOR") && (item.kind.equals("ARMOR") || item.kind.equals("CLASS_ARMOR")))) verbs.add("UNEQUIP");
         return verbs;
     }
     public boolean use(CoopController c,Loot item,String verb) {

@@ -228,6 +228,7 @@ public final class ExperienceProgress {
                 if (Boolean.getBoolean("trial.entranceRally")) input=guides[seat].rallyAtEntrance(v,input);
                 if (Boolean.getBoolean("trial.guardPartner")) input=guides[seat].guardVisiblePartner(v,input);
                 if (Boolean.getBoolean("trial.followPastShop")) input=guides[seat].followPastShop(v,input);
+                if (n>=Integer.getInteger("trial.corridorAfter",Integer.MAX_VALUE)) input=guides[seat].holdPrisonCorridor(v,input);
                 if (v.stair>=0 && VaultPublicRoute.Guide.downstairs(v.terrain(v.stair))) {
                     PublicDungeon other=view(clients[1-seat],room,1-seat);
                     if (!v.consent && other.stair==v.stair) {

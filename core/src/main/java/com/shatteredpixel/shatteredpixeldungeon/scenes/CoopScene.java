@@ -64,10 +64,10 @@ public class CoopScene extends PixelScene {
             case "ROOT_SELF":
                 controller.act(view.source, action, view.pos, item.id);
                 break;
-            case "ROSE_WEAPON": case "ROSE_ARMOR":
+            case "BOOK_ADD": case "ROSE_WEAPON": case "ROSE_ARMOR":
             case "FEED_SEED":
             case "STORE_FOOD":
-                String ingredient = action.equals("ROSE_WEAPON") ? "roseweapon" : action.equals("ROSE_ARMOR") ? "rosearmor" : action.equals("STORE_FOOD") ? "hornfood" : "sandalsseed";
+                String ingredient = action.equals("BOOK_ADD") ? "bookpage"+item.id+"x" : action.equals("ROSE_WEAPON") ? "roseweapon" : action.equals("ROSE_ARMOR") ? "rosearmor" : action.equals("STORE_FOOD") ? "hornfood" : "sandalsseed";
                 add(WndSeatInventory.select(view, controller, new WndSeatInventory.Selection() {
                     public boolean accepts(PublicDungeon.Loot food) {
                         return view.source.rows.containsKey(ingredient+food.id);
@@ -98,6 +98,7 @@ public class CoopScene extends PixelScene {
                 break;
             case "WEAPON_ABILITY":
                 if (item.sprite==ItemSpriteSheet.DIRK || item.sprite==ItemSpriteSheet.SICKLE
+                        || item.sprite==ItemSpriteSheet.DAGGER || item.sprite==ItemSpriteSheet.ASSASSINS_BLADE || item.sprite==ItemSpriteSheet.WAR_SCYTHE
                         || item.sprite==ItemSpriteSheet.RAPIER || item.sprite==ItemSpriteSheet.WORN_SHORTSWORD
                         || item.sprite==ItemSpriteSheet.SHORTSWORD || item.sprite==ItemSpriteSheet.SWORD
                         || item.sprite==ItemSpriteSheet.LONGSWORD || item.sprite==ItemSpriteSheet.GREATSWORD) {

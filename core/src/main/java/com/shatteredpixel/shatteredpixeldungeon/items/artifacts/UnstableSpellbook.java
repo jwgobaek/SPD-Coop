@@ -138,9 +138,8 @@ public class UnstableSpellbook extends Artifact {
 		}
 	}
 
-	public void doReadEffect(Hero hero){
-		charge--;
-
+	/** Original roll, including every eligible ordinary scroll and its original rejection weights. */
+	public static Scroll drawScroll() {
 		Scroll scroll;
 		do {
 			scroll = (Scroll) Generator.randomUsingDefaults(Generator.Category.SCROLL);
@@ -154,11 +153,33 @@ public class UnstableSpellbook extends Artifact {
 
 		scroll.anonymize();
 		scroll.talentChance = 0;  //spellbook does not trigger on-scroll talents
+		return scroll;
+	}
+
+	public Scroll beginReading() {
+		charge--;
+		return drawScroll();
+	}
+
+	public boolean offersEmpowered(Scroll rolled) {
+		return charge > 0 && !scrolls.contains(rolled.getClass());
+	}
+
+	public Scroll empower(Scroll rolled) {
+		Scroll result = Reflection.newInstance(ExoticScroll.regToExo.get(rolled.getClass()));
+		charge--;
+		result.anonymize();
+		result.talentChance = 0;
+		return result;
+	}
+
+	public void doReadEffect(Hero hero){
+		Scroll scroll = beginReading();
 		curItem = scroll;
 		curUser = hero;
 
 		//if there are charges left and the scroll has been given to the book
-		if (charge > 0 && !scrolls.contains(scroll.getClass())) {
+		if (offersEmpowered(scroll)) {
 			final Scroll fScroll = scroll;
 
 			final ExploitHandler handler = Buff.affect(hero, ExploitHandler.class);
@@ -173,18 +194,15 @@ public class UnstableSpellbook extends Artifact {
 				protected void onSelect(int index) {
 					handler.detach();
 					if (index == 1){
-						Scroll scroll = Reflection.newInstance(ExoticScroll.regToExo.get(fScroll.getClass()));
+						Scroll scroll = empower(fScroll);
 						curItem = scroll;
-						charge--;
-						scroll.anonymize();
-						scroll.talentChance = 0;
 						checkForArtifactProc(curUser, scroll);
 						scroll.doRead();
-						Talent.onArtifactUsed(Dungeon.hero);
+						Talent.onArtifactUsed(hero);
 					} else {
 						checkForArtifactProc(curUser, fScroll);
 						fScroll.doRead();
-						Talent.onArtifactUsed(Dungeon.hero);
+						Talent.onArtifactUsed(hero);
 					}
 					updateQuickslot();
 				}
@@ -197,7 +215,7 @@ public class UnstableSpellbook extends Artifact {
 		} else {
 			checkForArtifactProc(curUser, scroll);
 			scroll.doRead();
-			Talent.onArtifactUsed(Dungeon.hero);
+			Talent.onArtifactUsed(hero);
 		}
 
 		updateQuickslot();
@@ -208,14 +226,14 @@ public class UnstableSpellbook extends Artifact {
 		if (scroll instanceof ScrollOfLullaby
 				|| scroll instanceof ScrollOfRetribution || scroll instanceof ScrollOfTerror) {
 			for (Mob mob : Dungeon.level.mobs.toArray( new Mob[0] )) {
-				if (Dungeon.level.heroFOV[mob.pos]) {
-					artifactProc(mob, visiblyUpgraded(), 1);
+				if (Dungeon.coop == null ? Dungeon.level.heroFOV[mob.pos] : Dungeon.coop.knowledge(user).visible(mob.pos)) {
+					artifactProc(user, mob, visiblyUpgraded(), 1);
 				}
 			}
 		//except rage, which affects everything even if it isn't visible
 		} else if (scroll instanceof ScrollOfRage){
 			for (Mob mob : Dungeon.level.mobs.toArray( new Mob[0] )) {
-				artifactProc(mob, visiblyUpgraded(), 1);
+				artifactProc(user, mob, visiblyUpgraded(), 1);
 			}
 		}
 	}
@@ -258,7 +276,12 @@ public class UnstableSpellbook extends Artifact {
 
 	@Override
 	protected ArtifactBuff passiveBuff() {
-		return new bookRecharge();
+		bookRecharge recharge = new bookRecharge();
+		if (savedRecharge != null) {
+			recharge.restoreFromBundle(savedRecharge);
+			savedRecharge = null;
+		}
+		return recharge;
 	}
 	
 	@Override
@@ -321,17 +344,55 @@ public class UnstableSpellbook extends Artifact {
 		return desc;
 	}
 
+	private Bundle savedRecharge;
+
+	public int charges() { return charge; }
+	public int capacity() { return chargeCap; }
+
+	public boolean acceptsPage(Item item) {
+		if (!(item instanceof Scroll) || !item.isIdentified()) return false;
+		int index = scrolls.indexOf(item.getClass());
+		return index == 0 || index == 1;
+	}
+
+	/** Only the next two names are written in the original book. */
+	public String indexPreview() {
+		StringBuilder names = new StringBuilder();
+		for (int i = 0; i < Math.min(2, scrolls.size()); i++) {
+			if (i > 0) names.append(',');
+			names.append(scrolls.get(i).getSimpleName());
+		}
+		return names.toString();
+	}
+
+	public boolean absorbPage(Hero reader, Item item) {
+		if (!acceptsPage(item) || !reader.belongings.backpack.contains(item) || item.quantity() < 1) return false;
+		if (item.detach(reader.belongings.backpack) == null) return false;
+		scrolls.remove(item.getClass());
+		upgrade();
+		reader.busy();
+		reader.spend(2f);
+		if (Dungeon.coop == null) Catalog.countUse(UnstableSpellbook.class);
+		return true;
+	}
+
 	private static final String SCROLLS =   "scrolls";
 
 	@Override
 	public void storeInBundle( Bundle bundle ) {
 		super.storeInBundle(bundle);
+		if (Dungeon.coop != null && passiveBuff != null && passiveBuff.target != null) {
+			Bundle saved = new Bundle();
+			passiveBuff.storeInBundle(saved);
+			bundle.put("coop_recharge", saved);
+		}
 		bundle.put( SCROLLS, scrolls.toArray(new Class[scrolls.size()]) );
 	}
 
 	@Override
 	public void restoreFromBundle( Bundle bundle ) {
 		super.restoreFromBundle(bundle);
+		if (Dungeon.coop != null && bundle.contains("coop_recharge")) savedRecharge = bundle.getBundle("coop_recharge");
 		scrolls.clear();
 		if (bundle.contains(SCROLLS) && bundle.getClassArray(SCROLLS) != null) {
 			for (Class<?> scroll : bundle.getClassArray(SCROLLS)) {
@@ -346,7 +407,7 @@ public class UnstableSpellbook extends Artifact {
 			if (charge < chargeCap
 					&& !cursed
 					&& target.buff(MagicImmune.class) == null
-					&& Regeneration.regenOn()) {
+					&& Regeneration.regenOn((Hero)target)) {
 				//120 turns to charge at full, 80 turns to charge at 0/8
 				float chargeGain = 1 / (120f - (chargeCap - charge)*5f);
 				chargeGain *= RingOfEnergy.artifactChargeMultiplier(target);
@@ -391,22 +452,12 @@ public class UnstableSpellbook extends Artifact {
 		public void onSelect(Item item) {
 			if (item != null && item instanceof Scroll && item.isIdentified()){
 				Hero hero = Dungeon.hero;
-				for (int i = 0; ( i <= 1 && i < scrolls.size() ); i++){
-					if (scrolls.get(i).equals(item.getClass())){
-						hero.sprite.operate( hero.pos );
-						hero.busy();
-						hero.spend( 2f );
-						Sample.INSTANCE.play(Assets.Sounds.BURNING);
-						hero.sprite.emitter().burst( ElmoParticle.FACTORY, 12 );
-
-						scrolls.remove(i);
-						item.detach(hero.belongings.backpack);
-
-						upgrade();
-						Catalog.countUse(UnstableSpellbook.class);
-						GLog.i( Messages.get(UnstableSpellbook.class, "infuse_scroll") );
-						return;
-					}
+				if (absorbPage(hero, item)) {
+					hero.sprite.operate(hero.pos);
+					Sample.INSTANCE.play(Assets.Sounds.BURNING);
+					hero.sprite.emitter().burst(ElmoParticle.FACTORY, 12);
+					GLog.i(Messages.get(UnstableSpellbook.class, "infuse_scroll"));
+					return;
 				}
 				GLog.w( Messages.get(UnstableSpellbook.class, "unable_scroll") );
 			} else if (item instanceof Scroll && !item.isIdentified()) {
