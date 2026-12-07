@@ -10,6 +10,9 @@ import com.shatteredpixel.shatteredpixeldungeon.SewerSpecialActorTest;
 import com.shatteredpixel.shatteredpixeldungeon.StagedInput;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
+import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfWarding;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.Dart;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
@@ -180,7 +183,20 @@ public final class MixedRoomStability {
             verb="TRAVEL";
             break;
         case "mine":
+        case "timed-mine":
             cell=MiningBranchTest.prepareBoundary(room,"gnoll-enter");
+            if (stage.equals("timed-mine")) {
+                Hero sleeper=room.hero(0), summoner=room.hero(1);
+                TimekeepersHourglass glass=new TimekeepersHourglass();
+                assertNull(sleeper.belongings.artifact);
+                sleeper.belongings.artifact=glass;
+                room.ownership.claim(glass,room.player(0));
+                glass.activate(sleeper);
+                WandOfWarding wand=new WandOfWarding();
+                wand.identify(false);
+                assertTrue(wand.collect(summoner.belongings.backpack));
+                room.ownership.claim(wand,room.player(1));
+            }
             verb="TRAVEL";
             break;
         case "ringenergy": case "ringaccuracy":
@@ -253,6 +269,32 @@ public final class MixedRoomStability {
         return new VaultPublicRoute.Input(verb,staged.cell,item);
     }
 
+    // Once inside the arranged branch, select both actions from the acting seat's public view.
+    private VaultPublicRoute.Input mineInput(PublicDungeon view, int request) {
+        for (PublicDungeon.Loot item : view.belongings) {
+            if (!verbs.containsKey("TIME_STASIS") && view.actions(item).contains("TIME_STASIS"))
+                return new VaultPublicRoute.Input("TIME_STASIS",0,item.id);
+            if (verbs.containsKey("ZAP") || !view.actions(item).contains("ZAP")) continue;
+            int cell=nearbyMineSpace(view);
+            if (cell>=0) return new VaultPublicRoute.Input("ZAP",cell,item.id);
+        }
+        if (request%4==0) {
+            int space=nearbyMineSpace(view);
+            if (space>=0) return new VaultPublicRoute.Input("MOVE",space,0);
+        }
+        return new VaultPublicRoute.Input("WAIT",0,0);
+    }
+
+    private static int nearbyMineSpace(PublicDungeon view) {
+        for (int dy=-1;dy<=1;dy++) for (int dx=-1;dx<=1;dx++) {
+            int cell=view.pos+dx+dy*view.width;
+            if (cell==view.pos || cell==view.ally || !view.visible(cell) || view.monsters.containsKey(cell)) continue;
+            int terrain=view.terrain(cell);
+            if (terrain==Terrain.EMPTY || terrain==Terrain.EMPTY_DECO || terrain==Terrain.EMPTY_SP) return cell;
+        }
+        return -1;
+    }
+
     void play(LanRoom room,InetSocketAddress addr,int budget,String stage,CompletableFuture<VaultPublicRoute.Input> ready) throws Exception {
         LanClient[] clients={LanClient.synchronizedGame(addr),LanClient.synchronizedGame(addr)};
         try {
@@ -320,7 +362,11 @@ public final class MixedRoomStability {
                     images[seat].refresh(clients[seat]);
                     v=new PublicDungeon(images[seat].image());
                 }
-                VaultPublicRoute.Input move=warp && v.consent ? new VaultPublicRoute.Input("TRAVEL",v.stair,0) : n==0 && first!=null?fromView(v,first):input(v,guides[seat]);
+                VaultPublicRoute.Input move;
+                if (warp && v.consent) move=new VaultPublicRoute.Input("TRAVEL",v.stair,0);
+                else if (n==0 && first!=null) move=fromView(v,first);
+                else if ("timed-mine".equals(stage) && v.branch==1) move=mineInput(v,n);
+                else move=input(v,guides[seat]);
                 SeatActions.Pending action=move.action.equals("BREW_SEEDS")
                         ? actions[seat].prepare(v.source,move.action,move.cell,move.item+"_"+move.item+"_"+move.item)
                         : actions[seat].prepare(v.source,move.action,move.cell,move.item);
@@ -382,11 +428,18 @@ public final class MixedRoomStability {
             boolean profile = Boolean.getBoolean("stability.profileRoom");
             int peakActors = 0;
             long observedTurn = -1;
+            boolean sawWard=false, sawStasis=false;
             while(!run.isDone()) {
                 room.pump();
                 if (profile && Dungeon.coop != null && observedTurn != Dungeon.coop.turn()) {
                     observedTurn = Dungeon.coop.turn();
                     peakActors = Math.max(peakActors, Actor.all().size());
+                    if ("timed-mine".equals(stage)) {
+                        sawStasis |= Dungeon.coop.hero(0).buff(TimekeepersHourglass.timeStasis.class)!=null;
+                        for (var mob : Dungeon.level.mobs)
+                            if (mob instanceof WandOfWarding.Ward && ((WandOfWarding.Ward)mob).belongsTo(Dungeon.coop.hero(1)))
+                                sawWard=true;
+                    }
                 }
                 if(stage!=null && !ready.isDone() && room.state()==LanRoom.State.IN_GAME) {
                     try {
@@ -406,6 +459,17 @@ public final class MixedRoomStability {
                 com.watabou.utils.Bundle snapshot = Dungeon.coop.checkpoint();
                 int parked = snapshot.contains("parked") ? 1 : snapshot.contains("dormant")
                         ? snapshot.getBundle("dormant").getKeys().size() : 0;
+                if ("timed-mine".equals(stage)) {
+                    var records=snapshot.getBundle("dormant");
+                    int largest=0;
+                    for (String key:records.getKeys()) {
+                        int bytes=records.getBundle(key).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
+                        largest=Math.max(largest,bytes);
+                    }
+                    System.out.printf("MINE_BRANCH ward=%s stasis=%s dormant=%d largestDormantUtf8=%d%n",sawWard,sawStasis,parked,largest);
+                    assertTrue("Dormant record size",largest>0 && largest<=1_500_000);
+                    assertTrue("Expected the native Ward, wearer stasis and departing floor",sawWard && sawStasis && parked>0);
+                }
                 System.out.printf(Locale.ROOT,
                         "ACTIVE stage=%s applied=%d seconds=%.3f actionsPerSecond=%.3f actorsNow=%d peakActorsAtTurn=%d dormantAtEnd=%d%n",
                         stage,latencies.size()-appliedBefore,elapsed/1e9,(latencies.size()-appliedBefore)*1e9/elapsed,
@@ -414,6 +478,14 @@ public final class MixedRoomStability {
             long start=System.nanoTime();
             room.saveAndClose();
             saveNanos=System.nanoTime()-start;
+            if ("timed-mine".equals(stage)) {
+                try (Stream<Path> saved=Files.walk(root.toPath())) {
+                    long largest=saved.filter(p -> p.getFileName().toString().matches("g[0-9]+"))
+                            .mapToLong(p -> p.toFile().length()-36).max().orElseThrow();
+                    assertTrue("Persisted generation payload size",largest>0 && largest<=CoopSaves.LIMIT);
+                    System.out.println("MINE_BRANCH largestRetainedGenerationPayloadBytes="+largest);
+                }
+            }
             closed.add(new WeakReference<>(room));
         } finally {
             worker.shutdownNow();
@@ -491,7 +563,13 @@ public final class MixedRoomStability {
                 if (Boolean.getBoolean("stability.runeEffects")) stage = RUNE_EFFECTS[i % RUNE_EFFECTS.length];
                 if (Boolean.getBoolean("stability.seedAlchemy")) stage = SEED_ALCHEMY[i % SEED_ALCHEMY.length];
                 if (Boolean.getBoolean("stability.cauldron")) stage = CAULDRON[i % CAULDRON.length];
-                trial.room(fixture.temporary.getRoot(),"mine".equals(stage)?571:570+i%12,Integer.parseInt(args[1]),stage);
+                if (Boolean.getBoolean("stability.timedMine")) {
+                    assertEquals("Use a single arranged room for this workload",1,Integer.parseInt(args[0]));
+                    assertTrue("This workload measures actual Actors and dormant floors",Boolean.getBoolean("stability.profileRoom"));
+                    stage="timed-mine";
+                }
+                int seed="mine".equals(stage) || "timed-mine".equals(stage) ? 571 : 570+i%12;
+                trial.room(fixture.temporary.getRoot(),seed,Integer.parseInt(args[1]),stage);
                 trial.observe(fixture.temporary.getRoot(),i+1);
             }
             for (Map.Entry<String,List<Long>> entry:trial.latencyByVerb.entrySet()) {
