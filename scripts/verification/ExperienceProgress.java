@@ -99,6 +99,7 @@ public final class ExperienceProgress {
             String replay=System.getProperty("trial.replayInputs");
             if (replay!=null) {
                 int count=0, confirmed=0;
+                int lastBothAlive = game.life(0)==CoopSession.Life.ALIVE && game.life(1)==CoopSession.Life.ALIVE ? 0 : -1;
                 try (var reader=Files.newBufferedReader(Path.of(replay))) {
                     for (String line; count<budget && (line=reader.readLine())!=null; count++) {
                         String[] f=line.split("\t",-1);
@@ -111,12 +112,15 @@ public final class ExperienceProgress {
                         var input=new VaultPublicRoute.Input(f[4],Integer.parseInt(f[5]),Long.parseLong(f[6]));
                         String result=send(room,current,seat,game.player(seat),seq[seat],input);
                         if (!result.equals(f[7])) throw new IllegalStateException("Replay receipt diverged at request "+count);
+                        if (game.life(0)==CoopSession.Life.ALIVE && game.life(1)==CoopSession.Life.ALIVE)
+                            lastBothAlive=count+1;
                         if (result.equals("APPLIED") || result.equals("PARTY_DEFEATED")) confirmed++;
                     }
                 }
                 try (var stream=Files.newOutputStream(Path.of(System.getProperty("trial.saveGame")),StandardOpenOption.CREATE_NEW)) {
                     if (!Bundle.write(game.checkpoint(),stream)) throw new java.io.IOException("Could not save replay");
                 }
+                System.out.println("LAST_BOTH_ALIVE_PREFIX "+lastBothAlive);
                 System.out.printf("REPLAY requests=%d confirmed=%d depth=%d hp=%d/%d%n",
                         count,confirmed,Dungeon.depth,game.hero(0).HP,game.hero(1).HP);
                 return;
