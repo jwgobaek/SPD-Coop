@@ -1,5 +1,19 @@
 # 비공개 캠페인 및 QA 재생
 
+## SYNC54 감옥 재생과 확정 영수증
+
+게임 엔진은 `c2869aef5eb4b6015ec0b50fa759899e28cbef99`다. 새 JVM에서 `campaign/snapshot-corridor`의 입력을 재생할 때는 `campaign/shop-history-before-366.bundle`을, `campaign/partner-hold`에는 `campaign/sync51-before-swarm.bundle`을 부모로 사용한다. 후자는 366 이전부터 공개 관측을 순서대로 쌓는다. 각 manifest의 guide_commit과 입력 파일 해시를 확인한다. 다른 부모와 전략 사이에서 prefix를 교환할 수 없다.
+
+```sh
+python3 scripts/campaign-checkpoint.py replay "$cp_runtime" \
+  "$TRIAL/campaign/shop-history-before-366.bundle" "$TRIAL/campaign/snapshot-corridor" \
+  "$RESULT_DIR/replayed.bundle"
+python3 scripts/verify-prison-content-recovery.py "$cp_runtime" --spellbook \
+  --evidence-dir "$RESULT_DIR/new-receipts"
+```
+
+재생 결과의 LAST_BOTH_ALIVE_PREFIX는 입력을 모두 대조한 뒤 보고하는 마지막 양쪽 생존 입력 수다. 해당 값으로 `--prefix`를 주어 그때의 번들을 다시 만든다. 증거 디렉터리는 새 경로를 사용한다. 호스트 종료 직후와 두 좌석 재인증·후속 행동 뒤 각 HEAD, State Version, 요청 본문과 영수증만 내보낸다.
+
 ## SYNC53 감옥 부모와 재생
 
 SPD-Coop-rose-outfit/campaign 아래의 sync51-before-swarm.bundle이 부모다. entrance-rally의 inputs.tsv와 manifest.json을 사용해 prefix 24 또는 103을, partner-cover의 입력으로 prefix 241 또는 329를, full-history-shop의 입력으로 prefix 294, 366 또는 390을 새 JVM에서 재생한다. 게임 커밋 be80b654b의 클래스패스와 실행 당시 안내기 소스 해시를 사용한다. [SYNC53 실행 기록](rose-outfit-results.md)

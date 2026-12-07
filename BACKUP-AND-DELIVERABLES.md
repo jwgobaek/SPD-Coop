@@ -1,5 +1,9 @@
 # 최종 검증판 발행
 
+## SYNC54 Cloud 보존
+
+게임 빌드 `c2869aef5eb4b6015ec0b50fa759899e28cbef99`의 미서명 APK는 35,379,778바이트, SHA-256 `59100389d70f6e42c687dd3b46126d6bebb1039a0a3d7cfcbe7e44c7762b63e7`다. Cloud의 `/workspace/shared/downloads/SPD-Coop-spellbook/SYNC54-QA-private.zip`에는 증거 486개가 있다. ZIP 크기는 10,705,476바이트, SHA-256은 `b8c2bd913bb227a125e39bb26b402a18b2b97d0a8a23c9f0eeff873568763d99`다. 생성 후 독립 검증으로 전 멤버를 읽었다. 실제 감옥 부모 한 개와 양쪽 생존 번들 두 개, 게스트 책 영수증을 새 임시 디렉터리에 복원하고 원본 바이트와 대조했다. SYNC49·50·51·53의 아카이브도 전수 재검사했다. Cloud 외부 영속 저장소 복원은 미실행이다. 서명과 Android 실기는 BLOCKED다. 이번 Drive APK·ZIP 갱신과 신규 파일 생성은 각각 0회다. [시험·빌드·캠페인](docs/coop/spellbook-results.md)
+
 ## SYNC53 비공개 Cloud 작업물
 
 미서명 APK 게임 소스는 `be80b654b1a9a3fe8a988efc3bf53fb88507fcc9`다. 현재 Cloud의 `/workspace/shared/downloads/SPD-Coop-rose-outfit/SYNC53-QA-private.zip`은 증거 655개, 56,728,616바이트, SHA-256 `eebec5b9363f92ddce24511d9e5314e0c45fd29a84637d006c0e047dba41c4d3`이다. 별도 검증에서 전 멤버의 해시를 다시 읽고 부모와 6층 저장 두 개의 원래 바이트를 복원했다. SYNC49·50·51 QA도 기존 체크섬으로 다시 확인했다. 외부 영속 저장소에서의 복원은 미실행이다. Android 검증은 BLOCKED이고 신규 실기는 NOT RUN이다. [SYNC53 실행 기록](docs/coop/rose-outfit-results.md)
