@@ -86,6 +86,8 @@ public final class MixedRoomStability {
             "wall0","wall1","warpwraith0","warpwraith1","hornhit0","hornhit1","cloakring0","cloakring1",
             "packedcloak0","packedcloak1","bookward0","bookward1","spark0","monkfocus1","poisontip0","elestrike1","food","dart","floor","mine"};
 
+    static final String[] SPELLBOOK = {"bookadd0","bookadd1","hourstasis0","hourstasis1","physicalrage0","physicaldread1",
+            "prisonitemdagger0","prisonitemassassin1","prisonitemscythe0","roseoutfit1","floor","mine"};
     static final String[] PRISON_EQUIPMENT = {"prisonitemchain0", "prisonitemblind1", "prisonitemdirk0",
             "prisonitemsickle1", "prisonitemstamina0", "roseoutfit1", "prisonitemchain1", "prisonitemblind0",
             "prisonitemdirk1", "prisonitemsickle0", "prisonitemstamina1", "floor", "mine"};
@@ -149,7 +151,7 @@ public final class MixedRoomStability {
         if (stage.startsWith("ninjalog")) return "ROGUE";
         if (stage.startsWith("cacheinvest")) return seat == stage.charAt(stage.length()-1)-'0' ? "ROGUE" : "MAGE";
         if (stage.matches("(remoteplace|rayblast|warpwraith|hornhit|spark|ice|iceimbue|iceblast|icevolley|imbue|volley)[01]")) return "MAGE";
-        if (stage.startsWith("prisonitemdirk") || stage.startsWith("prisonitemsickle")) return "DUELIST";
+        if (stage.matches("prisonitem(dagger|assassin|scythe|dirk|sickle)[01]")) return "DUELIST";
         if (stage.matches("(swordcleave|strikekinetic|strikebloom|strikeblock|strikeshock|strikevenom|heroicenergy|challenge|elestrike|feint|monkflurry|monkdash|monkdragonkick|monkmeditate|swap|monkfocus|stance|guardshield|lunge|spike|charged)[01]")) return "DUELIST";
         if (stage.matches("(beamingray|lifelink|divineshield|bookward|paladinheal|paladinaura|prayer|hallow|wall|holylance|cleanse|trinitymindmissilehistory|trinityblockhistory|readrecharge|recallrecharge|trinitybodyhistory|trinitymindhistory|trinityspirithistory|trinityfirehistory|trinity|trinityselect|trinitymind|trinitymindselect|trinityspirit|trinityspiritselect|lightally|lightorder|ascendform|intuition|bless|recallid|radiance|smite|divinesense|sunray|lightshield|light|ward|blessweapon)[01]")) return "CLERIC";
         if (stage.matches("(bowstone|bowrank|bowthrow|poisontip|scoutshot|hawk|direct)[01]") || stage.startsWith("blades")) return "HUNTRESS";
@@ -243,7 +245,7 @@ public final class MixedRoomStability {
             String visible=verb.equals("DETACH_SEAL") ? verb : "AFFIX_SEAL";
             item=view.belongings.stream().filter(it->view.actions(it).contains(visible)).findFirst().get().id;
         }
-        if(Arrays.asList("CHAIN_CAST","ROOT_AIM","FEED_SEED","ROOT_SELF","SCRY","STORE_FOOD","SNACK","PRICK","DETECT_MAGIC","GUESS_ITEM","AUGMENT_GEAR","ENCHANT_BOW","READ_RECHARGING","READ_LULLABY","WEAPON_ABILITY","IMBUE","THROW","EAT","DRINK","ZAP","USE_CROWN","CLOAK","ARMOR_ABILITY").contains(verb)) {
+        if(Arrays.asList("BOOK_ADD","TIME_STASIS","CHAIN_CAST","ROOT_AIM","FEED_SEED","ROOT_SELF","SCRY","STORE_FOOD","SNACK","PRICK","DETECT_MAGIC","GUESS_ITEM","AUGMENT_GEAR","ENCHANT_BOW","READ_RECHARGING","READ_LULLABY","WEAPON_ABILITY","IMBUE","THROW","EAT","DRINK","ZAP","USE_CROWN","CLOAK","ARMOR_ABILITY").contains(verb)) {
             item=view.belongings.stream().filter(it->view.actions(it).contains(verb))
                     .filter(it->!verb.equals("THROW") || it.kind.equals("THROW_STONE") || it.kind.equals("DART") || it.kind.equals("SPIKE") || it.kind.equals("STONE") || it.kind.equals("FOOD") && view.heroClass.equals("WARRIOR"))
                     .findFirst().orElseThrow(()->new AssertionError("missing public action "+verb)).id;
@@ -478,6 +480,7 @@ public final class MixedRoomStability {
                 if (Boolean.getBoolean("stability.stasisWarp")) stage = STASIS_WARP[i % STASIS_WARP.length];
                 if (Boolean.getBoolean("stability.paidRace")) stage = "paired-exotic"+(i%2);
                 if (Boolean.getBoolean("stability.prisonEquipment")) stage = PRISON_EQUIPMENT[i % PRISON_EQUIPMENT.length];
+                if (Boolean.getBoolean("stability.spellbook")) stage = SPELLBOOK[i % SPELLBOOK.length];
                 if (Boolean.getBoolean("stability.rose")) stage = ROSE[i % ROSE.length];
                 if (Boolean.getBoolean("stability.hornForesight")) stage=HORN_FORESIGHT[i % HORN_FORESIGHT.length];
                 if (Boolean.getBoolean("stability.ringEffects")) stage=RING_EFFECTS[i % RING_EFFECTS.length];

@@ -484,7 +484,7 @@ public final class CoopRenderSmoke {
         return regionShot.matches("rose(summon|direct|outfit)-input");
     }
 
-    private static String bookIndex() {
+    private static String bookIndex() throws Exception {
         PublicDungeon view = frame().dungeon;
         PublicDungeon.Loot book = view.belongings.stream().filter(i -> i.kind.equals("SPELLBOOK")).findFirst().orElseThrow();
         return view.source.rows.get("bookindex"+book.id);
