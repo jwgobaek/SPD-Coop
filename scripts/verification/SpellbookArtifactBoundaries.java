@@ -62,6 +62,25 @@ public class SpellbookArtifactBoundaries extends HeadlessDungeon {
                 assertEquals(4,owner.belongings.getItem(TimekeepersHourglass.class).charges());
                 System.out.printf("ISOLATED freeze seat=%d actor=%d charge=4 remainder=1.25 uniquePresses=2%n",seat,freeze.id());
             }
+            // Exercise the native release callback with real level objects on an isolated test floor.
+            CoopMageTest.encounter(game,0);
+            int plantCell=game.hero(0).pos-2, trapCell=game.hero(0).pos+2;
+            var plant=Dungeon.level.plant(new com.shatteredpixel.shatteredpixeldungeon.plants.Earthroot.Seed(),plantCell);
+            var alarm=Dungeon.level.setTrap(new com.shatteredpixel.shatteredpixeldungeon.levels.traps.AlarmTrap(),trapCell);
+            com.shatteredpixel.shatteredpixeldungeon.levels.Level.set(trapCell,com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.TRAP);
+            assertNotNull(plant);
+            var freeze=game.hero(0).buff(TimekeepersHourglass.timeFreeze.class);
+            freeze.setDelayedPress(plantCell);
+            freeze.setDelayedPress(trapCell);
+            freeze.setDelayedPress(trapCell);
+            assertSame(plant,Dungeon.level.plants.get(plantCell));
+            assertTrue(alarm.active);
+            freeze.detach();
+            for (int i=0;i<6 && alarm.active;i++)
+                assertTrue(CoopFloorsTest.step(game,CoopSession.Action.WAIT,0,null));
+            assertNull(Dungeon.level.plants.get(plantCell));
+            assertFalse(alarm.active);
+            System.out.println("ISOLATED manual freeze release triggered native Earthroot and AlarmTrap");
         }
     }
 

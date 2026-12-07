@@ -1,10 +1,28 @@
 #!/usr/bin/env python3
 """Check persisted receipts and continued play across a real host exit for both roles."""
 import argparse
+import json
 import os
 from pathlib import Path
 import runpy
 from tempfile import TemporaryDirectory
+
+
+def persisted_action(base, generation):
+    # Select public command arguments and their receipt. The enclosing save holds seat credentials.
+    seat, action_id, command = (base / 'boss-command').read_text().strip().split(' ', 2)
+    _, _, request_seat, actor, request_id, version, turn, verb, cell, handles = command.split()
+    assert (seat, action_id) == (request_seat, request_id)
+    sync = generation(base)['state']['sync']
+    ledger = sync['seat' + seat]
+    record, = (ledger['r' + str(i)] for i in range(int(ledger['count']))
+               if str(ledger['r' + str(i)]['id']) == action_id)
+    assert record['body'] == ' '.join((version, turn, verb, cell, handles))
+    result = record['result'].split()
+    assert result[:6] == ['RESULT', action_id, seat, actor, turn, version] and result[-1] == 'APPLIED'
+    room, = (base / 'coop-saves-v1').iterdir()
+    head = int.from_bytes((room / 'HEAD').read_bytes()[:8], 'big')
+    return {'head': head, 'version': sync['version'], 'body': record['body'], 'receipt': record['result']}
 
 
 def main():
@@ -18,9 +36,12 @@ def main():
                         help='Exercise chains, targeted sandals, Dirk, Sickle and the stamina drink on both seats.')
     parser.add_argument('--spirit-ring', choices=('ARCANA', 'ELEMENTS'),
                         help='Select a personal ring memory and cast its Spirit Form after removing the ring.')
+    parser.add_argument('--evidence-dir', type=Path, help='Write verified per-action HEAD and receipt records to a new directory.')
     args = parser.parse_args()
+    if args.evidence_dir:
+        args.evidence_dir.mkdir(parents=True, exist_ok=False)
     root = Path(__file__).resolve().parents[1]
-    launch = runpy.run_path(str(root / 'scripts/verify-alpha-migration.py'))['run']
+    migration = runpy.run_path(str(root / 'scripts/verify-alpha-migration.py'))
     features = ('sandalsfeed', 'sandalsroot', 'hornstore', 'scry', 'shielddrink', 'trinitymindwardhistory', 'trinitymindwardcast',
                 'trinitymindgrowhistory', 'trinitymindgrowcast') if args.horn_foresight else (
                 'prick', 'hornsnack', 'swordcleave', 'trinitymindearthhistory', 'trinitymindearthcast')
@@ -40,8 +61,16 @@ def main():
         for seat in range(2):
             stage = f'{feature}{seat}'
             with TemporaryDirectory(prefix='spd-qa-restart-') as tmp:
+                evidence = {}
                 for phase, exit_code in (('setup', 0), ('commit', 78), ('read', 0)):
-                    launch(root, args.classpath, Path(tmp), f'tengu-{phase}-growth-{stage}', expected_exit=exit_code)
+                    migration['run'](root, args.classpath, Path(tmp), f'tengu-{phase}-growth-{stage}', expected_exit=exit_code)
+                    if args.evidence_dir and phase != 'setup':
+                        evidence[phase] = persisted_action(Path(tmp), migration['generation'])
+                if args.evidence_dir:
+                    published, resumed = evidence['commit'], evidence['read']
+                    assert published['receipt'] == resumed['receipt']
+                    assert resumed['head'] > published['head'] and resumed['version'] > published['version']
+                    (args.evidence_dir / (stage + '.json')).write_text(json.dumps(evidence, indent=2) + '\n')
             print(f'VERIFIED {stage} published HEAD, lost reply, both seats, same receipt, next WAIT', flush=True)
 
 
