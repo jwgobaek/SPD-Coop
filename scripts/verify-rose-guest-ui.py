@@ -15,6 +15,7 @@ def main():
     parser.add_argument('output', type=Path, help='New evidence directory for screenshots and process logs')
     parser.add_argument('--spellbook', action='store_true', help='Exercise the index, cancel, selection and restored book.')
     parser.add_argument('--spellbook-effects', action='store_true', help='Exercise the two physical scrolls, hourglass and three weapon abilities.')
+    parser.add_argument('--features', nargs='+', help='Run only the named features of the selected suite.')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     output = args.output.resolve()
@@ -25,6 +26,10 @@ def main():
     features = ('bookadd',) if args.spellbook else ('rosesummon', 'rosedirect', 'roseoutfit')
     if args.spellbook_effects:
         features = ('hourstasis','physicalrage','physicaldread','prisonitemdagger','prisonitemassassin','prisonitemscythe')
+    if args.features:
+        if not set(args.features).issubset(features) or len(args.features)!=len(set(args.features)):
+            parser.error('Expected unique feature names from the selected suite')
+        features = args.features
     for language in ('en', 'ko'):
         for feature in features:
             screenshots = output / language / feature

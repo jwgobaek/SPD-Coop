@@ -1,5 +1,6 @@
 package com.shatteredpixel.shatteredpixeldungeon.desktop;
 
+import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.badlogic.gdx.Gdx;
 import com.shatteredpixel.shatteredpixeldungeon.ShatteredPixelDungeon;
 import com.shatteredpixel.shatteredpixeldungeon.TrinityDiscoveries;
@@ -499,18 +500,31 @@ public final class CoopRenderSmoke {
         return regionShot.matches("(hourstasis|physicalrage|physicaldread|prisonitemdagger|prisonitemassassin|prisonitemscythe)-input");
     }
 
+    private static PublicDungeon.Loot stagedItem(PublicDungeon view, String action, int weaponSprite) {
+        return view.belongings.stream().filter(i -> view.actions(i).contains(action)
+                && (weaponSprite<0 || i.sprite==weaponSprite)).findFirst().orElse(null);
+    }
+
     private static void exerciseNewContent() throws Exception {
         boolean weapon = regionShot.startsWith("prisonitem");
         boolean hourglass = regionShot.equals("hourstasis-input");
         String action = weapon ? "WEAPON_ABILITY" : hourglass ? "TIME_STASIS" : "READ_SCROLL";
-        await(() -> {
-            PublicDungeon view=frame().dungeon;
-            return view.offered && view.belongings.stream().anyMatch(i -> view.actions(i).contains(action));
-        });
+        int sprite;
+        switch (regionShot) {
+            case "prisonitemdagger-input": sprite=ItemSpriteSheet.DAGGER; break;
+            case "prisonitemassassin-input": sprite=ItemSpriteSheet.ASSASSINS_BLADE; break;
+            case "prisonitemscythe-input": sprite=ItemSpriteSheet.WAR_SCYTHE; break;
+            default: sprite=-1;
+        }
+        await(() -> frame().dungeon.offered && stagedItem(frame().dungeon,action,sprite)!=null);
         PublicDungeon before = frame().dungeon;
-        PublicDungeon.Loot item=before.belongings.stream().filter(i -> before.actions(i).contains(action)).findFirst().orElseThrow();
+        PublicDungeon.Loot item=stagedItem(before,action,sprite);
         long seq = frame().lastAction;
-        bagAction(item.kind,action.toLowerCase(java.util.Locale.ROOT));
+        mapPoint(before,before.pos);
+        click("bag");
+        await(()->render(()->find(Game.scene(),g->g instanceof WndSeatInventory)!=null));
+        press(inventoryPoint(item.id));
+        click(action.toLowerCase(java.util.Locale.ROOT));
         if (weapon) {
             int dest = regionShot.equals("prisonitemscythe-input") ? before.monsters.entrySet().stream()
                     .filter(m -> m.getValue().equals("Rat")).mapToInt(java.util.Map.Entry::getKey).findFirst().orElseThrow() : before.pos-2;
