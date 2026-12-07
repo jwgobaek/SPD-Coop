@@ -498,10 +498,18 @@ public final class VaultPublicRoute {
             return approaches;
         }
 
+        private boolean heldWithPartner;
+
         Input holdPrisonCorridor(PublicDungeon view, Input choice) {
             if (view.depth < 6 || view.depth > 9 || !view.heroClass.equals("CLERIC")
                     || !choice.action.equals("MOVE") || !view.monsters.containsValue("Skeleton")) return choice;
             int currentGap = dangerDistance(view, view.pos);
+            if (!heldWithPartner && view.ally>=0 && distance(view.pos,view.ally,view.width)<=1
+                    && currentGap>1 && currentGap<=6
+                    && view.belongings.stream().anyMatch(i -> i.kind.equals("TOME") && i.charges==0)) {
+                heldWithPartner = true;
+                return new Input("WAIT",0,0);
+            }
             if (currentGap > 5 || dangerDistance(view, choice.cell) >= currentGap) return choice;
             int best = -1, score = Integer.MIN_VALUE;
             for (int y=Math.max(0,view.pos/view.width-1); y<=Math.min(view.height-1,view.pos/view.width+1); y++)

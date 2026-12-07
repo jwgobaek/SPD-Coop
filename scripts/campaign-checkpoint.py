@@ -53,7 +53,12 @@ def run(args):
     guide = args.guide
     if guide and guide[0]=='--':
         guide=guide[1:]
-    if any(not re.fullmatch(r'--[a-z-]+|scout|meet|wait', x) for x in guide) or any(
+    def allowed_argument(index, value):
+        if index and guide[index-1] == '--corridor-after':
+            return re.fullmatch(r'[0-9]{1,6}', value) is not None
+        return re.fullmatch(r'--[a-z-]+|scout|meet|wait', value) is not None
+
+    if any(not allowed_argument(i, x) for i, x in enumerate(guide)) or any(
             x in {'--budget','--save-game','--save-floors','--resume-game','--record-inputs','--replay-inputs',
                   '--seeds','--policies','--front','--partner','--help'} for x in guide):
         raise ValueError('Use guide flags only after --')
