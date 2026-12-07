@@ -1,0 +1,114 @@
+package com.shatteredpixel.shatteredpixeldungeon;
+
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.MasterThievesArmband;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
+import com.shatteredpixel.shatteredpixeldungeon.items.food.SmallRation;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfExperience;
+import com.watabou.utils.Bundle;
+import com.watabou.utils.Random;
+
+import static org.junit.Assert.*;
+
+/** Run separately from JUnit. The freeze and shop fixtures have no public room input. */
+public class SpellbookArtifactBoundaries extends HeadlessDungeon {
+    private static Bundle state(com.watabou.utils.Bundlable item) {
+        Bundle saved=new Bundle();
+        item.storeInBundle(saved);
+        return saved;
+    }
+
+    private static void frozenPair() {
+        Bundle checkpoint;
+        int[][] tiles=new int[2][];
+        int[] ids=new int[2];
+        try (CoopSession game=CoopSession.open(572,11,HeroClass.WARRIOR)) {
+            game.join(22,HeroClass.WARRIOR);
+            for (int seat=0;seat<2;seat++) {
+                Hero owner=game.hero(seat);
+                TimekeepersHourglass glass=new TimekeepersHourglass();
+                tiles[seat]=new int[]{owner.pos,owner.pos+1};
+                var pending=glass.new timeFreeze();
+                for (int cell:tiles[seat]) pending.setDelayedPress(cell);
+                pending.setDelayedPress(owner.pos);
+                Bundle original=state(glass);
+                original.put("buff",pending);
+                glass.restoreFromBundle(original);
+                owner.belongings.artifact=glass;
+                game.ownership.claim(glass,game.player(seat));
+                glass.activate(owner);
+                var freeze=owner.buff(TimekeepersHourglass.timeFreeze.class);
+                ids[seat]=freeze.id();
+                freeze.processTime(2.75f);
+                assertEquals(4,glass.charges());
+                assertEquals(1.25f,state(freeze).getFloat("turnsToCost"),0f);
+                assertArrayEquals(tiles[seat],state(freeze).getIntArray("presses"));
+            }
+            assertNotEquals(ids[0],ids[1]);
+            checkpoint=game.checkpoint();
+        }
+        try (CoopSession game=CoopSession.restore(checkpoint)) {
+            for (int seat=0;seat<2;seat++) {
+                Hero owner=game.hero(seat);
+                var freeze=owner.buff(TimekeepersHourglass.timeFreeze.class);
+                assertEquals(ids[seat],freeze.id());
+                assertSame(owner,freeze.target);
+                assertArrayEquals(tiles[seat],state(freeze).getIntArray("presses"));
+                assertEquals(1.25f,state(freeze).getFloat("turnsToCost"),0f);
+                assertEquals(4,owner.belongings.getItem(TimekeepersHourglass.class).charges());
+                System.out.printf("ISOLATED freeze seat=%d actor=%d charge=4 remainder=1.25 uniquePresses=2%n",seat,freeze.id());
+            }
+        }
+    }
+
+    private static void nativeShopRolls() {
+        try (CoopSession game=CoopSession.open(572,11,HeroClass.WARRIOR)) {
+            game.join(22,HeroClass.WARRIOR);
+            for (int seat=0;seat<2;seat++) {
+                Hero wearer=game.hero(seat);
+                MasterThievesArmband band=new MasterThievesArmband();
+                wearer.belongings.artifact=band;
+                band.activate(wearer);
+                band.charge(wearer,35);
+                assertEquals(3,state(band).getInt("charge"));
+                assertEquals(.5f,state(band).getFloat("partialcharge"),.0001f);
+                assertTrue(band.actions(wearer).contains(MasterThievesArmband.AC_STEAL));
+                assertFalse(band.actions(game.hero(1-seat)).contains(MasterThievesArmband.AC_STEAL));
+                Buff.affect(wearer,MagicImmune.class);
+                assertFalse(band.actions(wearer).contains(MasterThievesArmband.AC_STEAL));
+                wearer.buff(MagicImmune.class).detach();
+                var thievery=wearer.buff(MasterThievesArmband.Thievery.class);
+                Item pricey=new PotionOfExperience().quantity(20);
+                float chance=thievery.stealChance(pricey);
+                assertTrue(chance>0f && chance<1f);
+                Random.pushGenerator(12345);
+                try { assertFalse(thievery.steal(pricey)); } finally { Random.popGenerator(); }
+                assertEquals(3,state(band).getInt("charge"));
+                SmallRation food=new SmallRation();
+                int cost=thievery.chargesToUse(food);
+                assertEquals(1f,thievery.stealChance(food),0f);
+                assertTrue(thievery.steal(food));
+                assertEquals(3-cost,state(band).getInt("charge"));
+                System.out.printf("ISOLATED armband seat=%d foodValue=%d cost=%d expensiveChance=%.5f remaining=%d%n",
+                        seat,food.value(),cost,chance,3-cost);
+            }
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        var fixture=new SpellbookArtifactBoundaries();
+        fixture.temporary.create();
+        fixture.startBackend();
+        try {
+            frozenPair();
+            nativeShopRolls();
+        } finally {
+            fixture.stopBackend();
+            fixture.temporary.delete();
+        }
+    }
+}

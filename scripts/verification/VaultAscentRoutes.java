@@ -9,7 +9,7 @@ import static org.junit.Assert.*;
 
 /** Continuous seed on branch zero. Staged stair placement and boosted boss combat. */
 public class VaultAscentRoutes extends HeadlessDungeon {
-    static void seededRoute(int seed) {
+    static boolean seededRoute(int seed) {
         try (CoopSession game=CavesInteriorTest.open(seed)) {
             try {
                 YogArenaTest.arrive(game,seed);
@@ -26,6 +26,7 @@ public class VaultAscentRoutes extends HeadlessDungeon {
                 assertTrue(game.chooseEnding(1-owner,true));
                 assertTrue(game.won());
                 System.out.printf("ROUTE\t%d\t26\tordinary victory\t%s%n",seed,String.join(",",fists));
+                return true;
             } catch(AssertionError | RuntimeException refusal) {
                 int exit=Dungeon.level.exit();
                 for (int seat=0;seat<2;seat++) {
@@ -36,6 +37,7 @@ public class VaultAscentRoutes extends HeadlessDungeon {
                 }
                 System.out.printf("ROUTE\t%d\t%d\t%s\t%s%n",seed,Dungeon.depth,
                         refusal.getClass().getSimpleName(),String.valueOf(refusal.getMessage()).replace('\n',' '));
+                return false;
             }
         }
     }
@@ -74,12 +76,19 @@ public class VaultAscentRoutes extends HeadlessDungeon {
     public static void main(String[] args) throws Exception {
         VaultAscentRoutes p=new VaultAscentRoutes();p.temporary.create();p.startBackend();
         try {
+            ArrayList<Integer> failures=new ArrayList<>();
             if (args.length>0) {
-                for (String seed:args) seededRoute(Integer.parseInt(seed));
-                return;
+                for (String value:args) {
+                    int seed=Integer.parseInt(value);
+                    if (!seededRoute(seed)) failures.add(seed);
+                }
+            } else {
+                for (int seed=570;seed<=581;seed++) {
+                    if (!seededRoute(seed)) failures.add(seed);
+                }
+                vaultTrial();
             }
-            for (int seed=570;seed<=581;seed++) seededRoute(seed);
-            vaultTrial();
+            assertTrue("Staged ordinary victory failed for seeds "+failures,failures.isEmpty());
         } finally {p.stopBackend();p.temporary.delete();}
     }
 }
