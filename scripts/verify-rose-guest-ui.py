@@ -14,6 +14,7 @@ def main():
     parser.add_argument('desktop_classpath', help='Desktop smoke driver, Desktop release jar and QA profile exporter')
     parser.add_argument('output', type=Path, help='New evidence directory for screenshots and process logs')
     parser.add_argument('--spellbook', action='store_true', help='Exercise the index, cancel, selection and restored book.')
+    parser.add_argument('--spellbook-effects', action='store_true', help='Exercise the two physical scrolls, hourglass and three weapon abilities.')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     output = args.output.resolve()
@@ -21,8 +22,11 @@ def main():
     assets = root / 'core/src/main/assets'
     java = Path(os.environ['JAVA_HOME']) / 'bin/java'
     run_host = runpy.run_path(str(root / 'scripts/verify-alpha-migration.py'))['run']
+    features = ('bookadd',) if args.spellbook else ('rosesummon', 'rosedirect', 'roseoutfit')
+    if args.spellbook_effects:
+        features = ('hourstasis','physicalrage','physicaldread','prisonitemdagger','prisonitemassassin','prisonitemscythe')
     for language in ('en', 'ko'):
-        for feature in (('bookadd',) if args.spellbook else ('rosesummon', 'rosedirect', 'roseoutfit')):
+        for feature in features:
             screenshots = output / language / feature
             screenshots.mkdir(parents=True)
             with TemporaryDirectory(prefix='spd-rose-guest-') as folder:
