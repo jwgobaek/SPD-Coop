@@ -36,14 +36,18 @@ public class ScrollOfForesight extends ExoticScroll {
 	@Override
 	public void doRead() {
 
-		detach(curUser.belongings.backpack);
+		readFor(curUser);
+	}
+
+	public void readFor(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero reader) {
+		detach(reader.belongings.backpack);
 		Sample.INSTANCE.play( Assets.Sounds.READ );
 		
-		Buff.affect(curUser, Foresight.class, Foresight.DURATION);
+		Buff.affect(reader, Foresight.class, Foresight.DURATION);
 
 		identify();
 		
-		readAnimation();
+		finishReading(reader);
 	}
 	
 }

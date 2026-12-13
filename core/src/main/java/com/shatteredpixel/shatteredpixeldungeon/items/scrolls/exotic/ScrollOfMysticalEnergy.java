@@ -38,18 +38,22 @@ public class ScrollOfMysticalEnergy extends ExoticScroll {
 	@Override
 	public void doRead() {
 
-		detach(curUser.belongings.backpack);
+		readFor(curUser);
+	}
+
+	public void readFor(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero reader) {
+		detach(reader.belongings.backpack);
 		//append buff
-		Buff.affect(curUser, ArtifactRecharge.class).set( 30 ).ignoreHornOfPlenty = false;
+		Buff.affect(reader, ArtifactRecharge.class).set( 30 ).ignoreHornOfPlenty = false;
 
 		Sample.INSTANCE.play( Assets.Sounds.READ );
 		Sample.INSTANCE.play( Assets.Sounds.CHARGEUP );
 		
-		SpellSprite.show( curUser, SpellSprite.CHARGE, 0, 1, 1 );
+		if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.coop == null) SpellSprite.show( reader, SpellSprite.CHARGE, 0, 1, 1 );
 		identify();
-		ScrollOfRecharging.charge(curUser);
+		ScrollOfRecharging.charge(reader);
 		
-		readAnimation();
+		finishReading(reader);
 	}
 	
 }

@@ -1079,6 +1079,8 @@ public abstract class Mob extends Char {
 	public void die( Object cause ) {
 		if (Dungeon.coop != null) {
 			rewardOwner = cause instanceof Hero ? (Hero)cause : null;
+			if (cause instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll)
+				rewardOwner = ((com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll)cause).damageReader();
 			if (cause instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfWarding.Ward)
 				rewardOwner = com.shatteredpixel.shatteredpixeldungeon.CoopSession.summonerOf((Char)cause);
             if (cause instanceof com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb.ConjuredBomb)

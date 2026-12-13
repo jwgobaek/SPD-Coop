@@ -193,6 +193,16 @@ public abstract class Scroll extends Item {
 	
 	public abstract void doRead();
 
+	// Keep the original scroll as damage source for resistance and immunity checks.
+	// Only a synchronous kill can use this reader, never a later effect of a carried stack.
+	private Hero damageReader;
+	public Hero damageReader() { return damageReader; }
+	protected final void damageTarget(Hero reader, com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob mob, int amount) {
+		damageReader = reader;
+		try { mob.damage(amount, this); }
+		finally { damageReader = null; }
+	}
+
 	public void readAnimation() {
 		finishReading(curUser);
 	}

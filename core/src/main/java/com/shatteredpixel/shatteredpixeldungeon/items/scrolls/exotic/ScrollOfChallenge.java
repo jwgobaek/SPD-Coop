@@ -51,19 +51,23 @@ public class ScrollOfChallenge extends ExoticScroll {
 	@Override
 	public void doRead() {
 
-		detach(curUser.belongings.backpack);
+		readFor(curUser);
+	}
+
+	public void readFor(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero reader) {
+		detach(reader.belongings.backpack);
 		for (Mob mob : Dungeon.level.mobs.toArray( new Mob[0] )) {
-			mob.beckon( curUser.pos );
+			mob.beckon( reader.pos );
 		}
 
-		Buff.affect(curUser, ChallengeArena.class).setup(curUser.pos);
+		Buff.affect(reader, ChallengeArena.class).setup(reader.pos);
 
 		identify();
 		
-		curUser.sprite.centerEmitter().start( Speck.factory( Speck.SCREAM ), 0.3f, 3 );
+		if (Dungeon.coop == null) reader.sprite.centerEmitter().start( Speck.factory( Speck.SCREAM ), 0.3f, 3 );
 		Sample.INSTANCE.play( Assets.Sounds.CHALLENGE );
 		
-		readAnimation();
+		finishReading(reader);
 	}
 
 
@@ -166,6 +170,7 @@ public class ScrollOfChallenge extends ExoticScroll {
 
 		@Override
 		public void fx(boolean on) {
+			if (Dungeon.coop != null) return;
 			if (on){
 				for (int i : arenaPositions){
 					Emitter e = CellEmitter.get(i);

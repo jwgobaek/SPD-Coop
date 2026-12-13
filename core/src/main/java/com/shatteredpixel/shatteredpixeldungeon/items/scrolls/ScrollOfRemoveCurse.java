@@ -52,23 +52,14 @@ public class ScrollOfRemoveCurse extends InventoryScroll {
 	@Override
 	public void doRead() {
 
-		TormentedSpirit spirit = null;
-		for (int i : PathFinder.NEIGHBOURS8){
-			if (Actor.findChar(curUser.pos+i) instanceof TormentedSpirit){
-				spirit = (TormentedSpirit) Actor.findChar(curUser.pos+i);
-			}
-		}
+		TormentedSpirit spirit = adjacentSpirit(curUser);
 		if (spirit != null){
 			identify();
 			Sample.INSTANCE.play( Assets.Sounds.READ );
 			readAnimation();
 
 			new Flare( 6, 32 ).show( curUser.sprite, 2f );
-
-			if (curUser.buff(Degrade.class) != null) {
-				Degrade.detach(curUser, Degrade.class);
-			}
-
+			removeDegrade(curUser);
 			detach(curUser.belongings.backpack);
 			GLog.p(Messages.get(this, "spirit"));
 			spirit.cleanse();
@@ -77,13 +68,33 @@ public class ScrollOfRemoveCurse extends InventoryScroll {
 		}
 	}
 
+	public static TormentedSpirit adjacentSpirit(Hero reader) {
+		TormentedSpirit spirit = null;
+		for (int i : PathFinder.NEIGHBOURS8){
+			if (Actor.findChar(reader.pos+i) instanceof TormentedSpirit){
+				spirit = (TormentedSpirit) Actor.findChar(reader.pos+i);
+			}
+		}
+		return spirit;
+	}
+
+	public static boolean removeDegrade(Hero reader) {
+		if (reader.buff(Degrade.class) == null) return false;
+		Degrade.detach(reader, Degrade.class);
+		return true;
+	}
+
 	@Override
 	protected boolean usableOnItem(Item item) {
-		return uncursable(item);
+		return uncursable(curUser, item);
 	}
 
 	public static boolean uncursable( Item item ){
-		if (item.isEquipped(Dungeon.hero) && Dungeon.hero.buff(Degrade.class) != null) {
+		return uncursable(Dungeon.hero, item);
+	}
+
+	public static boolean uncursable(Hero reader, Item item) {
+		if (item.isEquipped(reader) && reader.buff(Degrade.class) != null) {
 			return true;
 		} if ((item instanceof EquipableItem || item instanceof Wand) && ((!item.isIdentified() && !item.cursedKnown) || item.cursed)){
 			return true;
@@ -102,10 +113,7 @@ public class ScrollOfRemoveCurse extends InventoryScroll {
 
 		boolean procced = uncurse( curUser, item );
 
-		if (curUser.buff(Degrade.class) != null) {
-			Degrade.detach(curUser, Degrade.class);
-			procced = true;
-		}
+		if (removeDegrade(curUser)) procced = true;
 
 		if (procced) {
 			GLog.p( Messages.get(this, "cleansed") );
@@ -146,12 +154,12 @@ public class ScrollOfRemoveCurse extends InventoryScroll {
 		
 		if (procced) {
 			if (hero != null) {
-				hero.sprite.emitter().start(ShadowParticle.UP, 0.05f, 10);
+				if (Dungeon.coop == null) hero.sprite.emitter().start(ShadowParticle.UP, 0.05f, 10);
 				hero.updateHT(false); //for ring of might
 				updateQuickslot();
 			}
 
-			Badges.validateClericUnlock();
+			if (Dungeon.coop == null) Badges.validateClericUnlock();
 		}
 		
 		return procced;

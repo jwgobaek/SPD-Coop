@@ -38,7 +38,7 @@ public final class CoopRenderSmoke {
             return;
         }
         if(args[0].equals("guest")) { guest(new File(args[1]),args.length>2); return; }
-        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|swordcleave(regular|long|great)?-input|hornsnack-input|bookadd-input|hourstasis-input|physical(rage|dread)-input|prisonitem(dagger|assassin|scythe)-input|rose(summon|direct|outfit)-input|prisonitem(chain|blind|dirk|sickle|stamina)-input|hornstore-input|sandalsfeed-input|scry-input|shielddrink-input|prick-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
+        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|swordcleave(regular|long|great)?-input|hornsnack-input|bookadd-input|hourstasis-input|physical(rage|dread)-input|reading(begin|bookdraw)-input|prisonitem(dagger|assassin|scythe)-input|rose(summon|direct|outfit)-input|prisonitem(chain|blind|dirk|sickle|stamina)-input|hornstore-input|sandalsfeed-input|scry-input|shielddrink-input|prick-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
         knife=args.length>1 && args[1].equals("knife");
         scribe=knife || args.length>1 && args[1].equals("scrolls");
         market=args.length>1 && args[1].equals("market");
@@ -497,7 +497,7 @@ public final class CoopRenderSmoke {
     }
 
     private static boolean newContentInput() {
-        return regionShot.matches("(hourstasis|physicalrage|physicaldread|prisonitemdagger|prisonitemassassin|prisonitemscythe)-input");
+        return regionShot.matches("(hourstasis|physicalrage|physicaldread|readingbegin|readingbookdraw|prisonitemdagger|prisonitemassassin|prisonitemscythe)-input");
     }
 
     private static PublicDungeon.Loot stagedItem(PublicDungeon view, String action, int weaponSprite) {
@@ -508,7 +508,7 @@ public final class CoopRenderSmoke {
     private static void exerciseNewContent() throws Exception {
         boolean weapon = regionShot.startsWith("prisonitem");
         boolean hourglass = regionShot.equals("hourstasis-input");
-        String action = weapon ? "WEAPON_ABILITY" : hourglass ? "TIME_STASIS" : "READ_SCROLL";
+        String action = regionShot.equals("readingbookdraw-input") ? "BOOK_READ" : weapon ? "WEAPON_ABILITY" : hourglass ? "TIME_STASIS" : "READ_SCROLL";
         int sprite;
         switch (regionShot) {
             case "prisonitemdagger-input": sprite=ItemSpriteSheet.DAGGER; break;
@@ -540,6 +540,24 @@ public final class CoopRenderSmoke {
             throw new AssertionError("Sneak destination");
         if (action.equals("READ_SCROLL") && after.belongings.stream().anyMatch(i -> i.id==item.id && i.quantity==item.quantity))
             throw new AssertionError("Physical scroll still present");
+        if (regionShot.equals("readingbegin-input")) {
+            await(() -> selectorOpen() && "CONSUMED".equals(frame().image.rows.get("scrollphase")));
+            shot("target");
+            PublicDungeon.Loot target = after.belongings.stream().filter(i -> i.slot.equals("WEAPON")
+                    && after.source.rows.containsKey("scrollgear"+i.id)).findFirst().orElseThrow();
+            press(inventoryPoint(target.id));
+            await(() -> frame().image.version > after.source.version && !frame().image.rows.containsKey("scrollphase")
+                    && "APPLIED".equals(frame().lastResult) && frame().pending == 0);
+        }
+        if (action.equals("BOOK_READ")) {
+            if (!"CHOICE".equals(after.source.rows.get("scrollphase"))) throw new AssertionError("Missing book choice");
+            String exotic = "#" + Messages.titleCase(Messages.get(after.source.rows.get("scrollalt")+".name"));
+            waitForButton(exotic);
+            shot("choice");
+            click(exotic);
+            await(() -> frame().image.version > after.source.version && !frame().image.rows.containsKey("scrollphase")
+                    && "APPLIED".equals(frame().lastResult) && frame().pending == 0);
+        }
         shot("applied");
     }
 

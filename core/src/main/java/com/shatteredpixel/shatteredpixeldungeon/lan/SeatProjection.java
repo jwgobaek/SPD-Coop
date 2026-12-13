@@ -465,6 +465,16 @@ final class SeatProjection {
                     if (!enchant.available(game,hero,i)) rows.put("enchantlimited"+i,"1");
                 }
             }
+            com.shatteredpixel.shatteredpixeldungeon.CoopReading scroll = game.reading(seat);
+            if (scroll != null) {
+                rows.put("scrollphase", scroll.phase());
+                rows.put("scrollkey", scroll.key(false));
+                if (scroll.offersExotic(game, hero)) {
+                    rows.put("scrollalt", scroll.key(true));
+                    if (scroll.supported(hero, false)) rows.put("scrollregular", "1");
+                    if (scroll.supported(hero, true)) rows.put("scrollempowered", "1");
+                }
+            }
             String reading = game.runeReading(seat);
             if (reading != null) rows.put("runereading", reading);
             boolean guessing = hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfIntuition.class) != null;
@@ -544,6 +554,10 @@ final class SeatProjection {
                         if (exotic != null) rows.put("exoticrecipe" + ids.get(item), exotic);
                         if (preview != null) rows.put("brew" + ids.get(item), preview);
                     }
+                    if (scroll != null && scroll.accepts(game, hero, item)) rows.put("scrollgear"+ids.get(item), "1");
+                    if (game.bookTrial() && item instanceof UnstableSpellbook && item.isEquipped(hero)
+                            && !item.cursed && ((UnstableSpellbook)item).charges() > 0)
+                        rows.put("bookread"+ids.get(item), "1");
                     if (enchant != null && !enchant.hasOptions() && com.shatteredpixel.shatteredpixeldungeon.CoopEnchantScroll.eligible(hero, item))
                         rows.put("enchantgear"+ids.get(item), "1");
                     if (hero.hasTalent(Talent.HOLY_INTUITION) && com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.HolyIntuition.INSTANCE.usableOnItem(item))
@@ -751,11 +765,7 @@ final class SeatProjection {
                         item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.Dart ? "DART" : "STONE";
         if (!slot.startsWith("F") && item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll
                 && (!((com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll)item).isKnown()
-                || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ScrollOfDread
-                || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRage
-                || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTerror
-                || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfMagicMapping
-                || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ScrollOfEnchantment)) kind="READ_SCROLL";
+                || CoopSession.readsWithGenericAction(item))) kind="READ_SCROLL";
         if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.quest.CeremonialCandle) kind="CANDLE";
         if (!slot.startsWith("F") && item.isIdentified() && CoopSession.supportedWearableRing(item))
             kind = item instanceof com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfHaste ? "HASTE_RING" : "RING";

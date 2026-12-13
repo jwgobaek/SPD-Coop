@@ -46,8 +46,12 @@ public class ScrollOfPsionicBlast extends ExoticScroll {
 	@Override
 	public void doRead() {
 
-		detach(curUser.belongings.backpack);
-		GameScene.flash( 0x80FFFFFF );
+		readFor(curUser);
+	}
+
+	public void readFor(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero reader) {
+		detach(reader.belongings.backpack);
+		if (Dungeon.coop == null) GameScene.flash( 0x80FFFFFF );
 		
 		Sample.INSTANCE.play( Assets.Sounds.BLAST );
 		GLog.i(Messages.get(ScrollOfRetribution.class, "blast"));
@@ -56,7 +60,7 @@ public class ScrollOfPsionicBlast extends ExoticScroll {
 
 		//calculate targets first, in case damaging/blinding a target affects hero vision
 		for (Mob mob : Dungeon.level.mobs.toArray( new Mob[0] )) {
-			if (Dungeon.level.heroFOV[mob.pos]) {
+			if (Dungeon.coop == null ? Dungeon.level.heroFOV[mob.pos] : Dungeon.coop.knowledge(reader).visible(mob.pos)) {
 				targets.add(mob);
 			}
 		}
@@ -64,19 +68,19 @@ public class ScrollOfPsionicBlast extends ExoticScroll {
 		for (Mob mob : targets){
 			//always kills non-resistant enemies
 			//resistant enemies take 50% current HP at full health, scaling to 75% at 1/2 HP, and 100% at 1/3 hp
-			mob.damage(Math.round(mob.HT/2f + mob.HP/2f), this);
+			damageTarget(reader, mob, Math.round(mob.HT/2f + mob.HP/2f));
 			if (mob.isAlive()) {
 				Buff.prolong(mob, Blindness.class, Blindness.DURATION);
 			}
 		}
 		
-		curUser.damage(Math.max(0, Math.round(curUser.HT*(0.5f * (float)Math.pow(0.9, targets.size())))), this);
-		if (curUser.isAlive()) {
-			Buff.prolong(curUser, Blindness.class, Blindness.DURATION);
-			Buff.prolong(curUser, Weakness.class, Weakness.DURATION*5f);
-			Dungeon.observe();
-			readAnimation();
-		} else {
+		reader.damage(Math.max(0, Math.round(reader.HT*(0.5f * (float)Math.pow(0.9, targets.size())))), this);
+		if (reader.isAlive()) {
+			Buff.prolong(reader, Blindness.class, Blindness.DURATION);
+			Buff.prolong(reader, Weakness.class, Weakness.DURATION*5f);
+			if (Dungeon.coop == null) Dungeon.observe();
+			finishReading(reader);
+		} else if (Dungeon.coop == null) {
 			Badges.validateDeathFromFriendlyMagic();
 			Dungeon.fail( this );
 			GLog.n( Messages.get(this, "ondeath") );

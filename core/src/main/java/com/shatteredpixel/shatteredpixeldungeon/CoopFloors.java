@@ -329,6 +329,15 @@ public final class CoopFloors {
                 else ((DirectableAlly)mob).followHero();
                 old.mobs.remove(mob);
                 companions.add(mob);
+            } else if (mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.PrismaticImage && mob.isAlive()) {
+                Hero owner = CoopSession.summonerOf(mob);
+                if (owner != null && owner.isAlive()) {
+                    com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff.affect(owner,
+                            com.shatteredpixel.shatteredpixeldungeon.actors.buffs.PrismaticGuard.class)
+                            .set((com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.PrismaticImage)mob);
+                    old.mobs.remove(mob);
+                    Actor.remove(mob);
+                }
             } else if (mob instanceof EarthGuardian) {
                 Hero owner = ((EarthGuardian)mob).owner();
                 if (owner != null && old.distance(owner.pos, mob.pos) <= 5) {

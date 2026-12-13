@@ -57,6 +57,22 @@ public class TormentedSpirit extends Wraith {
 		Sample.INSTANCE.play( Assets.Sounds.GHOST );
 		yell(Messages.get(this, "thank_you"));
 
+		Dungeon.level.drop(rollPrize(), pos).sprite.drop();
+		destroy();
+		sprite.die();
+		sprite.tint(1, 1, 1, 1);
+		sprite.emitter().start( ShaftParticle.FACTORY, 0.3f, 4 );
+		sprite.emitter().start( Speck.factory( Speck.LIGHT ), 0.2f, 3 );
+	}
+
+	public void cleanseFor(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero reader) {
+		Item prize = rollPrize();
+		Dungeon.coop.ownership.claim(prize, Dungeon.coop.playerOf(reader));
+		Dungeon.level.drop(prize, pos);
+		destroy();
+	}
+
+	private Item rollPrize() {
 		//50/50 between weapon or armor, always uncursed & enchanted, 50% chance to be +1 if level 0
 		Item prize;
 		if (Random.Int(2) == 0){
@@ -73,14 +89,6 @@ public class TormentedSpirit extends Wraith {
 			prize.upgrade();
 		}
 
-		Dungeon.level.drop(prize, pos).sprite.drop();
-
-		destroy();
-		sprite.die();
-		sprite.tint(1, 1, 1, 1);
-		sprite.emitter().start( ShaftParticle.FACTORY, 0.3f, 4 );
-		sprite.emitter().start( Speck.factory( Speck.LIGHT ), 0.2f, 3 );
-
+		return prize;
 	}
-
 }

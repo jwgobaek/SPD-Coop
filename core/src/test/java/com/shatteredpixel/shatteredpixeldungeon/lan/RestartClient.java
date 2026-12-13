@@ -590,6 +590,9 @@ public final class RestartClient {
                                     view.source.rows.entrySet().stream().filter(e -> e.getKey().startsWith("brew")).collect(java.util.stream.Collectors.toList()))).id;
                 }
                 if (verb.equals("READ_SCROLL")) handle=view.belongings.stream().filter(it->view.actions(it).contains("READ_SCROLL")).findFirst().get().id;
+                if (verb.equals("BOOK_READ")) handle=view.belongings.stream().filter(it->view.actions(it).contains("BOOK_READ")).findFirst().orElseThrow().id;
+                if (verb.equals("SCROLL_TARGET")) handle=view.belongings.stream().filter(it->it.slot.equals("WEAPON")
+                        && view.source.rows.containsKey("scrollgear"+it.id)).findFirst().orElseThrow().id;
                 if (verb.equals("ENCHANT_TARGET")) handle=view.belongings.stream().filter(it->view.source.rows.containsKey("enchantgear"+it.id)).findFirst().get().id;
                 if (verb.equals("ENCHANT_BOW")) {
                     PublicDungeon.Loot stone=view.belongings.stream().filter(it->view.actions(it).contains("ENCHANT_BOW")).findFirst().get();
@@ -711,6 +714,16 @@ public final class RestartClient {
                 for (int i=0;i<21;i++) act("WAIT",0,0);
                 Collections.sort(latency);
                 System.out.println("tengu_tcp mode="+mode+" restored_arena_waits="+latency.size()+" median_us="+latency.get(10)+" p95_us="+latency.get(19));
+            } else if (mode.matches("tengu-read-growth-readingbookdraw[01]")) {
+                assertEquals("CHOICE",state(seat).rows.get("scrollphase"));
+                assertNull(state(1-seat).rows.get("scrollkey"));
+                act("BOOK_CHOOSE",1,0);
+                act("WAIT",0,0);
+            } else if (mode.matches("tengu-read-growth-(readingbegin|readingbookplain)[01]")) {
+                assertEquals(mode.contains("bookplain") ? "ANONYMOUS" : "CONSUMED",state(seat).rows.get("scrollphase"));
+                assertNull(state(1-seat).rows.get("scrollkey"));
+                act("SCROLL_CANCEL",0,0);
+                act("WAIT",0,0);
             } else if (mode.matches("tengu-read-growth-(scrollread|scrolltarget)[01]")) {
                 assertTrue(new PublicDungeon(state(seat)).source.rows.containsKey("enchantphase"));
                 act("ENCHANT_CANCEL",0,0);

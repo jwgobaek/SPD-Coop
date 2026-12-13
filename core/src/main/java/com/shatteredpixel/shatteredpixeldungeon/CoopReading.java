@@ -1,0 +1,239 @@
+package com.shatteredpixel.shatteredpixeldungeon;
+
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.TormentedSpirit;
+import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.UnstableSpellbook;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.*;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.*;
+import com.watabou.utils.Bundle;
+import com.watabou.utils.Reflection;
+
+import java.util.Locale;
+
+/** A single unfinished read on the offered turn. Never use InventoryScroll's static UI state. */
+public final class CoopReading {
+    private enum Phase { KNOWN, CONSUMED, CHOICE, ANONYMOUS }
+    private final long source;
+    private final int reader;
+    private final Class<? extends Scroll> type;
+    private final Phase phase;
+    private final long consumed;
+
+    private CoopReading(Hero hero, long source, Class<? extends Scroll> type, Phase phase, long consumed) {
+        this.reader = hero.id();
+        this.source = source;
+        this.type = type;
+        this.phase = phase;
+        this.consumed = consumed;
+    }
+
+    // Keep the original draw space, including outcomes with no supported room action.
+    private static final Class<?>[] DRAWS = {
+            ScrollOfRemoveCurse.class, ScrollOfIdentify.class, ScrollOfMirrorImage.class,
+            ScrollOfTerror.class, ScrollOfMagicMapping.class, ScrollOfLullaby.class, ScrollOfRage.class,
+            ScrollOfRecharging.class, ScrollOfTeleportation.class, ScrollOfRetribution.class
+    };
+
+    private static boolean inventory(Class<?> type) {
+        return type == ScrollOfRemoveCurse.class || type == ScrollOfIdentify.class;
+    }
+
+    static boolean readable(Hero hero, Item source) {
+        UnstableSpellbook.bookRecharge curse = hero.buff(UnstableSpellbook.bookRecharge.class);
+        return hero.buff(Blindness.class) == null && hero.buff(MagicImmune.class) == null
+                && (curse == null || !curse.isCursed() || source instanceof ScrollOfRemoveCurse
+                    || source instanceof ScrollOfAntiMagic);
+    }
+
+    static boolean instant(Class<?> type) {
+        return type == ScrollOfTeleportation.class || type == ScrollOfPrismaticImage.class
+                || type == ScrollOfChallenge.class || type == ScrollOfRetribution.class || type == ScrollOfPsionicBlast.class
+                || type == ScrollOfRage.class || type == ScrollOfTerror.class || type == ScrollOfDread.class
+                || type == ScrollOfMagicMapping.class || type == ScrollOfLullaby.class || type == ScrollOfRecharging.class
+                || type == ScrollOfAntiMagic.class || type == ScrollOfMysticalEnergy.class
+                || type == ScrollOfForesight.class || type == ScrollOfDivination.class || type == ScrollOfMirrorImage.class;
+    }
+
+    private static boolean safeTargets(Hero hero, Class<?> type) {
+        if (type == ScrollOfTeleportation.class) return ScrollOfTeleportation.safeForParty();
+        if (type == ScrollOfMirrorImage.class) return ScrollOfMirrorImage.supportsImages(hero);
+        if (type == ScrollOfRetribution.class || type == ScrollOfPsionicBlast.class) {
+            // The native blast hits every visible Mob. Never silently drop a friendly target.
+            for (var mob : Dungeon.level.mobs)
+                if (Dungeon.coop.knowledge(hero).visible(mob.pos)
+                        && mob.alignment != com.shatteredpixel.shatteredpixeldungeon.actors.Char.Alignment.ENEMY) return false;
+        }
+        return true;
+    }
+
+    static boolean resolve(Hero hero, Scroll effect) {
+        if (!safeTargets(hero, effect.getClass())) return false;
+        if (effect instanceof ScrollOfLullaby) ((ScrollOfLullaby) effect).readFor(hero);
+        else if (effect instanceof ScrollOfRecharging) ((ScrollOfRecharging) effect).readFor(hero);
+        else if (effect instanceof ScrollOfRage) ((ScrollOfRage) effect).readFor(hero);
+        else if (effect instanceof ScrollOfTerror) ((ScrollOfTerror) effect).readFor(hero);
+        else if (effect instanceof ScrollOfDread) ((ScrollOfDread) effect).readFor(hero);
+        else if (effect instanceof ScrollOfMagicMapping) ((ScrollOfMagicMapping) effect).readFor(hero);
+        else if (effect instanceof ScrollOfAntiMagic) ((ScrollOfAntiMagic) effect).readFor(hero);
+        else if (effect instanceof ScrollOfMysticalEnergy) ((ScrollOfMysticalEnergy) effect).readFor(hero);
+        else if (effect instanceof ScrollOfForesight) ((ScrollOfForesight) effect).readFor(hero);
+        else if (effect instanceof ScrollOfDivination) ((ScrollOfDivination) effect).readFor(hero);
+        else if (effect instanceof ScrollOfTeleportation) ((ScrollOfTeleportation) effect).readFor(hero);
+        else if (effect instanceof ScrollOfPrismaticImage) ((ScrollOfPrismaticImage) effect).readFor(hero);
+        else if (effect instanceof ScrollOfChallenge) ((ScrollOfChallenge) effect).readFor(hero);
+        else if (effect instanceof ScrollOfRetribution) ((ScrollOfRetribution) effect).readFor(hero);
+        else if (effect instanceof ScrollOfPsionicBlast) ((ScrollOfPsionicBlast) effect).readFor(hero);
+        else if (effect instanceof ScrollOfMirrorImage)
+            ((ScrollOfMirrorImage) effect).readFor(hero);
+        else return false;
+        return true;
+    }
+
+    private static boolean cleanseSpirit(Hero hero, Scroll scroll, boolean physical) {
+        if (!(scroll instanceof ScrollOfRemoveCurse)) return false;
+        TormentedSpirit spirit = ScrollOfRemoveCurse.adjacentSpirit(hero);
+        if (spirit == null) return false;
+        scroll.identify();
+        scroll.finishReading(hero);
+        ScrollOfRemoveCurse.removeDegrade(hero);
+        if (physical) consume(hero, scroll);
+        spirit.cleanseFor(hero);
+        return true;
+    }
+
+    private static Scroll consume(Hero hero, Scroll scroll) {
+        Scroll unit = (Scroll)scroll.detach(hero.belongings.backpack);
+        if (unit == null) throw new IllegalStateException("Missing physical scroll");
+        return unit;
+    }
+
+    // null means the adjacent spirit already resolved this read.
+    static CoopReading begin(CoopSession game, Hero hero, Scroll scroll) {
+        if (cleanseSpirit(hero, scroll, true)) return null;
+        long id = game.ownership.identity(scroll);
+        boolean known = scroll.isKnown();
+        long unit = 0;
+        if (!known) {
+            scroll.identify();
+            unit = game.ownership.identity(consume(hero, scroll));
+        }
+        return new CoopReading(hero, id, scroll.getClass(), known ? Phase.KNOWN : Phase.CONSUMED, unit);
+    }
+
+    public boolean accepts(CoopSession game, Hero hero, Item target) {
+        if (reader != hero.id() || phase == Phase.CHOICE || target == null
+                || game.ownership.owner(target) != game.playerOf(hero) || !hero.belongings.contains(target)) return false;
+        return type == ScrollOfRemoveCurse.class ? ScrollOfRemoveCurse.uncursable(hero, target) : !target.isIdentified();
+    }
+
+    private Item owned(CoopSession game, Hero hero, long id) {
+        for (Item item : hero.belongings)
+            if (game.ownership.owner(item) == game.playerOf(hero) && game.ownership.identity(item) == id) return item;
+        return null;
+    }
+
+    boolean target(CoopSession game, Hero hero, Item target) {
+        if (!accepts(game, hero, target)) return false;
+        Scroll scroll;
+        if (phase == Phase.KNOWN) {
+            Item held = owned(game, hero, source);
+            if (!type.isInstance(held) || !hero.belongings.backpack.contains(held)) return false;
+            scroll = consume(hero, (Scroll)held);
+        } else {
+            scroll = Reflection.newInstance(type);
+            if (phase == Phase.ANONYMOUS) anonymous(scroll);
+        }
+        if (type == ScrollOfRemoveCurse.class) {
+            ScrollOfRemoveCurse.uncurse(hero, target);
+            ScrollOfRemoveCurse.removeDegrade(hero);
+        } else ScrollOfIdentify.IDItem(target);
+        game.witnessOwned(target);
+        scroll.finishReading(hero);
+        return true;
+    }
+
+    public String phase() { return phase.name(); }
+    public String key(boolean exotic) {
+        Class<?> cls = exotic ? ExoticScroll.regToExo.get(type) : type;
+        String name = cls.getName();
+        return name.substring(name.indexOf(".items.")+1).toLowerCase(Locale.ROOT);
+    }
+
+    boolean choosing() { return phase == Phase.CHOICE; }
+    boolean cancel(Hero hero) {
+        if (phase == Phase.KNOWN) return false;
+        hero.spendAndNext(Actor.TICK);
+        return true;
+    }
+
+    private static void anonymous(Scroll effect) {
+        effect.anonymize();
+        effect.talentChance = 0;
+    }
+
+    // Host-only isolated trial. No production room opts in until every draw is supported.
+    static CoopReading draw(CoopSession game, Hero hero, UnstableSpellbook book) {
+        Scroll roll = book.beginReading();
+        return new CoopReading(hero, game.ownership.identity(book), roll.getClass(), Phase.CHOICE, 0);
+    }
+
+    public boolean offersExotic(CoopSession game, Hero hero) {
+        return choosing() && ((UnstableSpellbook)owned(game, hero, source)).offersEmpowered(Reflection.newInstance(type));
+    }
+
+    public boolean supported(Hero hero, boolean exotic) {
+        Class<?> effect = exotic ? ExoticScroll.regToExo.get(type) : type;
+        return inventory(effect) || instant(effect) && safeTargets(hero, effect);
+    }
+
+    // The outcome and the first charge already belong to this turn, including after reconnect.
+    CoopReading choose(CoopSession game, Hero hero, boolean exotic) {
+        UnstableSpellbook book = (UnstableSpellbook)owned(game, hero, source);
+        Scroll effect = Reflection.newInstance(type);
+        if (exotic) effect = book.empower(effect);
+        else anonymous(effect);
+        book.checkForArtifactProc(hero, effect);
+        CoopReading next = null;
+        if (inventory(effect.getClass())) {
+            if (!cleanseSpirit(hero, effect, false))
+                next = new CoopReading(hero, source, type, Phase.ANONYMOUS, 0);
+        } else if (!resolve(hero, effect)) throw new IllegalStateException("Unresolved native draw");
+        Talent.onArtifactUsed(hero);
+        return next;
+    }
+
+    Bundle save() {
+        Bundle out = new Bundle();
+        out.put("reader", reader);
+        out.put("source", source);
+        out.put("type", type.getSimpleName());
+        out.put("phase", phase.name());
+        out.put("consumed", consumed);
+        return out;
+    }
+
+    static CoopReading restore(Bundle data, CoopSession game, Hero hero, long ceiling, boolean trial) {
+        long source = data.getLong("source"), consumed = data.getLong("consumed");
+        Phase phase = Phase.valueOf(data.getString("phase"));
+        Class<? extends Scroll> type = null;
+        for (Class<?> cls : DRAWS) if (cls.getSimpleName().equals(data.getString("type"))) type = cls.asSubclass(Scroll.class);
+        if (hero == null || hero.id() != data.getInt("reader") || source <= 0 || source > ceiling || type == null
+                || !data.contains("consumed") || consumed < 0 || consumed > ceiling || (phase == Phase.CONSUMED) != (consumed > 0)
+                || phase != Phase.CHOICE && !inventory(type))
+            throw new IllegalArgumentException("Invalid pending reader");
+        CoopReading result = new CoopReading(hero, source, type, phase, consumed);
+        Item item = result.owned(game, hero, source);
+        if (phase == Phase.ANONYMOUS || phase == Phase.CHOICE) {
+            if (!trial || !(item instanceof UnstableSpellbook) || !item.isEquipped(hero))
+                throw new IllegalArgumentException("Invalid pending book");
+        } else if (consumed != 0 && result.owned(game, hero, consumed) != null
+                || source != consumed && (!type.isInstance(item) || !hero.belongings.backpack.contains(item) || !((Scroll)item).isKnown()))
+            throw new IllegalArgumentException("Invalid physical scroll");
+        return result;
+    }
+}

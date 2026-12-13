@@ -13,6 +13,7 @@ def main():
     parser.add_argument('core_classpath', help='Fresh core test runtime classpath')
     parser.add_argument('desktop_classpath', help='Desktop smoke driver, Desktop release jar and QA profile exporter')
     parser.add_argument('output', type=Path, help='New evidence directory for screenshots and process logs')
+    parser.add_argument('--reading', action='store_true', help='Exercise the equipment selector and the isolated book draw.')
     parser.add_argument('--spellbook', action='store_true', help='Exercise the index, cancel, selection and restored book.')
     parser.add_argument('--spellbook-effects', action='store_true', help='Exercise the two physical scrolls, hourglass and three weapon abilities.')
     parser.add_argument('--features', nargs='+', help='Run only the named features of the selected suite.')
@@ -26,6 +27,8 @@ def main():
     features = ('bookadd',) if args.spellbook else ('rosesummon', 'rosedirect', 'roseoutfit')
     if args.spellbook_effects:
         features = ('hourstasis','physicalrage','physicaldread','prisonitemdagger','prisonitemassassin','prisonitemscythe')
+    if args.reading:
+        features = ('readingbegin', 'readingbookdraw')
     if args.features:
         if not set(args.features).issubset(features) or len(args.features)!=len(set(args.features)):
             parser.error('Expected unique feature names from the selected suite')

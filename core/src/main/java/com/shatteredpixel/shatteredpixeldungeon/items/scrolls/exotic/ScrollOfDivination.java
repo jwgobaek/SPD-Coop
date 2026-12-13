@@ -52,8 +52,12 @@ public class ScrollOfDivination extends ExoticScroll {
 	@Override
 	public void doRead() {
 
-		detach(curUser.belongings.backpack);
-		curUser.sprite.parent.add( new Identification( curUser.sprite.center().offset( 0, -16 ) ) );
+		readFor(curUser);
+	}
+
+	public void readFor(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero reader) {
+		detach(reader.belongings.backpack);
+		if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.coop == null) reader.sprite.parent.add( new Identification( reader.sprite.center().offset( 0, -16 ) ) );
 		
 		Sample.INSTANCE.play( Assets.Sounds.READ );
 		
@@ -115,10 +119,10 @@ public class ScrollOfDivination extends ExoticScroll {
 		if (left == 4){
 			GLog.n( Messages.get(this, "nothing_left") );
 		} else {
-			GameScene.show(new WndDivination(IDed));
+			if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.coop == null) GameScene.show(new WndDivination(IDed));
 		}
 
-		readAnimation();
+		finishReading(reader);
 		identify();
 	}
 	

@@ -698,14 +698,50 @@ public class CoopScene extends PixelScene {
             renderFrame();
         }
         if (next.page == CoopController.Page.GAME && next.pending == 0 && next.dungeon != null
-                && next.image != submittedEnchantImage && next.dungeon.offered && next.image.rows.containsKey("enchantphase") && !hasOpenWindow())
-            enchantWindow(next.dungeon);
+                && next.image != submittedEnchantImage && next.dungeon.offered && !hasOpenWindow()) {
+            if (next.image.rows.containsKey("enchantphase")) enchantWindow(next.dungeon);
+            else if (next.image.rows.containsKey("scrollphase")) readingWindow(next.dungeon);
+        }
     }
 
     private com.shatteredpixel.shatteredpixeldungeon.lan.StateImage submittedEnchantImage;
 
     private void submitEnchant(PublicDungeon view, String verb, int cell, long item) {
         if (controller.act(view.source, verb, cell, item)) submittedEnchantImage = view.source;
+    }
+
+    private void readingWindow(PublicDungeon view) {
+        String phase = view.source.rows.get("scrollphase");
+        String title = Messages.titleCase(Messages.get(view.source.rows.get("scrollkey") + ".name"));
+        if (phase.equals("CHOICE")) {
+            if (!view.source.rows.containsKey("scrollalt")) return; // isolated unsupported outcome
+            Class<?> book = com.shatteredpixel.shatteredpixeldungeon.items.artifacts.UnstableSpellbook.class;
+            add(new WndOptions(Messages.get(book, "prompt"), Messages.get(book, "read_empowered"), title,
+                    Messages.titleCase(Messages.get(view.source.rows.get("scrollalt") + ".name"))) {
+                protected void onSelect(int n) { submitEnchant(view, "BOOK_CHOOSE", n, 0); }
+                protected boolean enabled(int n) { return view.source.rows.containsKey(n == 0 ? "scrollregular" : "scrollempowered"); }
+                public void onBackPressed() {}
+            });
+            return;
+        }
+        add(WndSeatInventory.select(view, controller, new WndSeatInventory.Selection() {
+            public boolean accepts(PublicDungeon.Loot gear) { return view.source.rows.containsKey("scrollgear"+gear.id); }
+            public void select(PublicDungeon.Loot gear) {
+                if (accepts(gear)) submitEnchant(view, "SCROLL_TARGET", 0, gear.id);
+            }
+            public void cancel() {
+                if (!phase.equals("CONSUMED")) {
+                    submitEnchant(view, "SCROLL_CANCEL", 0, 0);
+                    return;
+                }
+                Class<?> scroll = com.shatteredpixel.shatteredpixeldungeon.items.scrolls.InventoryScroll.class;
+                CoopScene.this.add(new WndOptions(title, Messages.get(scroll,"warning"),
+                        Messages.get(scroll,"yes"), Messages.get(scroll,"no")) {
+                    protected void onSelect(int n) { if (n == 0) submitEnchant(view, "SCROLL_CANCEL", 0, 0); }
+                    public void onBackPressed() {}
+                });
+            }
+        }));
     }
 
     private void enchantWindow(PublicDungeon view) {

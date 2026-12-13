@@ -42,31 +42,35 @@ public class ScrollOfPrismaticImage extends ExoticScroll {
 	@Override
 	public void doRead() {
 
-		detach(curUser.belongings.backpack);
+		readFor(curUser);
+	}
+
+	public void readFor(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero reader) {
+		detach(reader.belongings.backpack);
 		boolean found = false;
 		for (Mob m : Dungeon.level.mobs.toArray(new Mob[0])){
-			if (m instanceof PrismaticImage){
+			if (m instanceof PrismaticImage && (Dungeon.coop == null || ((PrismaticImage)m).belongsTo(reader))){
 				found = true;
 				m.HP = m.HT;
-				m.sprite.showStatusWithIcon( CharSprite.POSITIVE, Integer.toString(m.HT), FloatingText.HEALING );
+				if (Dungeon.coop == null) m.sprite.showStatusWithIcon( CharSprite.POSITIVE, Integer.toString(m.HT), FloatingText.HEALING );
 			}
 		}
 
 		if (!found){
-			if (Stasis.getStasisAlly() instanceof PrismaticImage){
+			if (Stasis.getStasisAlly(reader) instanceof PrismaticImage){
 				found = true;
-				Stasis.getStasisAlly().HP = Stasis.getStasisAlly().HT;
+				Stasis.getStasisAlly(reader).HP = Stasis.getStasisAlly(reader).HT;
 			}
 		}
 		
 		if (!found) {
-			Buff.affect(curUser, PrismaticGuard.class).set( PrismaticGuard.maxHP( curUser ) );
+			Buff.affect(reader, PrismaticGuard.class).set( PrismaticGuard.maxHP( reader ) );
 		}
 
 		identify();
 		
 		Sample.INSTANCE.play( Assets.Sounds.READ );
 	
-		readAnimation();
+		finishReading(reader);
 	}
 }

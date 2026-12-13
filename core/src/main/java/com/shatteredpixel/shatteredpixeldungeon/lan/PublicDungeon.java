@@ -158,6 +158,7 @@ public final class PublicDungeon {
         if (source.rows.containsKey("sandalsfeed"+item.id)) verbs.add("FEED_SEED");
         if (source.rows.containsKey("sandalsroot"+item.id)) verbs.add("ROOT_SELF");
         if (source.rows.containsKey("timestasis"+item.id)) verbs.add("TIME_STASIS");
+        if (source.rows.containsKey("bookread"+item.id)) verbs.add("BOOK_READ");
         if (source.rows.containsKey("bookadd"+item.id)) verbs.add("BOOK_ADD");
         if (source.rows.containsKey("chaincast"+item.id)) verbs.add("CHAIN_CAST");
         if (source.rows.containsKey("sandalsaim"+item.id)) verbs.add("ROOT_AIM");

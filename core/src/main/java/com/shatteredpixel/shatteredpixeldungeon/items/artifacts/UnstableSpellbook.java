@@ -221,7 +221,7 @@ public class UnstableSpellbook extends Artifact {
 		updateQuickslot();
 	}
 
-	private void checkForArtifactProc(Hero user, Scroll scroll){
+	public void checkForArtifactProc(Hero user, Scroll scroll){
 		//if the base scroll (exotics all match) is an AOE effect, then also trigger illuminate
 		if (scroll instanceof ScrollOfLullaby
 				|| scroll instanceof ScrollOfRetribution || scroll instanceof ScrollOfTerror) {

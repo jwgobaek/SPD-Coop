@@ -59,14 +59,28 @@ public class ScrollOfTeleportation extends Scroll {
 	@Override
 	public void doRead() {
 
-		detach(curUser.belongings.backpack);
-		Sample.INSTANCE.play( Assets.Sounds.READ );
-		
-		if (teleportPreferringUnseen( curUser )){
-			readAnimation();
-		}
-		identify();
+		readFor(curUser);
+	}
 
+	public void readFor(Hero reader) {
+		detach(reader.belongings.backpack);
+		Sample.INSTANCE.play( Assets.Sounds.READ );
+		if (teleportPreferringUnseen(reader)) finishReading(reader);
+		identify();
+	}
+
+	// Refuse before rolling rather than filtering the original candidates or retrying a roll.
+	public static boolean safeForParty() {
+		for (int cell = 0; cell < Dungeon.level.length(); cell++) {
+			if (Dungeon.level.passable[cell] && Actor.findChar(cell) == null
+					&& !com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(cell)) return false;
+		}
+		return true;
+	}
+
+	private static boolean visited(Char ch, int cell) {
+		return Dungeon.coop != null && ch instanceof Hero
+				? Dungeon.coop.knowledge((Hero)ch).visited(cell) : Dungeon.level.visited[cell];
 	}
 	
 	public static boolean teleportToLocation(Char ch, int pos){
@@ -170,7 +184,7 @@ public class ScrollOfTeleportation extends Scroll {
 			int cell;
 			for (Point p : r.charPlaceablePoints(level)){
 				cell = level.pointToCell(p);
-				if (level.passable[cell] && !level.visited[cell] && !level.secret[cell] && Actor.findChar(cell) == null){
+				if (level.passable[cell] && !visited(hero, cell) && !level.secret[cell] && Actor.findChar(cell) == null){
 					candidates.add(cell);
 				}
 			}
@@ -202,17 +216,20 @@ public class ScrollOfTeleportation extends Scroll {
 			}
 			GLog.i( Messages.get(ScrollOfTeleportation.class, "tele") );
 			appear( hero, pos );
-			Dungeon.level.occupyCell( hero );
+			if (Dungeon.coop == null) Dungeon.level.occupyCell( hero );
 			Buff.detach(hero, Roots.class);
 			if (secretDoor && level.map[doorPos] == Terrain.SECRET_DOOR){
 				Sample.INSTANCE.play( Assets.Sounds.SECRET );
 				int oldValue = Dungeon.level.map[doorPos];
-				GameScene.discoverTile( doorPos, oldValue );
+				if (Dungeon.coop == null) GameScene.discoverTile( doorPos, oldValue );
 				Dungeon.level.discover( doorPos );
-				ScrollOfMagicMapping.discover( doorPos );
+				if (Dungeon.coop == null) ScrollOfMagicMapping.discover( doorPos );
+				else Dungeon.coop.knowledge(hero).reveal(level, doorPos);
 			}
-			Dungeon.observe();
-			GameScene.updateFog();
+			if (Dungeon.coop == null) {
+				Dungeon.observe();
+				GameScene.updateFog();
+			}
 			return true;
 		}
 		
@@ -243,9 +260,9 @@ public class ScrollOfTeleportation extends Scroll {
 			if (PathFinder.distance[i] < Integer.MAX_VALUE
 					&& !Dungeon.level.secret[i]
 					&& Actor.findChar(i) == null){
-				if (preferNotSeen && !Dungeon.level.visited[i]){
+				if (preferNotSeen && !visited(ch, i)){
 					notSeenValid.add(i);
-				} else if (Dungeon.level.heroFOV[i]){
+				} else if (Dungeon.coop != null && ch instanceof Hero ? Dungeon.coop.knowledge((Hero)ch).visible(i) : Dungeon.level.heroFOV[i]){
 					visibleValid.add(i);
 				} else {
 					notVisibleValid.add(i);
@@ -267,11 +284,13 @@ public class ScrollOfTeleportation extends Scroll {
 		}
 
 		appear( ch, pos );
-		Dungeon.level.occupyCell( ch );
+		if (Dungeon.coop == null) Dungeon.level.occupyCell( ch );
 
 		Buff.detach(ch, Roots.class);
 
-		if (ch == Dungeon.hero) {
+		if (Dungeon.coop != null && ch instanceof Hero) {
+			((Hero)ch).interrupt();
+		} else if (ch == Dungeon.hero) {
 			GLog.i( Messages.get(ScrollOfTeleportation.class, "tele") );
 
 			Dungeon.observe();

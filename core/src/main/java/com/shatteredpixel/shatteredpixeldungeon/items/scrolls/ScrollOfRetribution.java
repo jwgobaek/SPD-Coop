@@ -44,11 +44,15 @@ public class ScrollOfRetribution extends Scroll {
 	@Override
 	public void doRead() {
 
-		detach(curUser.belongings.backpack);
-		GameScene.flash( 0x80FFFFFF );
+		readFor(curUser);
+	}
+
+	public void readFor(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero reader) {
+		detach(reader.belongings.backpack);
+		if (Dungeon.coop == null) GameScene.flash( 0x80FFFFFF );
 		
 		//scales from 0x to 1x power, maxing at ~10% HP
-		float hpPercent = (curUser.HT - curUser.HP)/(float)(curUser.HT);
+		float hpPercent = (reader.HT - reader.HP)/(float)(reader.HT);
 		float power = Math.min( 4f, 4.45f*hpPercent);
 		
 		Sample.INSTANCE.play( Assets.Sounds.BLAST );
@@ -58,26 +62,26 @@ public class ScrollOfRetribution extends Scroll {
 
 		//calculate targets first, in case damaging/blinding a target affects hero vision
 		for (Mob mob : Dungeon.level.mobs.toArray( new Mob[0] )) {
-			if (Dungeon.level.heroFOV[mob.pos]) {
+			if (Dungeon.coop == null ? Dungeon.level.heroFOV[mob.pos] : Dungeon.coop.knowledge(reader).visible(mob.pos)) {
 				targets.add(mob);
 			}
 		}
 
 		for (Mob mob : targets){
 			//deals 10%HT, plus 0-90%HP based on scaling
-			mob.damage(Math.round(mob.HT/10f + (mob.HP * power * 0.225f)), this);
+			damageTarget(reader, mob, Math.round(mob.HT/10f + (mob.HP * power * 0.225f)));
 			if (mob.isAlive()) {
 				Buff.prolong(mob, Blindness.class, Blindness.DURATION);
 			}
 		}
 		
-		Buff.prolong(curUser, Weakness.class, Weakness.DURATION);
-		Buff.prolong(curUser, Blindness.class, Blindness.DURATION);
-		Dungeon.observe();
+		Buff.prolong(reader, Weakness.class, Weakness.DURATION);
+		Buff.prolong(reader, Blindness.class, Blindness.DURATION);
+		if (Dungeon.coop == null) Dungeon.observe();
 
 		identify();
 		
-		readAnimation();
+		finishReading(reader);
 		
 	}
 	

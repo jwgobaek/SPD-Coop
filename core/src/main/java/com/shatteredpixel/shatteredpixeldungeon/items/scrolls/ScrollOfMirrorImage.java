@@ -46,8 +46,12 @@ public class ScrollOfMirrorImage extends Scroll {
 	
 	@Override
 	public void doRead() {
-		detach(curUser.belongings.backpack);
-		if ( spawnImages(curUser, NIMAGES) > 0){
+		readFor(curUser);
+	}
+
+	public void readFor(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero reader) {
+		detach(reader.belongings.backpack);
+		if ( spawnImages(reader, NIMAGES) > 0){
 			GLog.i(Messages.get(this, "copies"));
 		} else {
 			GLog.i(Messages.get(this, "no_copies"));
@@ -56,7 +60,17 @@ public class ScrollOfMirrorImage extends Scroll {
 		
 		Sample.INSTANCE.play( Assets.Sounds.READ );
 		
-		readAnimation();
+		finishReading(reader);
+	}
+
+	// Reject the entire action before spending or drawing if any native destination is unsafe.
+	public static boolean supportsImages(Hero hero) {
+		for (int delta : PathFinder.NEIGHBOURS9) {
+			int p = hero.pos + delta;
+			if (Actor.findChar(p) == null && Dungeon.level.passable[p]
+					&& !com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(p)) return false;
+		}
+		return true;
 	}
 
 	public static int spawnImages( Hero hero, int nImages ){

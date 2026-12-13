@@ -64,6 +64,14 @@ public class PrismaticImage extends NPC {
 	
 	private Hero hero;
 	private int heroID;
+
+	public boolean belongsTo(Hero owner) { return owner.id() == heroID; }
+
+	public void bindOwner(Hero owner) {
+		if (owner == null || !belongsTo(owner)) throw new IllegalArgumentException("Missing prismatic owner");
+		hero = owner;
+		armTier = owner.tier();
+	}
 	public int armTier;
 	
 	private int deathTimer = -1;
@@ -101,7 +109,7 @@ public class PrismaticImage extends NPC {
 		
 		if (hero.tier() != armTier){
 			armTier = hero.tier();
-			((PrismaticSprite)sprite).updateArmor( armTier );
+			if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.coop == null) ((PrismaticSprite)sprite).updateArmor( armTier );
 		}
 		
 		return super.act();
@@ -249,7 +257,7 @@ public class PrismaticImage extends NPC {
 			if (!enemyInFOV){
 				Buff.affect(hero, PrismaticGuard.class).set( PrismaticImage.this );
 				destroy();
-				CellEmitter.get(pos).start( Speck.factory(Speck.LIGHT), 0.2f, 3 );
+				if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.coop == null) CellEmitter.get(pos).start( Speck.factory(Speck.LIGHT), 0.2f, 3 );
 				sprite.die();
 				Sample.INSTANCE.play( Assets.Sounds.TELEPORT );
 				return true;

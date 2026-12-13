@@ -72,7 +72,7 @@ public class PrismaticGuard extends Buff {
 					}
 				}
 			}
-			if (bestPos != -1) {
+			if (bestPos != -1 && (Dungeon.coop == null || com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(bestPos))) {
 				PrismaticImage pris = new PrismaticImage();
 				pris.duplicate(hero, (int)Math.floor(HP) );
 				if (powerOfManyTurns > 0){

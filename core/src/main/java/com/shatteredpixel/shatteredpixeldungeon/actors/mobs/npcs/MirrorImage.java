@@ -64,6 +64,17 @@ public class MirrorImage extends NPC {
 	
 	private Hero hero;
 	private int heroID;
+
+	public boolean belongsTo(Hero owner) {
+		return owner.id() == heroID;
+	}
+
+	/** Bind before any other actor can query this image's defence or reach. */
+	public void bindOwner(Hero owner) {
+		if (owner == null || !belongsTo(owner)) throw new IllegalArgumentException("Missing image owner");
+		hero = owner;
+		armTier = owner.tier();
+	}
 	public int armTier;
 	
 	@Override
@@ -80,7 +91,7 @@ public class MirrorImage extends NPC {
 		
 		if (hero.tier() != armTier){
 			armTier = hero.tier();
-			((MirrorSprite)sprite).updateArmor( armTier );
+			if (Dungeon.coop == null) ((MirrorSprite)sprite).updateArmor( armTier );
 		}
 		
 		return super.act();
@@ -176,7 +187,7 @@ public class MirrorImage extends NPC {
 		}
 		if (hero.belongings.weapon() != null){
 			damage = hero.belongings.weapon().proc( this, enemy, damage );
-			if (!enemy.isAlive() && enemy == Dungeon.hero){
+			if (Dungeon.coop == null && !enemy.isAlive() && enemy == Dungeon.hero){
 				Dungeon.fail(this);
 				GLog.n( Messages.capitalize(Messages.get(Char.class, "kill", name())) );
 			}

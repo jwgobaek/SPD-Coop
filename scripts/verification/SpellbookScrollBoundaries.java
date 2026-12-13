@@ -14,7 +14,7 @@ import com.watabou.utils.Bundle;
 
 import static org.junit.Assert.*;
 
-/** Isolated native operations for two eligible book draws. Does not offer either as a room command. */
+/** Native comparison, separate from room action tests. */
 public class SpellbookScrollBoundaries extends HeadlessDungeon {
     private static void inspect(CoopSession game, int seat) {
         Hero reader = game.hero(seat);
@@ -24,7 +24,9 @@ public class SpellbookScrollBoundaries extends HeadlessDungeon {
         blade.identify();
         reader.belongings.weapon = blade;
         Buff.affect(reader, Degrade.class);
-        boolean offered = ScrollOfRemoveCurse.uncursable(blade);
+        boolean offered = ScrollOfRemoveCurse.uncursable(reader, blade);
+        assertTrue(offered);
+        assertFalse(ScrollOfRemoveCurse.uncursable(companion, blade));
         assertSame(blade, reader.belongings.weapon());
         System.out.printf("NATIVE RemoveCurse equipped degraded seat=%d expected=true observed=%s%n", seat, offered);
         reader.buff(Degrade.class).detach();
@@ -36,11 +38,11 @@ public class SpellbookScrollBoundaries extends HeadlessDungeon {
         armor.cursedKnown = false;
         assertTrue(ScrollOfRemoveCurse.uncursable(blade));
         assertTrue(ScrollOfRemoveCurse.uncursable(armor));
-        // The original nullable reader skips personal HP recalculation and graphics. This checks items only.
-        assertTrue(ScrollOfRemoveCurse.uncurse(null, blade, armor));
+        // The real reader also updates personal HP without a rendering callback.
+        assertTrue(ScrollOfRemoveCurse.uncurse(reader, blade, armor));
         assertTrue(blade.cursedKnown && armor.cursedKnown);
         assertFalse(blade.cursed || blade.hasCurseEnchant() || armor.hasCurseGlyph());
-        assertFalse(ScrollOfRemoveCurse.uncurse(null, blade, armor));
+        assertFalse(ScrollOfRemoveCurse.uncurse(reader, blade, armor));
 
         MirrorImage image = new MirrorImage();
         image.duplicate(reader);

@@ -30,6 +30,7 @@ def main():
     parser.add_argument('classpath', help='Complete, freshly compiled core test runtime classpath')
     parser.add_argument('--horn-foresight', action='store_true', help='Exercise both roles of the SYNC51 actions.')
     parser.add_argument('--extra-swords', action='store_true', help='Exercise the three additional native Cleave weapons.')
+    parser.add_argument('--reading', action='store_true', help='Native scrolls and isolated book choices on each seat.')
     parser.add_argument('--spellbook', action='store_true', help='Exercise a book page and hourglass stasis with both owners.')
     parser.add_argument('--rose', action='store_true', help='Exercise rose summon, direct, and outfit on both seats.')
     parser.add_argument('--prison-equipment', action='store_true',
@@ -49,6 +50,10 @@ def main():
         features = ('swordcleaveregular', 'swordcleavelong', 'swordcleavegreat')
     if args.spellbook:
         features = ('bookadd','hourstasis','physicalrage','physicaldread','prisonitemdagger','prisonitemassassin','prisonitemscythe')
+    if args.reading:
+        features = tuple('reading'+name for name in ('begin','target','cancel','spirit','mirror','anti',
+                                                    'energy','foresight','divination','bookdraw','bookplain','bookalt',
+                                                    'challenge','prism','retribution','blast','tele'))
     if args.rose:
         features = ('rosesummon', 'rosedirect', 'roseoutfit')
     if args.prison_equipment:
