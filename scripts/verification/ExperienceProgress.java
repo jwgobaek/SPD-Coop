@@ -244,6 +244,12 @@ public final class ExperienceProgress {
                 if (Boolean.getBoolean("trial.guardPartner")) input=guides[seat].guardVisiblePartner(v,input);
                 if (Boolean.getBoolean("trial.followPastShop")) input=guides[seat].followPastShop(v,input);
                 if (n>=Integer.getInteger("trial.corridorAfter",Integer.MAX_VALUE)) input=guides[seat].holdPrisonCorridor(v,input);
+                if (Boolean.getBoolean("trial.escortExit")) {
+                    var original=input;
+                    input=guides[seat].escortExit(v,input);
+                    if (input!=original) System.out.printf("ESCORT n=%d seat=%d pos=%d ally=%d exit=%d from=%s/%d to=%s/%d%n",
+                            n,seat,v.pos,v.ally,guides[seat].knownExit,original.action,original.cell,input.action,input.cell);
+                }
                 if (Boolean.getBoolean("trial.adjacentExit") && input.action.equals("MOVE")
                         && (VaultPublicRoute.Guide.downstairs(v.terrain(input.cell)) || v.terrain(input.cell)==com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.ENTRANCE))
                     input = new VaultPublicRoute.Input("WAIT",0,0);

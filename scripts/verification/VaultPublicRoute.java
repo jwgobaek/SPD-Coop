@@ -614,6 +614,36 @@ public final class VaultPublicRoute {
             return choice;
         }
 
+        // No cross-seat stair knowledge. Retain only this guide's own exit and recent visual contact.
+        Input escortExit(PublicDungeon view,Input choice) {
+            if (!view.offered || view.branch!=0 || view.depth!=4 || view.stair>=0
+                    || !(choice.action.equals("MOVE") || choice.action.equals("SEARCH") || choice.action.equals("WAIT")))
+                return choice;
+            int ally=view.ally>=0 && view.visible(view.ally) ? view.ally
+                    : lastAllyAlive && missingTurns<=3 ? lastAlly : -1;
+            boolean seek=knownExit>=0;
+            int goal=seek ? knownExit : ally;
+            if (goal<0 || !seek && !view.heroClass.equals("ROGUE")) return choice;
+            int gap=distance(view.pos,goal,view.width);
+            if (gap<=1) return choice;
+            int best=-1,score=Integer.MAX_VALUE;
+            for(int dy=-1;dy<=1;dy++) for(int dx=-1;dx<=1;dx++) {
+                int x=view.pos%view.width+dx, y=view.pos/view.width+dy;
+                if (x<0 || y<0 || x>=view.width || y>=view.height) continue;
+                int next=y*view.width+x;
+                if (!view.visible(next) || next==view.pos || next==ally || next==goal || blocked.contains(next)
+                        || view.monsters.containsKey(next) || view.source.rows.containsKey("trap"+next)
+                        || view.source.rows.containsKey("aim"+next)) continue;
+                int tile=view.terrain(next);
+                if (tile<0 || tile==Terrain.ENTRANCE || downstairs(tile) || (Terrain.flags[tile]&Terrain.PASSABLE)==0
+                        || distance(next,goal,view.width)>=gap || dangerDistance(view,next)<=1) continue;
+                int value=(ally<0?0:distance(next,ally,view.width))*4+visits.getOrDefault(next,0);
+                if (value<score) { score=value; best=next; }
+            }
+            return best>=0 && (!choice.action.equals("MOVE") || choice.cell!=best)
+                    ? new Input("MOVE",best,0) : choice;
+        }
+
         private int rallyActions;
 
         Input rallyAtEntrance(PublicDungeon view, Input choice) {
