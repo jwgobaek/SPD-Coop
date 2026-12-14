@@ -437,7 +437,11 @@ public final class CoopRenderSmoke {
         await(()->render(()->{
             Group board=(Group)find(Game.scene(),g->g.getClass().getSimpleName().equals("CoopBoard"));
             Field drawn=board.getClass().getDeclaredField("view"); drawn.setAccessible(true);
-            return drawn.get(board)==view;
+            PublicDungeon current=(PublicDungeon)drawn.get(board);
+            if (current==null) return false;
+            StateImage actual=current.source, expected=view.source;
+            return actual.session.equals(expected.session) && actual.seat==expected.seat
+                    && actual.version==expected.version && actual.rows.equals(expected.rows);
         }));
         return render(()->{
             Group board=(Group)find(Game.scene(),g->g.getClass().getSimpleName().equals("CoopBoard"));
@@ -554,6 +558,14 @@ public final class CoopRenderSmoke {
         String action = regionShot.equals("readingbookdraw-input") ? "BOOK_READ" : tip ? "TIP_DART" : dart ? "THROW" : steal ? "STEAL" : weapon ? "WEAPON_ABILITY" : hourglass ? "TIME_STASIS" : "READ_SCROLL";
         int sprite;
         switch (regionShot) {
+            // The starting rapier also offers WEAPON_ABILITY. Wait for the fixture weapon itself.
+            case "prisonitemblowcudgel-input": sprite=ItemSpriteSheet.CUDGEL; break;
+            case "prisonitemblowaxe-input": sprite=ItemSpriteSheet.HAND_AXE; break;
+            case "prisonitemblowmace-input": sprite=ItemSpriteSheet.MACE; break;
+            case "prisonitemblowbattle-input": sprite=ItemSpriteSheet.BATTLE_AXE; break;
+            case "prisonitemblowhammer-input": sprite=ItemSpriteSheet.WAR_HAMMER; break;
+            case "prisonitemreachspear-input": sprite=ItemSpriteSheet.SPEAR; break;
+            case "prisonitemreachglaive-input": sprite=ItemSpriteSheet.GLAIVE; break;
             case "prisonitemdartcraftcold-input": sprite=ItemSpriteSheet.DART; break;
             case "prisonitemdartcold-input": sprite=ItemSpriteSheet.CHILLING_DART; break;
             case "prisonitemdartshock-input": sprite=ItemSpriteSheet.SHOCKING_DART; break;
@@ -563,10 +575,17 @@ public final class CoopRenderSmoke {
             case "prisonitemscythe-input": sprite=ItemSpriteSheet.WAR_SCYTHE; break;
             default: sprite=-1;
         }
-        await(() -> frame().dungeon.offered && stagedItem(frame().dungeon,action,sprite)!=null);
-        PublicDungeon before = frame().dungeon;
+        await(() -> {
+            PublicDungeon v=frame().dungeon;
+            return v.offered && stagedItem(v,action,sprite)!=null
+                    && (!(reach || blow) || "Rat".equals(v.monsters.get(v.pos+(reach?2:1))));
+        });
+        CoopController.Frame staged=frame();
+        PublicDungeon before = staged.dungeon;
         PublicDungeon.Loot item=stagedItem(before,action,sprite);
-        long seq = frame().lastAction;
+        long seq = staged.lastAction;
+        if (blow || reach) System.out.println("Weapon sprite="+item.sprite+" v"+before.source.version+
+                " pos="+before.pos+" targets="+before.monsters);
         int dest = dart ? before.pos+3 : steal || blow ? before.pos+1 : reach ? before.pos+2 : regionShot.equals("prisonitemscythe-input") ? before.monsters.entrySet().stream()
                     .filter(m -> m.getValue().equals("Rat")).mapToInt(java.util.Map.Entry::getKey).findFirst().orElseThrow() : weapon ? before.pos-2 : before.pos;
         Point aimPoint = mapPoint(before,dest);
@@ -604,6 +623,7 @@ public final class CoopRenderSmoke {
             throw new AssertionError("Armband cost or actual loot");
         if ((blow || reach) && after.belongings.stream().noneMatch(i -> i.id==item.id && i.charges<item.charges))
             throw new AssertionError("Weapon ability cost");
+        if (reach) System.out.println("Spike v"+after.source.version+" targets="+after.monsters);
         if (reach && !"Rat".equals(after.monsters.get(before.pos+3))) throw new AssertionError("Spike destination");
         if (weapon && !blow && !reach && !regionShot.equals("prisonitemscythe-input") && after.pos!=before.pos-2)
             throw new AssertionError("Sneak destination");
