@@ -1,5 +1,49 @@
 # 비공개 캠페인 및 QA 재생
 
+## SYNC56 읽기와 귀환 재현
+
+`scripts/archive-qa-evidence.py verify`로 ZIP을 검사한다. 압축을 푼 비공개 디렉터리를 TRIAL로,
+비어 있는 출력 디렉터리를 RESULT_DIR로 지정한다. 기존 방장이나 손님의 자격 파일은 사용하지 않는다.
+게임 빌드는 `9f8a70f53acab436b62bc2f70d4be094c633c27a`, 앞선 실패 빌드는 `7840f0f`다.
+각 커밋을 서로 다른 디렉터리에서 새로 컴파일한다. `cp_game`과 `cp55`는 각각 게임과
+기준 `9d5cdac`의 core 시험 런타임 전체 경로다. 기준 회귀와 새 회귀는 모두
+`-XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1` 및 단일 Gradle worker를 썼다.
+
+```sh
+python3 scripts/trace-city-save.py "$cp_game" > "$RESULT_DIR/trace.log"
+python3 "$TRIAL/checks/trace-metrics.py" "$RESULT_DIR/trace.log"
+python3 scripts/verify-prison-content-recovery.py "$cp_game" --passage --evidence-dir "$RESULT_DIR/passage"
+python3 scripts/verify-prison-content-recovery.py "$cp_game" --transmutation --evidence-dir "$RESULT_DIR/morph"
+python3 scripts/verify-prison-content-recovery.py "$cp_game" --reading --evidence-dir "$RESULT_DIR/reading"
+python3 scripts/trace-staged-yog.py "$cp_game" 580
+```
+
+`Reading29Writer.java`는 기준 게임의 `cp55`에 대해서만 별도 컴파일한다. 새 디렉터리에
+7개 상태를 두 역할로 기록한다. `Reading29Reader.java`는 게임 빌드 쪽에서 컴파일하고
+각 파일마다 새 프로세스로 읽는다. 이전 21–28은 동봉된 작성기 표본으로 검증한다.
+`build/old56.sh`와 `build/migrate56.sh`는 당시 환경에 대한 실행 예다.
+`scripts/trace-cave-cloud.py "$cp_game" --shock-only --initial 169132984724103`은 진단용
+임시 클래스에만 시험 고정을 풀어, 다섯 번째 대기 시점의 이전 단언 실패를 의도적으로 재현한다.
+
+**정상 캠페인**에서는 3층 생존 저장이 `campaign/last-pair.bundle`이다.
+`yield`와 `next`를 녹화한 당시 엔진은 7840f0f이며, 수정 중이던 안내기 세 파일의 실제 해시는
+`guides/9f8a70f`와 같다. 당시 HEAD만으로 재생하지 않는다. `next`의 새 JVM 재생은
+정규화 불일치의 최초 증거다. 그 입력 901개와 같은 `ordered`는 9f8a70f 게임과
+동일 리비전 안내기로 검증한다. 이 체크포인트가 4층의 공통 부모다.
+
+```sh
+python3 scripts/campaign-checkpoint.py replay "$cp_game" \
+  "$TRIAL/campaign/yield/checkpoint.bundle" "$TRIAL/campaign/ordered" "$RESULT_DIR/arrival.bundle"
+```
+
+이 명령은 9f8a70f 소스 트리에서 실행한다. 다음 명령은 안내기만 `62030be`인 트리에서
+실행한다. 엔진은 동일한 `cp_game`을 쓴다. 압축 파일 해시와 정규화 해시는 별도로 대조한다.
+
+```sh
+python3 scripts/campaign-checkpoint.py replay "$cp_game" \
+  "$TRIAL/campaign/ordered/checkpoint.bundle" "$TRIAL/campaign/crab" "$RESULT_DIR/pre-contact.bundle" --prefix 218
+```
+
 ## SYNC55 실제 독자·전송·정상 시작 재생
 
 `scripts/archive-qa-evidence.py verify`로 비공개 ZIP을 검사하고 빈 비공개 폴더에 풀어 TRIAL로 지정한다. 재생은 캠페인 엔진 `aea5c2b25819548069ea0fdcbe93875590ea6afd`의 주·시험 클래스와 당시 안내기 소스를 사용한다. `continuation`과 `withdraw`의 부모는 둘 다 `campaign/1105/replay.bundle`이다. 시드에서 처음 생성한 `final.bundle`, 다른 901입력 표본 또는 SYNC54 감옥 저장을 부모로 바꾸지 않는다. `withdraw`는 아카이브의 `guides/withdraw`에서 manifest와 해시가 같은 소스를 사용한다. 새 체크아웃에서 명령을 실행하고 결과를 보존 디렉터리 밖의 새 경로에 쓴다.

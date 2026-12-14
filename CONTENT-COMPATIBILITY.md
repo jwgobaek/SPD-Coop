@@ -1,5 +1,17 @@
 # 협동 콘텐츠 지원표
 
+## SYNC56 실제 효과와 실험 범위
+
+[원본 399행](docs/coop/stasis-warp-content.tsv) 중 `native_use`가 UNASSESSED가 아닌 행은
+149개에서 151개가 됐다. 신규 두 행은 시험방의 통로 귀환과 격리된 팔찌 원본 콜백이다.
+두 기능 모두 일반 방 활성화 수치에 더하지 않는다. 변환은 기존 룬석 조합 행의 근거를
+실물 사용으로 확장했다. 과거 VERIFIED/PARTIAL 95행 분류와 별도로 집계한다.
+[적용 범위와 제약](docs/coop/passage-results.md)을 함께 본다.
+
+Trinity는 Body 5/48, Mind 11/41, Spirit 9/24로 25/113이다. 이번에는 형상을 추가하지 않았다.
+일반 방의 가면·왕관 OFF, 마지막 타격 경험치, 두 도적 비축 식량 제한,
+위험 물약 네 종·부식 지팡이 및 동료 피해 제한을 유지한다.
+
 ## SYNC55 주문서와 환영
 
 [장부](docs/coop/stasis-warp-content.tsv) 399행에서 `native_use`가 UNASSESSED인 행을 제외하면 149행이다. 신규 근거는 이국 주문서 8종과 환영 Actor 2종이다. 기존 일반 주문서의 조합 근거에 실제 읽기를 덧붙인 경우는 중복 집계하지 않았다. 기존 `legacy_scope` VERIFIED/PARTIAL은 95행이다. 미평가 행의 사용 가능 여부는 별도로 조사해야 한다.

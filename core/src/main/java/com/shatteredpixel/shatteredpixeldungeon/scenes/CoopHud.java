@@ -209,7 +209,9 @@ final class CoopHud extends Group {
             for (int id:view.buffs) { BuffIcon icon=new BuffIcon(id,false);icon.x=x;icon.y=top+9;effects.add(icon);icons.add(icon);x+=9; }
             lastBuffs=view.buffs;
         }
-        stairs.visible=!aiming && view.stair>=0;
+        // A book vote and a pending read cannot accept regular stair consent.
+        stairs.visible=!aiming && view.stair>=0
+                && !view.source.rows.containsKey("passage") && !view.source.rows.containsKey("scrollphase");
         stairs.enable(stairs.visible && confirmed && (!view.offered || view.consent || view.source.rows.containsKey("warpdestination")));
         if (stairs.visible) {
             String key=view.offered ? (view.consent ? "travel" : "awaitvote") : (view.consent ? "canceltravel" : "vote");

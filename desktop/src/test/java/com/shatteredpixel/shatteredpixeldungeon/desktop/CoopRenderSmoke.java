@@ -415,6 +415,16 @@ public final class CoopRenderSmoke {
             Thread.sleep(100);
         }
     }
+    private static void assertNoOrdinaryStairs() throws Exception {
+        render(()->{
+            Gizmo hud=find(Game.scene(),g->g.getClass().getSimpleName().equals("CoopHud"));
+            Field field=hud.getClass().getDeclaredField("stairs");
+            field.setAccessible(true);
+            StyledButton stairs=(StyledButton)field.get(hud);
+            if (stairs.visible || stairs.active) throw new AssertionError("Regular stair vote behind a reading window");
+            return null;
+        });
+    }
     private static void shot(String name) throws Exception {
         Thread.sleep(500);
         Rectangle area=render(()->{
@@ -519,11 +529,13 @@ public final class CoopRenderSmoke {
                 click(exotic);
                 await(() -> "1".equals(frame().image.rows.get("passage")));
                 waitForButton("withdraw_return");
+                assertNoOrdinaryStairs();
                 shot("proposed");
                 click("withdraw_return");
                 await(() -> !frame().image.rows.containsKey("passage"));
                 String plain = "#" + Messages.titleCase(Messages.get(frame().image.rows.get("scrollkey")+".name"));
                 waitForButton(plain);
+                assertNoOrdinaryStairs();
                 shot("retained");
                 click(plain);
             }
