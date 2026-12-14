@@ -1,5 +1,62 @@
 # 비공개 캠페인 및 QA 재생
 
+## SYNC57 재현 환경
+
+게임과 시험 클래스는 `599038b323aefd775d4168da324aa9acce10289d`에서 빌드한다.
+추가 격리 시험과 안내기는 `0d7ef5d29df5619bfe852cd6e5f25dd03f56802d`를 사용한다.
+이전 작성기들은 각각 별도 체크아웃과 클래스 경로에서 실행한다.
+CP56은 `79d8e769b19b53360c11de305b2461cfb9f758de`의 실제 시험 클래스 경로이고
+CP57은 새 게임의 경로다. 스키마 30 시험의 첫 단계는 이전 작성기로만 실행한다.
+모든 경로는 절대 경로로 설정하고 새 출력 폴더를 지정한다.
+
+```bash
+mkdir -p "$OUT/old" "$OUT/new" "$OUT/bundles"
+PK=com.shatteredpixel.shatteredpixeldungeon
+javac --release 11 -cp "$CP56" -d "$OUT/old" scripts/verification/Passage30Writer.java
+(cd "$SRC56/core/src/main/assets" && java -cp "$OUT/old:$CP56" "$PK.Passage30Writer" "$OUT/bundles")
+javac --release 11 -cp "$CP57" -d "$OUT/new" scripts/verification/{Passage30Reader,ShopStockComparison,ArtifactOutcomeComparison,BombHeapComparison}.java
+(
+  set -e
+  cd core/src/main/assets
+  for stage in pending declined withdrawn; do
+    for seat in 0 1; do
+      java -cp "$OUT/new:$CP57" "$PK.Passage30Reader" "$stage" "$seat" "$OUT/bundles/30-$stage-$seat.bundle"
+    done
+  done
+  for test in ShopStockComparison ArtifactOutcomeComparison BombHeapComparison; do
+    java -cp "$OUT/new:$CP57" "$PK.$test"
+  done
+)
+for suite in armband darts; do
+  python3 scripts/verify-prison-content-recovery.py "$CP57" "--$suite" --evidence-dir "$OUT/$suite"
+done
+```
+
+Desktop의 입력 모음은 `scripts/verify-rose-guest-ui.py --armband`에 정의했다.
+방장은 같은 기능명 뒤에 `-input`을 붙여 CoopRenderSmoke에 전달한다.
+캠페인에서 `--sewer-rally meet`는 각자 지도에서 입구를 찾는다.
+`--sewer-rally cover`는 합류 후 동료가 직접 보이고 적이 없는 경우에만 동행을 추가한다.
+이전 입력에서 합류 지점을 얻는 시험은 `4c3652e38f27f9f0675c23b12fe72aaa0b8cff68`의
+`--sewer-rally recall`이다. `campaign/crab-218.bundle` 옆에 대응하는
+`crab-218.manifest.json`과 `crab-218.history/`의 `manifest.json`, `inputs.tsv`,
+`public.log`가 필요하다. 부모와 원본 공개 기록의 해시를 대조하고 입력 218 이전의
+마지막 직접 관측만 좌석별로 사용한다. 재생은 보존한 입력만 사용한다.
+
+```bash
+python3 scripts/campaign-checkpoint.py replay "$CP57" "$QA/campaign/crab-218.bundle" \
+  "$QA/campaign/recall" "$OUT/seen-176.bundle" --prefix 176
+```
+
+시간 정지와 장미의 추가 격리 시험은 `403aff5bad05133c8148b6018625dc549f653ec3`에 기록한
+`scripts/verification/`의 `ClockTravelComparison.java`, `RoseTransferBoundary.java`를
+CP57로 컴파일한 뒤 위의 격리 비교와
+동일하게 실행한다. Desktop은 같은 커밋의 `CoopRenderSmoke.java`를 별도 폴더에 컴파일해
+기존 Desktop 시험 클래스 경로보다 앞에 둔다. 원본 앱을 다시 빌드할 필요가 없다.
+`checks/probe-hashes.txt`와 시험 도구 원본을 대조한다.
+
+과거 901요청은 당시의 `9f8a70f` 엔진과 당시 안내기 해시로 검증한다.
+원시 입력과 생성한 시험 저장은 비공개 QA에만 보관한다.
+
 ## SYNC56 읽기와 귀환 재현
 
 `scripts/archive-qa-evidence.py verify`로 ZIP을 검사한다. 압축을 푼 비공개 디렉터리를 TRIAL로,

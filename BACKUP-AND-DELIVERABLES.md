@@ -1,5 +1,25 @@
 # 최종 검증판 발행
 
+## SYNC57 Cloud 보존
+
+[실행 결과](docs/coop/armband-results.md) · [재현 절차](docs/coop/replay-private-qa.md)
+
+Cloud의 `/workspace/shared/downloads/SPD-Coop-armband/`에 다음 두 파일을 분리해 보존했다.
+
+| 파일 | 바이트 | SHA-256 |
+| --- | ---: | --- |
+| `SPD-Coop-599038b-armband-unsigned.apk` | 35,397,942 | `1926fde8b4e0bf70f981bff54f28c4fe78357a31f32821a4f9a89e49381da01c` |
+| `SYNC57-QA-private.zip` | 9,681,965 | `f2849cc2edbfe78e1ccdbe64b061795bc186735c7caf85438032db2bee122543` |
+
+게임 소스는 `599038b323aefd775d4168da324aa9acce10289d`, 버전은 `4.0.2-INDEV-armband`,
+패키지는 `org.spdcoop.dungeon.indev`, versionCode는 922다. DEX 5개와 빌드 표시를
+확인했다. APK는 미서명이며 서명은 BLOCKED다. 새 키를 만들지 않았다.
+
+비공개 QA의 증거 578개와 체크섬 목록을 다시 읽고 별도 Cloud 폴더에 풀어 대조했다.
+기존 SYNC56 761개와 SYNC55 467개도 전 항목을 확인했다. 이전 SYNC49·50·51·53·54
+아카이브는 여기서 확인하지 못했다. 외부 비공개 영속 저장 및 외부 복원 검증은 BLOCKED다.
+Drive의 기존 파일과 공유 권한은 그대로이며 APK·ZIP 갱신 및 신규 파일 생성은 모두 0회다.
+
 ## SYNC56 Cloud 보존
 
 [실행 결과](docs/coop/passage-results.md)와 [재현 절차](docs/coop/replay-private-qa.md)를 함께 확인한다.

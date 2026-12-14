@@ -1,5 +1,16 @@
 # SPD-Coop 개발 진행 기록
 
+## SYNC57 적 절도와 다트 제작
+
+[검증 범위와 다음 저장](docs/coop/armband-results.md) · [재현 절차](docs/coop/replay-private-qa.md)
+
+* 자기 도둑의 팔찌로 인접한 적에게 STEAL을 쓰고 원본의 성공과 실패, 실제 전리품,
+  제한 드롭과 가방 초과 귀속을 처리한다. 상점 절도는 별도 격리 시험으로만 다룬다.
+* 일곱 무기의 강타와 찌르기, 2티어 근접 무기 변환, 다섯 종류의 씨앗 다트 제작과
+  세 가지 신규 투척 효과를 검증했다. 권위 저장 1–30과 floor_schema 1–15, LAN v1을 유지한다.
+* 시드 1105에서 4층 출구를 확인했다. 5층 이동은 실패했고 다음 비교는 양쪽 생존 상태인
+  `seen-176.bundle`에서 시작한다. 일반 방 성장과 미확정 위험 효과 정책은 바꾸지 않았다.
+
 ## SYNC56 진행 불가 복구와 변환
 
 [상세 결과](docs/coop/passage-results.md) · [재현](docs/coop/replay-private-qa.md)
