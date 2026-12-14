@@ -61,7 +61,7 @@ public class ShrapnelBomb extends Bomb {
 		
 		for (int i = 0; i < FOV.length; i++) {
 			if (FOV[i]) {
-				if (Dungeon.level.heroFOV[i] && !Dungeon.level.solid[i]) {
+				if (Dungeon.coop == null && Dungeon.level.heroFOV[i] && !Dungeon.level.solid[i]) {
 					CellEmitter.center( i ).burst( BlastParticle.FACTORY, 5 );
 				}
 				Char ch = Actor.findChar(i);
@@ -76,7 +76,7 @@ public class ShrapnelBomb extends Bomb {
 			int damage = Random.NormalIntRange( 4 + Dungeon.scalingDepth(), 12 + 3*Dungeon.scalingDepth() );
 			damage -= ch.drRoll();
 			ch.damage(damage, this);
-			if (ch == Dungeon.hero && !ch.isAlive()) {
+			if (Dungeon.coop == null && ch == Dungeon.hero && !ch.isAlive()) {
 				Dungeon.fail(this);
 			}
 		}

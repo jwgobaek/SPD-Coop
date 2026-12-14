@@ -275,6 +275,7 @@ public class DriedRose extends Artifact {
 		if (Dungeon.coop == null || ghostID != 0 || ghost != null) return false;
 		Hero owner = Dungeon.coop.carrierOf(this);
 		if (owner == null || !owner.belongings.backpack.contains(this)
+				|| Dungeon.coop.stairs.hasParkedGhost(owner,Dungeon.coop.ownership.identity(this))
 				|| !com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(owner.pos)
 				|| Dungeon.level.heaps.get(owner.pos) != null) return false;
 		if (weapon != null) Dungeon.level.drop(weapon, owner.pos);

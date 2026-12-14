@@ -97,8 +97,8 @@ public class Noisemaker extends Bomb {
 							left--;
 
 							if (left <= 0){
-								CellEmitter.center( heap.pos ).start( Speck.factory( Speck.SCREAM ), 0.3f, 3 );
-								Sample.INSTANCE.play( Assets.Sounds.ALERT );
+								if (Dungeon.coop == null) CellEmitter.center( heap.pos ).start( Speck.factory( Speck.SCREAM ), 0.3f, 3 );
+								if (Dungeon.coop == null) Sample.INSTANCE.play( Assets.Sounds.ALERT );
 
 								for (Mob mob : Dungeon.level.mobs.toArray( new Mob[0] )) {
 									mob.beckon( heap.pos );

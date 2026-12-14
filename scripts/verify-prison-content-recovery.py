@@ -30,6 +30,7 @@ def main():
     parser.add_argument('classpath', help='Complete, freshly compiled core test runtime classpath')
     parser.add_argument('--horn-foresight', action='store_true', help='Exercise both roles of the SYNC51 actions.')
     parser.add_argument('--extra-swords', action='store_true', help='Exercise the three additional native Cleave weapons.')
+    parser.add_argument('--fuse', action='store_true', help='Armed heap items, chain, pickup and dormant floor recovery.')
     parser.add_argument('--darts', action='store_true')
     parser.add_argument('--armband', action='store_true', help='Enemy theft and two native Duelist weapon families.')
     parser.add_argument('--passage', action='store_true', help='Trial Passage proposals, votes and failed readings.')
@@ -42,6 +43,9 @@ def main():
     parser.add_argument('--spirit-ring', choices=('ARCANA', 'ELEMENTS'),
                         help='Select a personal ring memory and cast its Spirit Form after removing the ring.')
     parser.add_argument('--evidence-dir', type=Path, help='Write verified per-action HEAD and receipt records to a new directory.')
+    parser.add_argument('--more-darts', action='store_true')
+    parser.add_argument('--stances', action='store_true')
+    parser.add_argument('--upper', action='store_true')
     args = parser.parse_args()
     if args.evidence_dir:
         args.evidence_dir.mkdir(parents=True, exist_ok=False)
@@ -58,6 +62,14 @@ def main():
         features = tuple('reading'+name for name in ('begin','target','cancel','spirit','mirror','anti',
                                                     'energy','foresight','divination','bookdraw','bookplain','bookalt',
                                                     'challenge','prism','retribution','blast','tele','siren','sirenhit','song','songhit'))
+    if args.upper:
+        features = ('readingmorphupperthree','readingmorphupperfour','readingmorphupperfive')
+    if args.stances:
+        features = ('prisonitemstancedance','prisonitemstanceguard')
+    if args.more_darts:
+        features = tuple('prisonitemdart'+name for name in ('rot','heal','haste','clean','holy'))
+    if args.fuse:
+        features = tuple('prisonitemfuse'+name for name in ('ignite','wait','pickup','blast','away','return'))
     if args.darts:
         features = tuple('prisonitemdart'+name for name in ('craftcold','cold','stun','shock','blind','poison'))
     if args.armband:

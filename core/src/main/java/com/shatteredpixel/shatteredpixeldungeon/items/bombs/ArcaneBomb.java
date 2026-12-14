@@ -67,7 +67,7 @@ public class ArcaneBomb extends Bomb {
 		PathFinder.buildDistanceMap( cell, BArray.not( Dungeon.level.solid, null ), explosionRange() );
 		for (int i = 0; i < PathFinder.distance.length; i++) {
 			if (PathFinder.distance[i] < Integer.MAX_VALUE) {
-				CellEmitter.get(i).burst(ElmoParticle.FACTORY, 10);
+				if (Dungeon.coop == null) CellEmitter.get(i).burst(ElmoParticle.FACTORY, 10);
 				Char ch = Actor.findChar(i);
 				if (ch != null){
 					affected.add(ch);
@@ -79,7 +79,7 @@ public class ArcaneBomb extends Bomb {
 			//pierces armor, and damage in 5x5 instead of 3x3
 			int damage = Math.round(Random.NormalIntRange( 4 + Dungeon.scalingDepth(), 12 + 3*Dungeon.scalingDepth() ));
 			ch.damage(damage, this);
-			if (ch == Dungeon.hero && !ch.isAlive()){
+			if (Dungeon.coop == null && ch == Dungeon.hero && !ch.isAlive()){
 				Badges.validateDeathFromFriendlyMagic();
 				Dungeon.fail(this);
 			}
@@ -101,6 +101,7 @@ public class ArcaneBomb extends Bomb {
 		@Override
 		public Fuse ignite(Bomb bomb) {
 			super.ignite(bomb);
+			if (Dungeon.coop != null) return this; // headless scheduler has no warning emitters
 			Actor.add(new Actor() {
 				{ actPriority = VFX_PRIO; }
 				@Override

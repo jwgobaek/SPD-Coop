@@ -33,6 +33,11 @@ public class TippedDartUseTest extends HeadlessDungeon {
         if (feature.contains("shock")) return new Stormvine.Seed();
         if (feature.contains("poison")) return new Sorrowmoss.Seed();
         if (feature.contains("blind")) return new Blindweed.Seed();
+        if (feature.contains("rot")) return new Rotberry.Seed();
+        if (feature.contains("heal")) return new Sungrass.Seed();
+        if (feature.contains("haste")) return new Swiftthistle.Seed();
+        if (feature.contains("clean")) return new Mageroyal.Seed();
+        if (feature.contains("holy")) return new Starflower.Seed();
         throw new IllegalArgumentException(feature);
     }
 
@@ -51,6 +56,11 @@ public class TippedDartUseTest extends HeadlessDungeon {
         hero.STR=hero.belongings.getItem(TippedDart.class).STRReq();
         // Control native hit and miss separately. The original Focus dodge beats surprise.
         Buff.prolong(hero, Invisibility.class, 5f);
+        if (feature.contains("heal")) {
+            rat.HP-=60;
+            Buff.affect(rat,Poison.class).set(8f);
+        }
+        if (feature.contains("clean")) Buff.affect(rat,Bless.class,20f);
         return new StagedInput(game,"THROW",rat.pos);
     }
 
@@ -65,7 +75,14 @@ public class TippedDartUseTest extends HeadlessDungeon {
         // Native Rat DR can absorb all direct damage. An embedded shaft and the specific proc prove a hit.
         if (rat==null || rat.HP>rat.HT || rat.buff(PinCushion.class)==null) return false;
         var shaft=rat.buff(PinCushion.class).getStuckItems().get(0);
-        if (shaft.getClass()!=Dart.class || game.ownership.owner(shaft)!=game.player(seat)) return false;
+        if (game.ownership.owner(shaft)!=game.player(seat)) return false;
+        if (feature.contains("rot")) return shaft.getClass()==RotDart.class && rat.buff(Corrosion.class)!=null
+                && rat.buff(Corrosion.class).caster()==hero;
+        if (shaft.getClass()!=Dart.class) return false;
+        if (feature.contains("holy")) return rat.buff(Bless.class)!=null;
+        if (feature.contains("haste")) return rat.buff(Cripple.class)!=null;
+        if (feature.contains("heal")) return rat.buff(Poison.class)==null && rat.buff(Healing.class)!=null;
+        if (feature.contains("clean")) return rat.buff(Bless.class)==null;
         if (feature.contains("cold")) return rat.buff(Chill.class)!=null;
         if (feature.contains("stun")) return rat.buff(Paralysis.class)!=null;
         if (feature.contains("blind")) return rat.buff(Blindness.class)!=null;
@@ -227,6 +244,126 @@ public class TippedDartUseTest extends HeadlessDungeon {
             assertEquals(2,result.quantity());
             assertEquals(2,darts.quantity());
             assertEquals(1,seed.quantity());
+        }
+    }
+
+    private static final List<String> MORE=List.of("rot","heal","haste","clean","holy");
+
+    @Test public void fiveAdditionalNativeEnemyEffectsPreserveRecoverableShaft() throws Exception {
+        for(String type:MORE) for(int seat=0;seat<2;seat++) {
+            Bundle saved;
+            long id;
+            try(var game=open()) {
+                var action=stage(game,seat,type);
+                var hero=game.hero(seat);
+                var tip=hero.belongings.getItem(TippedDart.class);
+                assertFalse(step(game,THROW,game.hero(1-seat).pos,tip));
+                var view=ProjectionChecks.decodedSeat(game,seat);
+                assertTrue(view.belongings.stream().anyMatch(i->i.sprite==tip.image() && view.actions(i).contains("THROW")));
+                assertTrue(type,step(game,THROW,action.cell,tip));
+                assertTrue(type+" "+Actor.findChar(action.cell).buffs(),published(game,seat,type));
+                var shaft=Actor.findChar(action.cell).buff(PinCushion.class).getStuckItems().get(0);
+                id=game.ownership.identity(shaft);
+                saved=game.checkpoint();
+            }
+            try(var game=CoopSession.restore(saved)) {
+                assertTrue(type,published(game,seat,type));
+                var hero=game.hero(seat);
+                var rat=(Rat)Actor.findChar(hero.pos+3);
+                var shaft=rat.buff(PinCushion.class).getStuckItems().get(0);
+                assertEquals(id,game.ownership.identity(shaft));
+                rat.die(hero);
+                assertTrue(Dungeon.level.heaps.get(rat.pos).items.contains(shaft));
+                assertFalse(game.ownership.allowed(shaft,game.player(1-seat)));
+                hero.pos=rat.pos;
+                SewerBeeTest.offer(game,seat);
+                assertTrue(step(game,PICK_UP,hero.pos,shaft));
+                assertEquals(2,hero.belongings.getItem(TippedDart.class).quantity()
+                        +(shaft.getClass()==Dart.class?shaft.quantity():0));
+                game.checkpoint();
+            }
+        }
+    }
+
+    @Test public void additionalMissesDoNotProcOrConsumeTipDurability() {
+        for(String type:MORE) for(int seat=0;seat<2;seat++) try(var game=open()) {
+            var action=stage(game,seat,type);
+            var hero=game.hero(seat);
+            var target=Actor.findChar(action.cell);
+            Buff.affect(target,MonkEnergy.MonkAbility.Focus.FocusBuff.class);
+            var tip=hero.belongings.getItem(TippedDart.class);
+            var durability=tip.durabilityLeft();
+            assertTrue(step(game,THROW,action.cell,tip));
+            assertNull(target.buff(PinCushion.class));
+            var missed=(TippedDart)Dungeon.level.heaps.get(action.cell).peek();
+            assertEquals(type,tip.getClass(),missed.getClass());
+            assertEquals(durability,missed.durabilityLeft(),0f);
+            assertEquals(game.player(seat),game.ownership.owner(missed));
+            game.checkpoint();
+        }
+    }
+
+    // Exercise the same consumption and impact functions without advertising either type to a lobby.
+    @Test public void isolatedFireAndDisplacementUseNativeHitsAndNeverEnablePartnerTargeting() throws Exception {
+        var consume=CoopDarts.class.getDeclaredMethod("consume",CoopSession.class,Hero.class,Dart.class,
+                Plant.Seed.class,int.class,int.class,boolean.class);
+        var impact=com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon.class
+                .getDeclaredMethod("resolveCoopImpact",Hero.class,int.class);
+        consume.setAccessible(true);
+        var advance=CoopSession.class.getDeclaredMethod("advance");
+        advance.setAccessible(true);
+        impact.setAccessible(true);
+        for(int seat=0;seat<2;seat++) for(boolean fire:new boolean[]{false,true}) {
+            Bundle state;
+            int ratId,cell;
+            long shaftId;
+            try(var game=open()) {
+                var rat=CoopMageTest.encounter(game,seat);
+                ratId=rat.id();
+                var owner=game.hero(seat);
+                var darts=new Dart();
+                darts.quantity(2);
+                Plant.Seed seed=fire ? new Firebloom.Seed() : new Fadeleaf.Seed();
+                MultiAlchemyTest.pick(game,seat,darts);
+                MultiAlchemyTest.pick(game,seat,seed);
+                assertNull(CoopDarts.preview(seed));
+                assertFalse(step(game,TIP_DART,RoseCompanionTest.index(owner,seed),darts));
+                int energy=Dungeon.energy;
+                consume.invoke(null,game,owner,darts,seed,2,1,false);
+                advance.invoke(game);
+                assertFalse(owner.belongings.contains(seed));
+                assertEquals(energy,Dungeon.energy);
+                var tip=owner.belongings.getItem(TippedDart.class);
+                assertEquals(2,tip.quantity());
+                assertEquals(TippedDart.types.get(seed.getClass()),tip.getClass());
+                assertEquals(game.player(seat),game.ownership.owner(tip));
+                SewerBeeTest.offer(game,seat);
+                owner.STR=20;
+                assertFalse(step(game,THROW,rat.pos,tip));
+                int previous=rat.pos;
+                Buff.prolong(owner,Invisibility.class,5f);
+                impact.invoke(tip,owner,previous);
+                advance.invoke(game);
+                assertEquals(1,tip.quantity());
+                cell=rat.pos;
+                if (fire) assertNotNull(rat.buff(Burning.class));
+                else {
+                    assertNotEquals(previous,cell);
+                    assertTrue(CoopSession.supportedLanding(cell));
+                    assertSame(rat,Actor.findChar(cell));
+                }
+                var shaft=rat.buff(PinCushion.class).getStuckItems().get(0);
+                assertEquals(Dart.class,shaft.getClass());
+                assertEquals(game.player(seat),game.ownership.owner(shaft));
+                shaftId=game.ownership.identity(shaft);
+                state=game.checkpoint();
+            }
+            try(var game=CoopSession.restore(state)) {
+                var rat=(Rat)Actor.findById(ratId);
+                assertEquals(cell,rat.pos);
+                assertEquals(shaftId,game.ownership.identity(rat.buff(PinCushion.class).getStuckItems().get(0)));
+                SewerSpecialActorTest.waitOne(game);
+            }
         }
     }
 }

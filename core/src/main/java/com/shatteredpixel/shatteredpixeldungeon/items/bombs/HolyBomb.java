@@ -51,7 +51,7 @@ public class HolyBomb extends Bomb {
 	public void explode(int cell) {
 		super.explode(cell);
 		
-		if (Dungeon.level.heroFOV[cell]) {
+		if (Dungeon.coop == null && Dungeon.level.heroFOV[cell]) {
 			new Flare(10, 64).show(Dungeon.hero.sprite.parent, DungeonTilemap.tileCenterToWorld(cell), 2f);
 		}
 		
@@ -70,7 +70,7 @@ public class HolyBomb extends Bomb {
 		
 		for (Char ch : affected){
 			if (ch.properties().contains(Char.Property.UNDEAD) || ch.properties().contains(Char.Property.DEMONIC)){
-				ch.sprite.emitter().start( ShadowParticle.UP, 0.05f, 10 );
+				if (Dungeon.coop == null) ch.sprite.emitter().start( ShadowParticle.UP, 0.05f, 10 );
 				
 				//bomb deals an additional 50% damage to unholy enemies
 				int damage = Math.round(Random.NormalIntRange( Dungeon.scalingDepth()+4, 12 + 3*Dungeon.scalingDepth() ) * 0.5f);
@@ -78,7 +78,7 @@ public class HolyBomb extends Bomb {
 			}
 		}
 		
-		Sample.INSTANCE.play( Assets.Sounds.READ );
+		if (Dungeon.coop == null) Sample.INSTANCE.play( Assets.Sounds.READ );
 	}
 
 	public static class HolyDamage{}

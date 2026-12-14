@@ -172,9 +172,10 @@ public class PlayerGrowthTest extends HeadlessDungeon {
         int seat=stage.endsWith("1")?1:0;
         if (stage.startsWith("wealthkill")) return WearableRingTest.prepareWealthKill(g,seat);
         if (stage.startsWith("swordcleave")) return SwordCleaveTest.prepare(g, seat, stage);
+        if (stage.startsWith("prisonitemfuse")) return FuseTest.stage(g,seat,stage);
         if (stage.startsWith("prisonitemdart")) return TippedDartUseTest.stage(g,seat,stage);
         if (stage.startsWith("prisonitemsteal")) return EnemyStealTest.stage(g,seat,stage.startsWith("prisonitemstealfull"));
-        if (stage.startsWith("prisonitemblow") || stage.startsWith("prisonitemreach")) return WeaponFamilyTest.stage(g,seat,stage);
+        if (stage.startsWith("prisonitemstance") || stage.startsWith("prisonitemblow") || stage.startsWith("prisonitemreach")) return WeaponFamilyTest.stage(g,seat,stage);
         if (stage.startsWith("prisonitem")) return PrisonEquipmentTest.prepare(g,seat,stage);
         if (stage.startsWith("hourstasis")) return CoopHourglassTest.stage(g,seat);
         if (stage.startsWith("reading")) return CoopReadingTest.stage(g,seat,stage);
@@ -222,9 +223,10 @@ public class PlayerGrowthTest extends HeadlessDungeon {
         int seat=stage.endsWith("1")?1:0;
         if (stage.startsWith("wealthkill")) return WearableRingTest.wealthKillPublished(g,seat);
         if (stage.startsWith("swordcleave")) return g.hero(seat).buff(com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword.CleaveTracker.class) != null;
+        if (stage.startsWith("prisonitemfuse")) return FuseTest.published(g,seat,stage);
         if (stage.startsWith("prisonitemdart")) return TippedDartUseTest.published(g,seat,stage);
         if (stage.startsWith("prisonitemsteal")) return EnemyStealTest.published(g,seat,stage.startsWith("prisonitemstealfull"));
-        if (stage.startsWith("prisonitemblow") || stage.startsWith("prisonitemreach")) return WeaponFamilyTest.published(g,seat,stage);
+        if (stage.startsWith("prisonitemstance") || stage.startsWith("prisonitemblow") || stage.startsWith("prisonitemreach")) return WeaponFamilyTest.published(g,seat,stage);
         if (stage.startsWith("prisonitem")) return PrisonEquipmentTest.published(g,seat,stage);
         if (stage.startsWith("hourstasis")) return CoopHourglassTest.published(g,seat);
         if (stage.startsWith("reading")) return CoopReadingTest.published(g,seat,stage);
@@ -268,9 +270,10 @@ public class PlayerGrowthTest extends HeadlessDungeon {
     }
 
     public static String signature(CoopSession g, String stage) {
+        if (stage.startsWith("prisonitemfuse")) return FuseTest.signature(g,stage.endsWith("1")?1:0);
         if (stage.startsWith("prisonitemdart")) return TippedDartUseTest.signature(g,stage.endsWith("1")?1:0);
         if (stage.startsWith("prisonitemsteal")) return EnemyStealTest.signature(g,stage.endsWith("1")?1:0);
-        if (stage.startsWith("prisonitemblow") || stage.startsWith("prisonitemreach"))
+        if (stage.startsWith("prisonitemstance") || stage.startsWith("prisonitemblow") || stage.startsWith("prisonitemreach"))
             return WeaponFamilyTest.signature(g,stage.endsWith("1")?1:0);
         if (stage.startsWith("wealthkill")) return WearableRingTest.wealthKillSignature(g,stage.endsWith("1") ? 1 : 0);
         if (stage.startsWith("hourstasis")) return CoopHourglassTest.signature(g,stage.endsWith("1") ? 1 : 0);

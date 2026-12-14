@@ -30,6 +30,7 @@ def main():
         features = ('hourstasis','physicalrage','physicaldread','prisonitemdagger','prisonitemassassin','prisonitemscythe')
     if args.armband:
         features = ('prisonitemsteal', 'prisonitemblowcudgel', 'prisonitemblowaxe', 'prisonitemblowmace', 'prisonitemblowbattle', 'prisonitemblowhammer', 'prisonitemreachspear', 'prisonitemreachglaive', 'readingmorphtier',
+                    'prisonitemstancedance', 'prisonitemstanceguard', 'prisonitemdartrot', 'prisonitemdartheal', 'prisonitemdarthaste', 'prisonitemdartclean', 'prisonitemdartholy',
                     'prisonitemdartcraftcold', 'prisonitemdartcold', 'prisonitemdartstun', 'prisonitemdartshock')
     if args.reading:
         features = ('readingbegin', 'readingbookdraw', 'readingmirror', 'readingsiren',

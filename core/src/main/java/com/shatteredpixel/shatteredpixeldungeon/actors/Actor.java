@@ -198,6 +198,9 @@ public abstract class Actor implements Bundlable {
             Bundle e=b.getBundle("a"+a.id());
             if (!unique.add(a.id()) || a.id()>=nextID || e.isNull() || !e.getString("type").equals(a.getClass().getName()))
                 throw new IllegalArgumentException("Actor identity: "+a.getClass().getSimpleName()+" #"+a.id());
+            if (a instanceof com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb.Fuse
+                    && (!e.contains("time") || e.getFloat("time")!=a.time || e.getInt("priority")!=a.actPriority
+                        || e.getBoolean("frozen"))) throw new IllegalArgumentException("Fuse clock mismatch");
             a.time=e.getFloat("time");
             a.coopFrozen=e.getBoolean("frozen");
             a.actPriority=e.getInt("priority");

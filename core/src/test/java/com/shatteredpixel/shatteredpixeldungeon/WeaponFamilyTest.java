@@ -26,6 +26,8 @@ public class WeaponFamilyTest extends HeadlessDungeon {
 
     static MeleeWeapon weapon(String feature) {
         switch (feature.replace("prisonitem","").replaceAll("[01]$","")) {
+            case "stancedance": return new Scimitar();
+            case "stanceguard": return new Greatshield();
             case "blowcudgel": return new Cudgel();
             case "blowaxe": return new HandAxe();
             case "blowmace": return new Mace();
@@ -54,11 +56,18 @@ public class WeaponFamilyTest extends HeadlessDungeon {
         SewerBeeTest.offer(game,seat);
         rat.pos=hero.pos+(feature.contains("reach")?2:1);
         game.observe(seat);
-        return new StagedInput(game,"WEAPON_ABILITY",rat.pos);
+        return new StagedInput(game,"WEAPON_ABILITY",feature.contains("stance")?hero.pos:rat.pos);
     }
 
     static boolean published(CoopSession game,int seat,String feature) {
         var hero=game.hero(seat);
+        if (feature.contains("stance")) {
+            Class<? extends com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff> effect=
+                    feature.contains("dance")?Scimitar.SwordDance.class:RoundShield.GuardTracker.class;
+            return hero.buff(effect)!=null && game.hero(1-seat).buff(effect)==null
+                    && hero.belongings.weapon.getClass()==weapon(feature).getClass()
+                    && game.ownership.owner(hero.belongings.weapon)==game.player(seat);
+        }
         boolean reach=feature.contains("reach");
         var target=Actor.findChar(hero.pos+(reach?3:1));
         return target instanceof Rat && target.HP<target.HT && (reach || target.buff(Daze.class)!=null)
@@ -75,7 +84,15 @@ public class WeaponFamilyTest extends HeadlessDungeon {
     }
 
     @Test public void bothOwnersStrikeWithDazeOrOneCellKnockbackAndRetainTheSamePool() throws Exception {
-        for(String feature:TYPES) for(int seat=0;seat<2;seat++) {
+        verifySkills(TYPES);
+    }
+
+    @Test public void swordDanceAndGreatshieldGuardUseOnlyTheWearersCharge() throws Exception {
+        verifySkills(new String[]{"stancedance","stanceguard"});
+    }
+
+    private void verifySkills(String[] features) throws Exception {
+        for(String feature:features) for(int seat=0;seat<2;seat++) {
             Bundle state;
             String signature;
             try(var game=open()) {
@@ -145,10 +162,19 @@ public class WeaponFamilyTest extends HeadlessDungeon {
     }
 
     @Test public void tierTwoHasEveryWeightedOutcomeWithoutFilteringTheDraw() throws Exception {
-        var category=Generator.Category.WEP_T2;
+        verifyCategory(Generator.Category.WEP_T2,6);
+    }
+
+    @Test public void upperTiersKeepEveryWeightedOutcomeAndRealCombat() throws Exception {
+        verifyCategory(Generator.Category.WEP_T3,6);
+        verifyCategory(Generator.Category.WEP_T4,7);
+        verifyCategory(Generator.Category.WEP_T5,7);
+    }
+
+    private void verifyCategory(Generator.Category category,int count) throws Exception {
         Set<Class<?>> expected=new HashSet<>();
         for (int i=0;i<category.classes.length;i++) if(category.defaultProbs[i]>0) expected.add(category.classes[i]);
-        assertEquals(6,expected.size());
+        assertEquals(count,expected.size());
         for(int seat=0;seat<2;seat++) {
             Set<Class<?>> seen=new HashSet<>();
             for(int seed=0;seed<80 && !seen.equals(expected);seed++) {
@@ -156,7 +182,16 @@ public class WeaponFamilyTest extends HeadlessDungeon {
                 long id;
                 Class<?> result;
                 try(var game=open()) {
-                    stage(game,seat,seed%2==0?"reachspear":"blowaxe");
+                    if (category==Generator.Category.WEP_T2) stage(game,seat,seed%2==0?"reachspear":"blowaxe");
+                    else {
+                        CoopMageTest.encounter(game,seat);
+                        game.hero(seat).STR=20;
+                        var weapon=(MeleeWeapon)category.classes[seed%2].getDeclaredConstructor().newInstance();
+                        weapon.identify(false);
+                        MultiAlchemyTest.pick(game,seat,weapon);
+                        assertTrue(step(game,EQUIP,0,weapon));
+                        SewerBeeTest.offer(game,seat);
+                    }
                     var hero=game.hero(seat);
                     var original=(MeleeWeapon)hero.belongings.weapon;
                     original.upgrade();
@@ -194,7 +229,15 @@ public class WeaponFamilyTest extends HeadlessDungeon {
                     rat.pos=hero.pos+1;
                     game.observe(seat);
                     assertTrue(step(game,ATTACK,rat.pos,null));
-                    assertTrue(rat.HP<rat.HT);
+                    if (result==Flail.class) {
+                        // Flails cannot surprise. Use fresh attacks against the delayed training rat on a miss.
+                        for(int n=0;n<10 && rat.HP==rat.HT;n++) {
+                            SewerBeeTest.offer(game,seat);
+                            assertTrue(step(game,ATTACK,rat.pos,null));
+                        }
+                    }
+                    assertTrue(result.getName(),rat.HP<rat.HT);
+                    game.checkpoint();
                 }
             }
             assertEquals(expected,seen);

@@ -709,11 +709,11 @@ public class Item implements Bundlable {
 		Item unit = detach(user.belongings.backpack);
 		if (enemy == null) {
 			user.spend(delay);
-			if (unit != null) unit.onThrow(cell);
+			if (unit != null) landThrownUnit(user, unit, cell);
 			user.next();
 			return;
 		}
-		if (unit != null) unit.onThrow(cell);
+		if (unit != null) landThrownUnit(user, unit, cell);
 		if (user.hasTalent(Talent.IMPROVISED_PROJECTILES) && !(this instanceof MissileWeapon)
 				&& user.buff(Talent.ImprovisedProjectileCooldown.class) == null && enemy.alignment != user.alignment) {
 			Sample.INSTANCE.play(Assets.Sounds.HIT);
@@ -727,6 +727,12 @@ public class Item implements Bundlable {
 		} else {
 			user.spendAndNext(delay);
 		}
+	}
+
+	private static void landThrownUnit(Hero user, Item unit, int cell) {
+		if (Dungeon.coop != null && Dungeon.coop.fuseTrial() && unit.getClass() == com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb.class)
+			((com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb) unit).landInTrial(user,cell);
+		else unit.onThrow(cell);
 	}
 
 	public float castDelay( Char user, int cell ){

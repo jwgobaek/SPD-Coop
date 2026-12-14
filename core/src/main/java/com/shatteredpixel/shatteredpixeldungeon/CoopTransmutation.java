@@ -25,8 +25,8 @@ final class CoopTransmutation {
         if (stillNeedsPage && item.quantity() < 2) return false;
         if (item instanceof Ring) return CoopSession.supportedWearableRing(item);
         if (item instanceof MeleeWeapon) {
-            // All positive-weight results in the first two tiers have native combat, equip and projection paths.
-            return !(item instanceof MagesStaff) && (((MeleeWeapon)item).tier==1 || ((MeleeWeapon)item).tier==2) && CoopSession.basicWeaponType(item)
+            // All positive-weight results in the five regular tiers have native combat, equip and projection paths.
+            return !(item instanceof MagesStaff) && ((MeleeWeapon)item).tier>=1 && ((MeleeWeapon)item).tier<=5 && CoopSession.basicWeaponType(item)
                     && (!item.isEquipped(hero) || item.cursedKnown);
         }
         if (item instanceof MissileWeapon)

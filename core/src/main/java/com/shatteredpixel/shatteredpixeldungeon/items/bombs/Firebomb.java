@@ -56,10 +56,10 @@ public class Firebomb extends Bomb {
 				} else {
 					GameScene.add(Blob.seed(i, 10, Fire.class));
 				}
-				CellEmitter.get(i).burst(FlameParticle.FACTORY, 5);
+				if (Dungeon.coop == null) CellEmitter.get(i).burst(FlameParticle.FACTORY, 5);
 			}
 		}
-		Sample.INSTANCE.play(Assets.Sounds.BURNING);
+		if (Dungeon.coop == null) Sample.INSTANCE.play(Assets.Sounds.BURNING);
 	}
 	
 	@Override

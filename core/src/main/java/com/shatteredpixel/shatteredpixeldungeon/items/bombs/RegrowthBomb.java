@@ -61,7 +61,7 @@ public class RegrowthBomb extends Bomb {
 	public void explode(int cell) {
 		super.explode(cell);
 		
-		if (Dungeon.level.heroFOV[cell]) {
+		if (Dungeon.coop == null && Dungeon.level.heroFOV[cell]) {
 			Splash.at(cell, 0x00FF00, 30);
 		}
 		
@@ -73,7 +73,7 @@ public class RegrowthBomb extends Bomb {
 				Char ch = Actor.findChar(i);
 				int t = Dungeon.level.map[i];
 				if (ch != null){
-					if (ch.alignment == Dungeon.hero.alignment) {
+					if (ch.alignment == (damageOwner() == null ? Dungeon.hero : damageOwner()).alignment) {
 						//same as a healing potion
 						PotionOfHealing.cure(ch);
 						PotionOfHealing.heal(ch);

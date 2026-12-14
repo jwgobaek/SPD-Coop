@@ -34,7 +34,7 @@ public final class PublicDungeon {
             reference=ref==null ? "" : ref;
             String label=rows.get("label"+id);
             String family=rows.get("family"+id);
-            String stackPattern = "DART".equals(kind) ? "(?:dart|(?:chilling|shocking|paralytic|poison|blinding)dart)"
+            String stackPattern = "DART".equals(kind) ? "(?:dart|(?:chilling|shocking|paralytic|poison|blinding|rot|holy|adrenaline|healing|cleansing)dart)"
                     : kind.toLowerCase(Locale.ROOT);
             stackType=isMissileKind(kind) && family!=null && family.matches(stackPattern+"\\.[0-9a-f]{32}") ? family : (kind.equals("FOOD") || kind.equals("HEALING") || kind.equals("UPGRADE") || kind.equals("IDENTIFY") || kind.equals("RECHARGING_SCROLL") || kind.equals("LULLABY_SCROLL")) && label!=null ? label : "";
             sprite=number(f[2],0,1023); quantity=number(f[3],1,Integer.MAX_VALUE); upgrade=f[4];
@@ -203,7 +203,7 @@ public final class PublicDungeon {
             if(item.kind.equals("RECHARGING_SCROLL")) verbs.add("READ_RECHARGING");
             if(source.rows.containsKey("mask"+item.id)) verbs.add("USE_MASK");
             if(item.kind.equals("POTION") || item.kind.equals("HEALING") || item.kind.equals("HASTE_POTION")) verbs.add("DRINK");
-            if(source.rows.containsKey("potionthrow"+item.id) || isMissileKind(item.kind) || item.kind.equals("FOOD") || item.kind.equals("SLEEP_STONE") || item.kind.equals("THROW_STONE")) verbs.add("THROW");
+            if(source.rows.containsKey("trialthrow"+item.id) || source.rows.containsKey("potionthrow"+item.id) || isMissileKind(item.kind) || item.kind.equals("FOOD") || item.kind.equals("SLEEP_STONE") || item.kind.equals("THROW_STONE")) verbs.add("THROW");
             if (item.kind.equals("DART") && item.sprite == com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.DART
                     && source.rows.keySet().stream().anyMatch(k->k.startsWith("tipseed"))) verbs.add("TIP_DART");
             if(item.kind.equals("BOW")) verbs.add("SHOOT");

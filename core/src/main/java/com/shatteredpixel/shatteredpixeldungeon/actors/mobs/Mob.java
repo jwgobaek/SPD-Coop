@@ -1083,6 +1083,8 @@ public abstract class Mob extends Char {
 				rewardOwner = ((com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll)cause).damageReader();
 			if (cause instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfWarding.Ward)
 				rewardOwner = com.shatteredpixel.shatteredpixeldungeon.CoopSession.summonerOf((Char)cause);
+            if (cause instanceof com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb)
+                rewardOwner = ((com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb)cause).damageOwner();
             if (cause instanceof com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb.ConjuredBomb)
                 rewardOwner = ((com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb.ConjuredBomb)cause).thrower;
 			if (cause instanceof com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Corrosion)

@@ -76,6 +76,71 @@ public class Bomb extends Item {
 
 	public Fuse fuse;
 
+	// An armed item's original thrower is independent of the current scheduler input.
+	private int caster;
+	private long parentExplosion, rootExplosion;
+	private int chainCaster;
+	private boolean environment;
+
+	public int throwerId() { return caster; }
+	public long parentExplosion() { return parentExplosion; }
+	public long rootExplosion() { return rootExplosion; }
+
+	public Hero damageOwner() {
+		if (Dungeon.coop == null) return null;
+		int cause = causeId();
+		for (int seat=0; seat<2; seat++)
+			if (Dungeon.coop.hero(seat).id() == cause) return Dungeon.coop.hero(seat);
+		return null;
+	}
+
+	private int causeId() {
+		if (environment) return 0;
+		if (parentExplosion != 0) return chainCaster;
+		if (this instanceof ConjuredBomb && ((ConjuredBomb)this).thrower != null)
+			return ((ConjuredBomb)this).thrower.id();
+		return caster;
+	}
+
+	/** Heating a heap or another environmental blast does not award a kill to the last input. */
+	public void triggeredBy(Bomb source) {
+		if (source == null) {
+			environment = true;
+			return;
+		}
+		parentExplosion = Dungeon.coop.ownership.identity(source);
+		rootExplosion = source.rootExplosion == 0 ? parentExplosion : source.rootExplosion;
+		chainCaster = source.causeId();
+	}
+
+	public boolean boundFuse() {
+		return fuse != null && fuse.bomb == this && fuse.getClass() == fuseType(getClass().getName());
+	}
+
+	public static Class<? extends Fuse> fuseType(String name) {
+		if (Bomb.class.getName().equals(name)) return Fuse.class;
+		if (Noisemaker.class.getName().equals(name)) return Noisemaker.NoisemakerFuse.class;
+		if (ArcaneBomb.class.getName().equals(name)) return ArcaneBomb.ArcaneBombFuse.class;
+		for (Class<? extends Bomb> type : EnhanceBomb.validIngredients.values())
+			if (type.getName().equals(name)) return Fuse.class;
+		return null;
+	}
+
+	public void landInTrial(Hero hero, int cell) {
+		if (Dungeon.coop == null || !Dungeon.coop.fuseTrial() || fuse != null || quantity() != 1
+				|| !Dungeon.coop.ownership.allowed(this, Dungeon.coop.playerOf(hero)))
+			throw new IllegalStateException("Invalid trial bomb");
+		Dungeon.coop.ownership.claim(this, Dungeon.coop.playerOf(hero));
+		caster = hero.id();
+		light();
+		super.onThrow(cell);
+	}
+
+	private void light() {
+		if (Dungeon.coop!=null) Dungeon.coop.recordLitItem();
+		Actor.addDelayed(fuse = createFuse().ignite(this), 2);
+	}
+
 	//FIXME using a static variable for this is kinda gross, should be a better way
 	private static boolean lightingFuse = false;
 
@@ -120,7 +185,7 @@ public class Bomb extends Item {
 	@Override
 	protected void onThrow( int cell ) {
 		if (!Dungeon.level.pit[ cell ] && lightingFuse) {
-			Actor.addDelayed(fuse = createFuse().ignite(this), 2);
+			light();
 		}
 		super.onThrow( cell );
 	}
@@ -132,14 +197,16 @@ public class Bomb extends Item {
 			fuse.snuff();
 			fuse = null;
 		}
+		if (Dungeon.coop != null) caster = 0;
 		return super.doPickUp(hero, pos);
 	}
 
 	public void explode(int cell){
-		//We're blowing up, so no need for a fuse anymore.
+		// Keep the origin of an explosion distinct from deliberately snuffing a live item.
 		if (fuse != null) {
-			fuse.snuff();
-			this.fuse = null;
+			Fuse lit = fuse;
+			fuse = null;
+			lit.snuff();
 		}
 
 		if (Dungeon.coop==null) Sample.INSTANCE.play( Assets.Sounds.BLAST );
@@ -182,7 +249,7 @@ public class Bomb extends Item {
 				//destroys items / triggers bombs caught in the blast.
 				Heap heap = Dungeon.level.heaps.get(i);
 				if (heap != null) {
-					heap.explode();
+					heap.explode(this);
 				}
 			}
 			
@@ -262,13 +329,27 @@ public class Bomb extends Item {
 	public void storeInBundle(Bundle bundle) {
 		super.storeInBundle(bundle);
 		bundle.put( FUSE, fuse );
+		if (Dungeon.coop != null && fuse != null) bundle.put("coop_caster", caster);
 	}
 
 	@Override
 	public void restoreFromBundle(Bundle bundle) {
 		super.restoreFromBundle(bundle);
-		if (bundle.contains( FUSE ))
-			Actor.add( fuse = ((Fuse)bundle.get(FUSE)).ignite(this) );
+		if (bundle.contains(FUSE)) {
+			Fuse restored = (Fuse)bundle.get(FUSE);
+			if (Dungeon.coop == null) {
+				Actor.add(fuse = restored.ignite(this));
+			} else {
+				// The physical ledger and the active floor must exist before registration.
+				if (restored == null || restored.id() != bundle.getBundle(FUSE).getInt("id")
+						|| !bundle.contains("coop_caster")) throw new IllegalArgumentException("Fuse identity");
+				caster = bundle.getInt("coop_caster");
+				fuse = restored;
+				fuse.bomb = this;
+			}
+		} else if (Dungeon.coop != null && bundle.contains("coop_caster")) {
+			throw new IllegalArgumentException("Unlit bomb with thrower");
+		}
 	}
 
 	//used to track the death from friendly magic badge, if an explosion was conjured by magic
@@ -322,12 +403,17 @@ public class Bomb extends Item {
 		}
 
 		public boolean freeze(){
+			if (Dungeon.coop != null) bomb.caster = 0;
 			bomb.fuse = null;
 			snuff();
 			return true;
 		}
 
 		public void snuff(){
+			if (Dungeon.coop != null && bomb != null && bomb.fuse == this) {
+				bomb.fuse = null;
+				bomb.caster = 0;
+			}
 			Actor.remove( this );
 		}
 	}

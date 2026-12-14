@@ -73,22 +73,22 @@ public class FlashBangBomb extends Bomb {
 			int damage = Math.round(Random.NormalIntRange(4 + Dungeon.scalingDepth(), 12 + 3*Dungeon.scalingDepth()) / 4f);
 			ch.damage(damage, new Electricity());
 			if (ch.isAlive()) Buff.prolong(ch, Paralysis.class, Paralysis.DURATION);
-			arcs.add(new Lightning.Arc(DungeonTilemap.tileCenterToWorld(cell), ch.sprite.center()));
+			if (Dungeon.coop == null) arcs.add(new Lightning.Arc(DungeonTilemap.tileCenterToWorld(cell), ch.sprite.center()));
 
-			if (ch == Dungeon.hero){
+			if (Dungeon.coop == null && ch == Dungeon.hero){
 				GameScene.flash(0x80FFFFFF);
 			}
 
-			if (ch == Dungeon.hero && !ch.isAlive()) {
+			if (Dungeon.coop == null && ch == Dungeon.hero && !ch.isAlive()) {
 				Badges.validateDeathFromFriendlyMagic();
 				GLog.n(Messages.get(this, "ondeath"));
 				Dungeon.fail(this);
 			}
 		}
 
-		CellEmitter.center(cell).burst(SparkParticle.FACTORY, 20);
-		Dungeon.hero.sprite.parent.addToFront(new Lightning(arcs, null));
-		Sample.INSTANCE.play( Assets.Sounds.LIGHTNING );
+		if (Dungeon.coop == null) CellEmitter.center(cell).burst(SparkParticle.FACTORY, 20);
+		if (Dungeon.coop == null) Dungeon.hero.sprite.parent.addToFront(new Lightning(arcs, null));
+		if (Dungeon.coop == null) Sample.INSTANCE.play( Assets.Sounds.LIGHTNING );
 	}
 	
 	@Override

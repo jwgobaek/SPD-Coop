@@ -532,6 +532,8 @@ final class SeatProjection {
                 if (game.ownership.owner(item)==game.player(seat)) {
                     if (item instanceof TimekeepersHourglass && ((TimekeepersHourglass)item).canEnterStasis(hero))
                         rows.put("timestasis"+ids.get(item), "1");
+                    if (game.fuseTrial() && item.getClass()==com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb.class)
+                        rows.put("trialthrow"+ids.get(item),"1");
                     if (plainDarts && item instanceof com.shatteredpixel.shatteredpixeldungeon.plants.Plant.Seed) {
                         String type=com.shatteredpixel.shatteredpixeldungeon.CoopDarts.preview(item);
                         if (type!=null) rows.put("tipseed"+ids.get(item),selection+","+type);

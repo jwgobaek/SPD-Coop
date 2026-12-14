@@ -67,12 +67,12 @@ public class WoollyBomb extends Bomb {
 				sheep.pos = i;
 				GameScene.add(sheep);
 				Dungeon.level.occupyCell(sheep);
-				CellEmitter.get(i).burst(Speck.factory(Speck.WOOL), 4);
+				if (Dungeon.coop == null) CellEmitter.get(i).burst(Speck.factory(Speck.WOOL), 4);
 			}
 		}
 		
-		Sample.INSTANCE.play(Assets.Sounds.PUFF);
-		Sample.INSTANCE.play(Assets.Sounds.SHEEP);
+		if (Dungeon.coop == null) Sample.INSTANCE.play(Assets.Sounds.PUFF);
+		if (Dungeon.coop == null) Sample.INSTANCE.play(Assets.Sounds.SHEEP);
 		
 	}
 	

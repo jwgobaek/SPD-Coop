@@ -40,7 +40,9 @@ public class PhysicalTransmutationTest extends HeadlessDungeon {
     static StagedInput stage(CoopSession g,int seat,String name) {
         CoopMageTest.encounter(g,seat);
         var reader=g.hero(seat);
+        if (name.startsWith("readingmorphupper")) reader.STR=20;
         MeleeWeapon dagger=name.startsWith("readingmorpht") ? new HandAxe() : new Dagger();
+        if (name.startsWith("readingmorphupper")) dagger=name.contains("three") ? new Sword() : name.contains("four") ? new Longsword() : new Greatsword();
         dagger.identify();
         MultiAlchemyTest.pick(g,seat,dagger);
         assertTrue(step(g,EQUIP,0,dagger));
@@ -55,6 +57,13 @@ public class PhysicalTransmutationTest extends HeadlessDungeon {
         var hero=g.hero(seat);
         var page=hero.belongings.getItem(ScrollOfTransmutation.class);
         if (page==null || page.quantity()!=1 || !page.isKnown()) return false;
+        if (name.startsWith("readingmorphupper")) {
+            var current=hero.belongings.weapon;
+            int tier=name.contains("three")?3:name.contains("four")?4:5;
+            return g.reading(seat)==null && current instanceof MeleeWeapon && !(current instanceof Sword)
+                    && !(current instanceof Longsword) && !(current instanceof Greatsword)
+                    && ((MeleeWeapon)current).tier==tier && g.ownership.owner(current)==g.player(seat);
+        }
         if (name.startsWith("readingmorphtwo")) return g.reading(seat)==null
                 && hero.belongings.weapon instanceof MeleeWeapon && !(hero.belongings.weapon instanceof HandAxe)
                 && ((MeleeWeapon)hero.belongings.weapon).tier==2 && g.ownership.owner(hero.belongings.weapon)==g.player(seat);

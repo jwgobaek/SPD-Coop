@@ -40,6 +40,12 @@ public class DisplacingDart extends TippedDart {
 		image = ItemSpriteSheet.DISPLACING_DART;
 	}
 	
+	private static boolean visible(Char attacker, int pos) {
+		if (Dungeon.coop != null && attacker instanceof com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero)
+			return Dungeon.coop.knowledge((com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero)attacker).visible(pos);
+		return Dungeon.level.heroFOV[pos];
+	}
+
 	@Override
 	public int proc(Char attacker, Char defender, int damage) {
 
@@ -65,7 +71,7 @@ public class DisplacingDart extends TippedDart {
 						&& (!Char.hasProp(defender, Char.Property.LARGE) || Dungeon.level.openSpace[pos])
 						&& Actor.findChar(pos) == null){
 
-					if (Dungeon.level.heroFOV[pos]){
+					if (visible(attacker, pos)){
 						visiblePositions.add(pos);
 					} else {
 						nonVisiblePositions.add(pos);
@@ -98,7 +104,7 @@ public class DisplacingDart extends TippedDart {
 				if (defender == Dungeon.hero){
 					Dungeon.observe();
 					GameScene.updateFog();
-				} else if (!Dungeon.level.heroFOV[chosenPos]){
+				} else if (!visible(attacker, chosenPos)){
 					Buff.append(attacker, TalismanOfForesight.CharAwareness.class, 5f).charID = defender.id();
 				}
 			}

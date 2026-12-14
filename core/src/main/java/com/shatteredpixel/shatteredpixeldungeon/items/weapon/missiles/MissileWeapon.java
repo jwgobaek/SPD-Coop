@@ -310,7 +310,10 @@ abstract public class MissileWeapon extends Weapon {
         if (share && (!bow.safeCoopImpact(user,this,Actor.findChar(ordinary))
                 || ordinary != target && !bow.safeCoopImpact(user,this,Actor.findChar(target)))) return -1;
         // Validate both possible impact cells before the native trajectory roll consumes any RNG.
-        int cell=throwPos(user,target);
+        return resolveCoopImpact(user,throwPos(user,target));
+    }
+
+    private int resolveCoopImpact(Hero user,int cell) {
         Char hit=Actor.findChar(cell);
 		boolean occupied=Actor.findChar(cell)!=null;
 		float delay=castDelay(user,cell);

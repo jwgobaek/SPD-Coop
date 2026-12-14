@@ -177,7 +177,7 @@ public final class RestartClient {
                 if (mode.startsWith("tengu-setup-growth-")) {
                     character=i==0?"WARRIOR":"HUNTRESS";
                     if (mode.matches(".*-(warppropose|warpreturn)[01]")) character="MAGE";
-                    if (mode.matches(".*-(swordcleave(regular|long|great)?|prisonitemdagger|prisonitemassassin|prisonitemscythe|prisonitemdirk|prisonitemsickle|prisonitemblow[a-z]+|prisonitemreach[a-z]+)[01]")) character="DUELIST";
+                    if (mode.matches(".*-(swordcleave(regular|long|great)?|prisonitemdagger|prisonitemassassin|prisonitemscythe|prisonitemdirk|prisonitemsickle|prisonitemstance[a-z]+|prisonitemblow[a-z]+|prisonitemreach[a-z]+)[01]")) character="DUELIST";
                     if (mode.matches(".*-(earthhold|earthfree|wardhold|wardfree|mapread|maprecall|stasisfloor|stasisorder|stasisexpiry|stasisblocked|stasisrank|stasishold|stasisrelease|divineshield|beamingray|lifelink|bookward|paladinheal|paladinaura|prayer|hallow|wall|holylance|cleanse|trinitymindwardhistory|trinitymindwardcast|trinitymindgrowhistory|trinitymindgrowcast|trinitymindearthhistory|trinitymindearthcast|trinitymindrayhistory|trinitymindraycast|trinitymindprismhistory|trinitymindmissilehistory|recallid|readrecharge|recallrecharge|readlullaby|recalllullaby|trinitymind|trinityspirit|trinitybodyhistory|trinitymindhistory|trinityspirithistory|trinitybloomhistory|trinityfirehistory|trinityblockhistory|trinitymindselect|trinityspiritselect|intuition|bless|trinityselect|trinity|ascendform|lightally|lightorder|radiance|smite|sunray|divinesense|lightshield|light|blessweapon|ward)[01]")) character="CLERIC";
                     if (mode.matches(".*-(monkflurry|monkdash|monkmeditate|monkdragonkick|strikeshock|strikeblock|strikevenom|strikekinetic|strikebloom|heroicenergy|challenge|elestrike|feint|swap|monkfocus|guardshield|stance|lunge|spike|charged)[01]")) character="DUELIST";
                     if (mode.matches(".*-(cacheinvest|cachepickup)[01]")) character=i==mode.charAt(mode.length()-1)-'0'?"ROGUE":"MAGE";
@@ -498,6 +498,7 @@ public final class RestartClient {
                     : boundary.equals("enter") || boundary.equals("arena") ? "MOVE" : "ATTACK";
             boolean growth=boundary.startsWith("growth-");
             if (growth) verb=RestartHost.read(path,"growth-action");
+            if (boundary.startsWith("growth-prisonitemfuse")) travel=verb.equals("TRAVEL");
             boolean interior=boundary.startsWith("interior-");
             boolean dm=boundary.startsWith("dm-");
             boolean mine=boundary.startsWith("mine-");
@@ -565,7 +566,7 @@ public final class RestartClient {
                     seat=boundary.equals("yog-win")?1-owner:owner;
                 }
                 PublicDungeon view=new PublicDungeon(state(seat));
-                if (growth && (boundary.startsWith("growth-readingpass") || boundary.startsWith("growth-cachepickup") || boundary.startsWith("growth-warppropose") || boundary.startsWith("growth-warpreturn"))) assertEquals(2,view.depth);
+                if (growth && (boundary.startsWith("growth-prisonitemfusereturn") || boundary.startsWith("growth-readingpass") || boundary.startsWith("growth-cachepickup") || boundary.startsWith("growth-warppropose") || boundary.startsWith("growth-warpreturn"))) assertEquals(2,view.depth);
                 else if (growth) assertEquals(boundary.matches("growth-(owner|grant|right)[01]") ? 10 : 1,view.depth);
                 else if (ascent) assertEquals(0,view.branch);
                 else if (elemental) { assertEquals(18,view.depth); assertEquals(1,view.branch); }
@@ -620,6 +621,8 @@ public final class RestartClient {
                     handle=item(seat,"BAG","POTION");
                 if (verb.equals("THROW") && boundary.startsWith("growth-fearstone"))
                     handle=item(seat,"BAG","THROW_STONE");
+                else if (verb.equals("THROW") && boundary.startsWith("growth-prisonitemfuse"))
+                    handle=view.belongings.stream().filter(it -> view.source.rows.containsKey("trialthrow"+it.id) && view.actions(it).contains("THROW")).findFirst().orElseThrow().id;
                 else if (growth && verb.equals("THROW")) handle=boundary.contains("rationthrow")
                         ? view.belongings.stream().filter(it -> it.kind.equals("FOOD") && view.actions(it).contains("THROW")).findFirst().get().id
                         : item(seat,"BAG",boundary.contains("bowthrow") ? "STONE" : (boundary.contains("poisontip") || boundary.contains("prisonitemdart")) ? "DART" : "SPIKE");

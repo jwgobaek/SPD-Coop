@@ -53,23 +53,13 @@ public class BombHeapComparison extends HeadlessDungeon {
                 resolve(game,seat,cell,door,other,ratId,fuse);
                 return;
             }
-            // A transient Fuse isn't admitted by the production checkpoint graph.
-            // Keep this a native item round trip. It must not be advertised as room recovery.
-            IllegalStateException blocked=assertThrows(IllegalStateException.class,game::checkpoint);
-            assertTrue(blocked.getMessage(),blocked.getMessage().contains("Bomb$Fuse"));
-            saved=new Bundle();
-            saved.put("item",item);
-            var heap=Dungeon.level.heaps.get(cell);
-            assertTrue(heap.items.remove(item));
-            Actor.remove(item.fuse);
-            var replacement=(Bomb)saved.get("item");
-            assertNotSame(item,replacement);
-            game.ownership.transform(item,replacement);
-            heap.items.add(replacement);
-            item=replacement;
+            saved=game.checkpoint();
+        }
+        try (CoopSession game=CoopSession.restore(saved)) {
+            Bomb item=(Bomb)Dungeon.level.heaps.get(cell).peek();
             assertEquals(id,game.ownership.identity(item));
             assertEquals(game.player(seat),game.ownership.owner(item));
-            System.out.printf("NATIVE round-trip seat=%d heap=%d id=%d roomCheckpoint=REJECTED%n",seat,cell,id);
+            System.out.printf("NATIVE round-trip seat=%d heap=%d id=%d roomCheckpoint=RESTORED%n",seat,cell,id);
             assertEquals(fuse,item.fuse.id());
             assertSame(item.fuse,Actor.findById(fuse));
             assertEquals(delay,item.fuse.cooldown(),0f);

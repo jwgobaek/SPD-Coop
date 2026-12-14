@@ -231,7 +231,7 @@ public class Heap implements Bundlable {
 		}
 		
 		if (Dungeon.coop != null) for (Item item : items) {
-			if (item instanceof Bomb && (item.getClass()!=Bomb.class || ((Bomb)item).fuse!=null)) throw new IllegalStateException("Unsupported burning bomb or live fuse");
+			if (item instanceof Bomb && (item.getClass()!=Bomb.class && !(Dungeon.coop.fuseTrial() && Bomb.fuseType(item.getClass().getName())!=null) || ((Bomb)item).fuse!=null && !((Bomb)item).boundFuse())) throw new IllegalStateException("Unsupported burning bomb or live fuse");
 		}
 		boolean burnt = false;
 		boolean evaporated = false;
@@ -248,6 +248,7 @@ public class Heap implements Bundlable {
 				burnt = true;
 			} else if (item instanceof Bomb) {
 				items.remove( item );
+				if (Dungeon.coop!=null) ((Bomb)item).triggeredBy(null);
 				((Bomb) item).explode( pos );
 				if (((Bomb) item).explodesDestructively()) {
 					//stop processing the burning, it will be replaced by the explosion.
@@ -278,7 +279,9 @@ public class Heap implements Bundlable {
 	}
 
 	//Note: should not be called to initiate an explosion, but rather by an explosion that is happening.
-	public void explode() {
+	public void explode() { explode(null); }
+
+	public void explode(Bomb source) {
 		hidden = false;
 
 		//breaks open most standard containers, mimics die.
@@ -304,7 +307,7 @@ public class Heap implements Bundlable {
 				}
 
 				if (Dungeon.coop!=null && (item instanceof Potion && !((Potion)item).supportsCoopShatter()
-						|| item instanceof Bomb && (item.getClass()!=Bomb.class || ((Bomb)item).fuse!=null)))
+						|| item instanceof Bomb && (item.getClass()!=Bomb.class && !(Dungeon.coop.fuseTrial() && Bomb.fuseType(item.getClass().getName())!=null) || ((Bomb)item).fuse!=null && !((Bomb)item).boundFuse())))
 					throw new UnsupportedOperationException("Unsupported blast item "+item.getClass().getSimpleName());
 				if (item instanceof Potion) {
 					items.remove(item);
@@ -316,6 +319,7 @@ public class Heap implements Bundlable {
 
 				} else if (item instanceof Bomb) {
 					items.remove( item );
+					if (Dungeon.coop!=null) ((Bomb)item).triggeredBy(source);
 					((Bomb) item).explode(pos);
 					if (((Bomb) item).explodesDestructively()) {
 						//stop processing current explosion, it will be replaced by the new one.
@@ -340,7 +344,7 @@ public class Heap implements Bundlable {
 		if (type != Type.HEAP) return true;
 		for (Item item : items) {
 			if (item instanceof Potion && !item.unique && !((Potion)item).supportsCoopShatter()) return false;
-			if (item instanceof Bomb && ((Bomb)item).fuse != null) return false;
+			if (item instanceof Bomb && ((Bomb)item).fuse != null && (item.getClass()!=Bomb.class && !(Dungeon.coop.fuseTrial() && Bomb.fuseType(item.getClass().getName())!=null) || !((Bomb)item).boundFuse())) return false;
 		}
 		return true;
 	}

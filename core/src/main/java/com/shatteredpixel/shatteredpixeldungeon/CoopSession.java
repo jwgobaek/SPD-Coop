@@ -156,6 +156,11 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Vampir
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Spear;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.HandAxe;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Whip;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sai;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Flail;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.RunicBlade;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Katana;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greataxe;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Shocking;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Lucky;
@@ -272,6 +277,11 @@ public final class CoopSession implements AutoCloseable {
     public final CoopFloors stairs = new CoopFloors(this);
     private CoopReading reading;
     private boolean bookTrial;
+    boolean fuseFormat;
+    private boolean fuseTrial;
+    void beginFuseTrial() { checkExecutor(); fuseFormat=true; fuseTrial=true; }
+    public boolean fuseTrial() { return fuseTrial; }
+    public void recordLitItem() { checkExecutor(); fuseFormat=true; }
     void beginBookTrial() { checkExecutor(); bookTrial = true; }
     public boolean bookTrial() { return bookTrial; }
     public int proposedPassage() {
@@ -527,6 +537,13 @@ public final class CoopSession implements AutoCloseable {
 
     private static int innerReadingSchema(Bundle state) {
         int schema = state.getInt("schema");
+        if (schema==31) {
+            schema=state.getInt("fuse_schema");
+            if (schema<1 || schema>30 || state.contains("fuse_trial") && !state.getBoolean("fuse_trial"))
+                throw new IllegalArgumentException("Invalid fuse envelope");
+        } else if (state.contains("fuse_schema") || state.contains("fuse_trial")) {
+            throw new IllegalArgumentException("Unexpected fuse state");
+        }
         if ((schema == 30) != state.contains("passage")
                 || schema == 30 && (!state.contains("reading") || !state.getBoolean("book_trial")))
             throw new IllegalArgumentException("Invalid Passage envelope");
@@ -1295,11 +1312,21 @@ public final class CoopSession implements AutoCloseable {
 
     public static boolean supportedWeaponAbility(Item item) {
         return item instanceof MeleeWeapon.TargetedAbility || item instanceof Rapier || item instanceof CleavingWeapon && basicWeaponType(item)
-                || item instanceof Crossbow || item instanceof Quarterstaff || item instanceof RoundShield;
+                || item instanceof Crossbow || item instanceof Quarterstaff || item instanceof RoundShield
+                || item instanceof Scimitar || item instanceof Greatshield;
+    }
+
+    // Native ordinary attacks. Ability admission remains a separate, narrower check.
+    private static boolean upperMelee(Item item) {
+        Class<?> type=item.getClass();
+        return type==Scimitar.class || type==Sai.class || type==Whip.class
+                || type==Flail.class || type==RunicBlade.class || type==Katana.class
+                || type==Greataxe.class || type==Greatshield.class || type==Gauntlet.class;
     }
 
     public static boolean basicWeaponType(Item item) {
         return item!=null && ((item instanceof MagesStaff && ((MagesStaff)item).coopWand()!=null)
+                || upperMelee(item)
                 || item.getClass()==Sword.class || item.getClass()==Longsword.class || item.getClass()==Greatsword.class
                 || item.getClass()==Quarterstaff.class || item.getClass()==RoundShield.class || item.getClass()==Gloves.class || item.getClass()==WornShortsword.class
                 || item.getClass()==Rapier.class || item.getClass()==com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Cudgel.class || item.getClass()==Shortsword.class || item instanceof MeleeWeapon.TargetedAbility
@@ -1734,6 +1761,11 @@ public final class CoopSession implements AutoCloseable {
                         } else if (weapon instanceof Quarterstaff) {
                             ((Quarterstaff)weapon).duelistAbility(hero,cell);
                             return true;
+                        } else if (weapon instanceof Scimitar) {
+                            ((Scimitar)weapon).duelistAbility(hero,cell);
+                            return true; // native instant ability, like Defensive Stance
+                        } else if (weapon instanceof Greatshield) {
+                            ((Greatshield)weapon).duelistAbility(hero,cell);
                         } else ((RoundShield)weapon).duelistAbility(hero,cell);
                     }
                     break;
@@ -1991,7 +2023,7 @@ public final class CoopSession implements AutoCloseable {
                     Heap heap = level.heaps.get(hero.pos);
                     if (cell != hero.pos || heap == null || heap.hidden || heap.type != Heap.Type.HEAP || item == null || heap.peek() != item
                             || (item instanceof Dewdrop && !Dewdrop.canCollect(hero,cell))
-                            || (!(item instanceof Dewdrop) && !(item instanceof DriedRose.Petal) && !(item instanceof BrokenSeal && ownership.owner(item)==player) && !CoopVault.questPickup(item,cell) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.EnergyCrystal) && item.getClass()!=Gold.class && item.getClass()!=IronKey.class && item.getClass()!=WornKey.class && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe && ownership.owner(item)==player) && item.getClass()!=GooBlob.class && item.getClass()!=com.shatteredpixel.shatteredpixeldungeon.items.quest.MetalShard.class && item.getClass()!=com.shatteredpixel.shatteredpixeldungeon.items.TengusMask.class && !(Dungeon.depth==26 && item.getClass()==com.shatteredpixel.shatteredpixeldungeon.items.Amulet.class && !Statistics.amuletObtained) && item.getClass()!=com.shatteredpixel.shatteredpixeldungeon.items.KingsCrown.class && !supportedWandType(item) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand && ownership.owner(item)==player) && !(item instanceof CorpseDust || item instanceof Embers || item instanceof CeremonialCandle || item instanceof Rotberry.Seed) && !(item instanceof Potion) && !(item instanceof Ring || item instanceof StoneOfEnchantment || item instanceof TimekeepersHourglass || item instanceof UnstableSpellbook || item instanceof SandalsOfNature || item instanceof MasterThievesArmband || item instanceof EtherealChains || item instanceof DriedRose || item instanceof TalismanOfForesight || item instanceof HornOfPlenty || item instanceof AlchemistsToolkit || item instanceof ChaliceOfBlood) && !supportedScroll(item) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ExoticScroll && ownership.owner(item)==player) && !CoopAlchemy.isSeed(item) && !Scroll.ScrollToStone.isIngredient(item) && !Scroll.ScrollToStone.isResult(item) && !basicMissile(item) && !basicArmorType(item) && !statueWeapon(item) && !(basicWeaponType(item) && ScrollOfRemoveCurse.uncursable(hero, item)) && !(item instanceof Food) && !(item instanceof Honeypot || item instanceof Honeypot.ShatteredPot) && item.getClass() != Ankh.class && !basicWeapon(item))
+                            || (!(item instanceof Dewdrop) && !(item instanceof DriedRose.Petal) && !(item instanceof BrokenSeal && ownership.owner(item)==player) && !CoopVault.questPickup(item,cell) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.EnergyCrystal) && item.getClass()!=Gold.class && item.getClass()!=IronKey.class && item.getClass()!=WornKey.class && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe && ownership.owner(item)==player) && item.getClass()!=GooBlob.class && item.getClass()!=com.shatteredpixel.shatteredpixeldungeon.items.quest.MetalShard.class && item.getClass()!=com.shatteredpixel.shatteredpixeldungeon.items.TengusMask.class && !(Dungeon.depth==26 && item.getClass()==com.shatteredpixel.shatteredpixeldungeon.items.Amulet.class && !Statistics.amuletObtained) && item.getClass()!=com.shatteredpixel.shatteredpixeldungeon.items.KingsCrown.class && !supportedWandType(item) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand && ownership.owner(item)==player) && !(item instanceof CorpseDust || item instanceof Embers || item instanceof CeremonialCandle || item instanceof Rotberry.Seed) && !(item instanceof Potion) && !(item instanceof Ring || item instanceof StoneOfEnchantment || item instanceof TimekeepersHourglass || item instanceof UnstableSpellbook || item instanceof SandalsOfNature || item instanceof MasterThievesArmband || item instanceof EtherealChains || item instanceof DriedRose || item instanceof TalismanOfForesight || item instanceof HornOfPlenty || item instanceof AlchemistsToolkit || item instanceof ChaliceOfBlood) && !supportedScroll(item) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ExoticScroll && ownership.owner(item)==player) && !CoopAlchemy.isSeed(item) && !Scroll.ScrollToStone.isIngredient(item) && !Scroll.ScrollToStone.isResult(item) && !(fuseTrial && item.getClass()==com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb.class) && !basicMissile(item) && !basicArmorType(item) && !statueWeapon(item) && !(basicWeaponType(item) && ScrollOfRemoveCurse.uncursable(hero, item)) && !(item instanceof Food) && !(item instanceof Honeypot || item instanceof Honeypot.ShatteredPot) && item.getClass() != Ankh.class && !basicWeapon(item))
                             || (!(item instanceof Dewdrop) && !(item instanceof DriedRose.Petal) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.EnergyCrystal) && item.getClass()!=Gold.class && item.getClass()!=IronKey.class && item.getClass()!=WornKey.class && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe && ownership.owner(item)==player) && !hero.belongings.backpack.canHold(item))) return false;
                     hero.checkVisibleMobs();
                     if (!hero.handle(hero.pos) || !(hero.curAction instanceof HeroAction.PickUp)) throw new IllegalStateException("Unexpected pickup action");
@@ -2126,6 +2158,16 @@ public final class CoopSession implements AutoCloseable {
                     item.execute(hero, Potion.AC_DRINK);
                     break;
                 case THROW:
+                    if (fuseTrial && item!=null && item.getClass()==com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb.class) {
+                        if (ownership.owner(item)!=player || !hero.belongings.backpack.contains(item)
+                                || !level.insideMap(cell) || !knowledge(activeSeat).visible(cell) || cell==hero.pos) return false;
+                        int landing=item.throwPos(hero,cell);
+                        if (!level.insideMap(landing) || !knowledge(activeSeat).visible(landing)
+                                || !supportedLanding(landing) || level.heaps.get(landing)!=null
+                                || Actor.findChar(landing)!=null) return false;
+                        item.finishThrow(hero,landing,null,item.castDelay(hero,landing));
+                        break;
+                    }
                     if (basicFood(item) || CoopConsumables.thrownStone(item) || CoopConsumables.throwablePotion(item)) {
                         if (ownership.owner(item)!=player || !hero.belongings.backpack.contains(item) || !level.insideMap(cell)
                                 || !knowledge(activeSeat).visible(cell) || cell==hero.pos) return false;
@@ -2145,7 +2187,7 @@ public final class CoopSession implements AutoCloseable {
                         requireSealFormat();
                         break;
                     }
-                    if (!basicMissile(item) || !missileLandingAllowed(hero,cell)) return false;
+                    if (!basicMissile(item) || !CoopDarts.allowedShot(hero,item) || !missileLandingAllowed(hero,cell)) return false;
                     int impact=((com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon)item).throwInCoop(hero,cell);
                     if (impact<0) return false;
                     break;
@@ -2456,6 +2498,11 @@ public final class CoopSession implements AutoCloseable {
             }
             if (bookTrial) b.put("book_trial", true);
         }
+        if (fuseFormat) {
+            b.put("fuse_schema",b.getInt("schema"));
+            b.put("schema",31);
+            if (fuseTrial) b.put("fuse_trial",true);
+        }
         b.put("world",Dungeon.worldState());
         b.put("documents",Document.coopState());
         b.put("guest",heroes[1]);
@@ -2561,6 +2608,7 @@ public final class CoopSession implements AutoCloseable {
             persistent.addAll(((com.shatteredpixel.shatteredpixeldungeon.levels.CavesBossLevel)Dungeon.level).pendingGas());
         Actor spawner = Dungeon.level.respawner();
         if (spawner!=null) persistent.add(spawner);
+        if (fuseFormat) CoopFuses.expect(this,persistent);
         if (!persistent.equals(Actor.all())) {
             java.util.Set<Actor> extra=new HashSet<>(Actor.all()); extra.removeAll(persistent);
             java.util.Set<Actor> missing=new HashSet<>(persistent); missing.removeAll(Actor.all());
@@ -2611,6 +2659,8 @@ public final class CoopSession implements AutoCloseable {
             entry.put("owner",ownership.owner(item));
             entry.put("type",item.getClass().getName());
             entry.put("quantity",item.quantity());
+            if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb)
+                CoopFuses.write(entry,e.getKey(),(com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb)item);
             items.put(e.getKey(),entry);
         }
         return items;
@@ -2741,7 +2791,7 @@ public final class CoopSession implements AutoCloseable {
             }
             boolean holding = s.heroes[0].buff(Stasis.StasisBuff.class) != null || s.heroes[1].buff(Stasis.StasisBuff.class) != null;
             if (holding != (stasisSchema(b) == 25)) throw new IllegalArgumentException("Missing stasis envelope");
-            if (holding) s.validateActorGraph();
+            if (holding || s.fuseFormat) s.validateActorGraph();
             s.restoring=false;
             return s;
         } catch (RuntimeException | Error invalid) {
@@ -2759,6 +2809,8 @@ public final class CoopSession implements AutoCloseable {
         if (roster.length!=2 || roster[0]<=0 || roster[1]<=0 || roster[0]==roster[1])
             throw new IllegalArgumentException("Invalid roster");
         System.arraycopy(roster,0,players,0,2);
+        fuseFormat=b.getInt("schema")==31;
+        fuseTrial=fuseFormat && b.getBoolean("fuse_trial");
         Dungeon.restoreWorld(world,true);
         if (b.contains("documents")) Document.restore(b.getBundle("documents"));
         heroes[0]=Dungeon.hero;
@@ -2803,10 +2855,11 @@ public final class CoopSession implements AutoCloseable {
         Actor.add(heroes[1]);
         Actor.init();
         level.addRespawner();
-        Actor.restoreSchedule(b.getBundle("schedule"),partyDefeated ? null : heroes[activeSeat]);
-        for (Char ch : Actor.chars()) attachSprite(ch);
         HashSet<Long> ids=new HashSet<>();
         restoreItems(physicalItems(wandIdentities || floorSchema(b)>=12),b.getBundle("items"),b.getLong("nextItem"),ids);
+        if (fuseFormat) CoopFuses.register(this,b.getBundle("floor"),b.getBundle("items"));
+        Actor.restoreSchedule(b.getBundle("schedule"),partyDefeated ? null : heroes[activeSeat]);
+        for (Char ch : Actor.chars()) attachSprite(ch);
         for (int seat = 0; seat < heroes.length; seat++) {
             if (b.contains("enchant" + seat) && scrollSchema(b) != 24)
                 throw new IllegalArgumentException("Unexpected scroll choice");
@@ -2918,6 +2971,7 @@ public final class CoopSession implements AutoCloseable {
                     (e.getKey().startsWith("shop") && owner==0) ||
                     ((e.getKey().startsWith("s0_") || e.getKey().startsWith("s1_")) && owner!=players[e.getKey().charAt(1)-'0']))
                 throw new IllegalArgumentException("Item owner or object mismatch");
+            CoopFuses.restored(item,e.getKey(),entry);
             ownership.restored(item,id,owner,ceiling);
         }
     }

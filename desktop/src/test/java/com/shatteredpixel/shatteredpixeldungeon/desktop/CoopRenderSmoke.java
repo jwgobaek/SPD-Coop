@@ -511,7 +511,7 @@ public final class CoopRenderSmoke {
     }
 
     private static boolean newContentInput() {
-        return regionShot.matches("(hourstasis|physicalrage|physicaldread|readingbegin|readingmorphstart|readingmorphtier|readingpassoffer|readingblocked|readingbookdraw|readingmirror|readingsiren|prisonitemsteal|prisonitemdart[a-z]+|prisonitemblow[a-z]+|prisonitemreach[a-z]+|prisonitemdagger|prisonitemassassin|prisonitemscythe)-input");
+        return regionShot.matches("(hourstasis|physicalrage|physicaldread|readingbegin|readingmorphstart|readingmorphtier|readingpassoffer|readingblocked|readingbookdraw|readingmirror|readingsiren|prisonitemsteal|prisonitemdart[a-z]+|prisonitemstance[a-z]+|prisonitemblow[a-z]+|prisonitemreach[a-z]+|prisonitemdagger|prisonitemassassin|prisonitemscythe)-input");
     }
 
     private static PublicDungeon.Loot stagedItem(PublicDungeon view, String action, int weaponSprite) {
@@ -552,6 +552,7 @@ public final class CoopRenderSmoke {
         boolean dart = regionShot.startsWith("prisonitemdart");
         boolean tip = dart && regionShot.contains("craft");
         boolean weapon = !dart && !steal && regionShot.startsWith("prisonitem");
+        boolean stance=regionShot.startsWith("prisonitemstance");
         boolean blow = regionShot.startsWith("prisonitemblow");
         boolean reach = regionShot.startsWith("prisonitemreach");
         boolean hourglass = regionShot.equals("hourstasis-input");
@@ -560,6 +561,8 @@ public final class CoopRenderSmoke {
         switch (regionShot) {
             // The starting rapier also offers WEAPON_ABILITY. Wait for the fixture weapon itself.
             case "prisonitemblowcudgel-input": sprite=ItemSpriteSheet.CUDGEL; break;
+            case "prisonitemstancedance-input": sprite=ItemSpriteSheet.SCIMITAR; break;
+            case "prisonitemstanceguard-input": sprite=ItemSpriteSheet.GREATSHIELD; break;
             case "prisonitemblowaxe-input": sprite=ItemSpriteSheet.HAND_AXE; break;
             case "prisonitemblowmace-input": sprite=ItemSpriteSheet.MACE; break;
             case "prisonitemblowbattle-input": sprite=ItemSpriteSheet.BATTLE_AXE; break;
@@ -567,6 +570,11 @@ public final class CoopRenderSmoke {
             case "prisonitemreachspear-input": sprite=ItemSpriteSheet.SPEAR; break;
             case "prisonitemreachglaive-input": sprite=ItemSpriteSheet.GLAIVE; break;
             case "prisonitemdartcraftcold-input": sprite=ItemSpriteSheet.DART; break;
+            case "prisonitemdartrot-input": sprite=ItemSpriteSheet.ROT_DART; break;
+            case "prisonitemdartheal-input": sprite=ItemSpriteSheet.HEALING_DART; break;
+            case "prisonitemdarthaste-input": sprite=ItemSpriteSheet.ADRENALINE_DART; break;
+            case "prisonitemdartclean-input": sprite=ItemSpriteSheet.CLEANSING_DART; break;
+            case "prisonitemdartholy-input": sprite=ItemSpriteSheet.HOLY_DART; break;
             case "prisonitemdartcold-input": sprite=ItemSpriteSheet.CHILLING_DART; break;
             case "prisonitemdartshock-input": sprite=ItemSpriteSheet.SHOCKING_DART; break;
             case "prisonitemdartstun-input": sprite=ItemSpriteSheet.PARALYTIC_DART; break;
@@ -578,7 +586,7 @@ public final class CoopRenderSmoke {
         await(() -> {
             PublicDungeon v=frame().dungeon;
             return v.offered && stagedItem(v,action,sprite)!=null
-                    && (!(reach || blow) || "Rat".equals(v.monsters.get(v.pos+(reach?2:1))));
+                    && (!(reach || blow || stance) || "Rat".equals(v.monsters.get(v.pos+(reach?2:1))));
         });
         CoopController.Frame staged=frame();
         PublicDungeon before = staged.dungeon;
@@ -605,7 +613,7 @@ public final class CoopRenderSmoke {
         } else if (dart) {
             shot("aim");
             press(aimPoint);
-        } else if (weapon || steal) {
+        } else if ((weapon && !stance) || steal) {
             shot("aim");
             press(aimPoint);
         }
@@ -621,11 +629,11 @@ public final class CoopRenderSmoke {
         if (steal && (after.belongings.stream().noneMatch(i -> i.id==item.id && i.charges==item.charges-1)
                 || after.belongings.stream().noneMatch(i -> i.sprite==ItemSpriteSheet.MEAT)))
             throw new AssertionError("Armband cost or actual loot");
-        if ((blow || reach) && after.belongings.stream().noneMatch(i -> i.id==item.id && i.charges<item.charges))
+        if ((blow || reach || stance) && after.belongings.stream().noneMatch(i -> i.id==item.id && i.charges<item.charges))
             throw new AssertionError("Weapon ability cost");
         if (reach) System.out.println("Spike v"+after.source.version+" targets="+after.monsters);
         if (reach && !"Rat".equals(after.monsters.get(before.pos+3))) throw new AssertionError("Spike destination");
-        if (weapon && !blow && !reach && !regionShot.equals("prisonitemscythe-input") && after.pos!=before.pos-2)
+        if (weapon && !stance && !blow && !reach && !regionShot.equals("prisonitemscythe-input") && after.pos!=before.pos-2)
             throw new AssertionError("Sneak destination");
         if (action.equals("READ_SCROLL")) {
             boolean intact = after.belongings.stream().anyMatch(i -> i.id==item.id && i.quantity==item.quantity);

@@ -157,6 +157,20 @@ public final class CoopFloors {
         if (!blockers.isEmpty()) throw new UnsupportedDestination(blockers.toString());
     }
 
+    /** A missing active Actor does not allow the physical rose to be discarded. */
+    public boolean hasParkedGhost(Hero owner, long rose) {
+        if (rose<=0) throw new IllegalArgumentException("Missing physical rose");
+        for (Bundle floor:dormant.values()) {
+            for (Bundle mob:floor.getBundle("level").getBundleArray("mobs")) {
+                if (!com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose.GhostHero.class.getName()
+                        .equals(mob.getString("__className")) || mob.getLong("source_rose")!=rose) continue;
+                if (mob.getInt("summoner")!=owner.id()) throw new IllegalStateException("Mismatched dormant ghost");
+                return true;
+            }
+        }
+        return false;
+    }
+
     public boolean hasParkedGuardian(Hero owner) {
         for (Bundle floor : dormant.values()) {
             for (Bundle mob : floor.getBundle("level").getBundleArray("mobs")) {
@@ -467,6 +481,7 @@ public final class CoopFloors {
         if (next.respawner()==null) next.addRespawner(); else Actor.add(next.respawner());
         for(Char ch:Actor.chars()) game.attachSprite(ch);
         game.restoreBeeHomes();
+        if (parked!=null && game.fuseFormat) CoopFuses.register(game,parked.getBundle("level"),parked.getBundle("items"));
         if (!sameFloor) dormant.put(from,leaving);
         cancel();
         return true;
@@ -868,7 +883,10 @@ public final class CoopFloors {
             int pos=heap.getInt("pos"), index=0;
             if(pos<0 || pos>=floor.getInt("width")*floor.getInt("height")) throw new IllegalArgumentException("Parked heap cell");
             for(Bundle item:heap.getBundleArray("items")) {
-                count+=inspectFloorItem(item,entries,"f"+pos+"_"+index++,parts,seals);
+                String path="f"+pos+"_"+index++;
+                CoopFuses.inspect(game,heap,item,entries.getBundle(path),path,parked.getInt("depth"),parked.getInt("branch"));
+                if (item.contains("fuse")) inspectActor(item.getBundle("fuse"),actors,nextId);
+                count+=inspectFloorItem(item,entries,path,parts,seals);
             }
         }
         for(Bundle mob:floor.getBundleArray("mobs")) {

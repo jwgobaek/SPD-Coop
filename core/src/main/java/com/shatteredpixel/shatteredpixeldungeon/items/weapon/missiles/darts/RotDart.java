@@ -37,14 +37,16 @@ public class RotDart extends TippedDart {
 	@Override
 	public int proc(Char attacker, Char defender, int damage) {
 
+		int caster = Dungeon.coop != null && attacker instanceof com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero
+				? attacker.id() : 0;
 		//when processing charged shot, only corrode enemies
 		if (processingChargedShot && attacker.alignment == defender.alignment) {
 			//do nothing
 		} else if (defender.properties().contains(Char.Property.BOSS)
 				|| defender.properties().contains(Char.Property.MINIBOSS)){
-			Buff.affect(defender, Corrosion.class).set(5f, Dungeon.scalingDepth()/3);
+			Buff.affect(defender, Corrosion.class).set(5f, Dungeon.scalingDepth()/3, null, caster);
 		} else {
-			Buff.affect(defender, Corrosion.class).set(10f, Dungeon.scalingDepth());
+			Buff.affect(defender, Corrosion.class).set(10f, Dungeon.scalingDepth(), null, caster);
 		}
 		
 		return super.proc(attacker, defender, damage);
