@@ -4,6 +4,8 @@ import com.shatteredpixel.shatteredpixeldungeon.TrinityDiscoveries;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Preparation;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Momentum;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Blacksmith;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.MirrorImage;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.PrismaticImage;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.VaultLaser;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.VaultSentry;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Wandmaker;
@@ -355,7 +357,11 @@ final class SeatProjection {
                         (Dungeon.depth>=7 && heap.type==Heap.Type.SKELETON) || heap.type==Heap.Type.CHEST || heap.type==Heap.Type.CRYSTAL_CHEST || heap.type==Heap.Type.LOCKED_CHEST ? heap.type.name() : "CONTAINER");
             }
             for (Mob mob : level.mobs) {
-                if (sight.visible(mob.pos) && mob.invisible <= 0 && mob.isAlive() && CoopSession.basicMob(mob)) {
+                // MirrorInvis hides a newly summoned image from foes. Only its reader
+                // sees the translucent sprite, and only in their own direct field of view.
+                boolean ownVeiledImage = mob instanceof MirrorImage && mob.buff(MirrorImage.MirrorInvis.class)!=null
+                        && CoopSession.summonerOf(mob)==hero;
+                if (sight.visible(mob.pos) && (mob.invisible <= 0 || ownVeiledImage) && mob.isAlive() && CoopSession.basicMob(mob)) {
                     if (CoopSession.disguised(mob)) {
                         Heap.Type chest = Heap.Type.CHEST;
                         if (mob instanceof CrystalMimic) chest = Heap.Type.CRYSTAL_CHEST;
@@ -372,6 +378,13 @@ final class SeatProjection {
                             || mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.quest.vault.VaultElemental.Frost) kind="Vault"+kind;
                     if (mob instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfWarding.Ward)
                         rows.put("wardtier"+mob.id(), Integer.toString(((com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfWarding.Ward)mob).tier));
+                    if (mob instanceof MirrorImage || mob instanceof PrismaticImage) {
+                        Hero caster=CoopSession.summonerOf(mob);
+                        if (caster == null) throw new IllegalStateException("Missing image summoner");
+                        int armor=mob instanceof MirrorImage ? ((MirrorImage)mob).armTier : ((PrismaticImage)mob).armTier;
+                        if (ownVeiledImage) rows.put("imageveil"+mob.id(),"1");
+                        rows.put("imageform"+mob.id(),caster.heroClass.name()+","+armor);
+                    }
                     rows.put("m"+mob.id(),mob.pos+","+kind+","+mob.HP+","+mob.HT);
                     if (mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Eye && ((com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Eye)mob).beamCharged)
                         rows.put("charge"+mob.pos,"1");
@@ -469,6 +482,13 @@ final class SeatProjection {
             if (scroll != null) {
                 rows.put("scrollphase", scroll.phase());
                 rows.put("scrollkey", scroll.key(false));
+                if (scroll.aiming()) {
+                    rows.put("scrollaim", "1");
+                    for (Mob mob : level.mobs) {
+                        if (game.abilityTarget(hero,mob.pos)==mob && rows.containsKey("m"+mob.id()))
+                            rows.put("songtarget"+mob.pos,"1");
+                    }
+                }
                 if (scroll.offersExotic(game, hero)) {
                     rows.put("scrollalt", scroll.key(true));
                     if (scroll.supported(hero, false)) rows.put("scrollregular", "1");

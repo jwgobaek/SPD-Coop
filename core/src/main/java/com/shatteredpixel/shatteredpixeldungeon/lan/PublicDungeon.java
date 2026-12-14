@@ -83,7 +83,12 @@ public final class PublicDungeon {
             case 'm':
                 String[] mob=value.split(",");
                 if (source.rows.containsKey("wardtier"+key.substring(1))) number(source.rows.get("wardtier"+key.substring(1)),1,6);
-                if(!mob[1].matches("GhostHero|Ward|Lotus|EarthGuardian|NinjaLog|AfterImage|LightAlly|ShadowAlly|HawkAlly|Rat|Albino|Snake|Gnoll|Sentry|Piranha|Ghost|FetidRat|Bee|Mimic|CrystalMimic|GoldenMimic|Sheep|Statue|ArmoredStatue|GnollExile|PhantomPiranha|Crab|HermitCrab|Swarm|Slime|CausticSlime|Thief|GnollTrickster|GreatCrab|RatKing|Goo|Tengu|Brute|ArmoredBrute|RedShaman|BlueShaman|PurpleShaman|Spinner|Blacksmith|DM200|DM201|DM300|Pylon|Succubus|DemonSpawner|YogDzewa|BurningFist|SoiledFist|RottingFist|RustedFist|BrightFist|DarkFist|Larva|YogRipper|RipperDemon|Eye|Scorpio|Acidic|VaultShaman|VaultFire|VaultFrost|VaultBossElemental|VaultDM100|VaultDM200|VaultGhoul|VaultGolem|VaultLaser|VaultMirror|VaultSentry|VaultSkeleton|VaultTokenDoor|DwarfKing|DKGhoul|DKMonk|DKWarlock|DKGolem|Monk|Golem|Imp|FireElemental|ShockElemental|Ghoul|Warlock|FrostElemental|GnollGeomancer|GnollSapper|GnollGuard|CrystalSpire|CrystalWisp|CrystalGuardian|Skeleton|Necromancer|NecroSkeleton|SpectralNecromancer|Bat|DM100|Guard|Shopkeeper|RotHeart|RotLasher|Wandmaker|DustWraith|Wraith|TormentedSpirit|NewbornFireElemental")) throw new IllegalArgumentException("Monster");
+                String appearance=source.rows.get("imageform"+key.substring(1));
+                if ("MirrorImage".equals(mob[1]) || "PrismaticImage".equals(mob[1])) {
+                    if (appearance==null || !appearance.matches("(WARRIOR|MAGE|ROGUE|HUNTRESS|DUELIST|CLERIC),[0-6]"))
+                        throw new IllegalArgumentException("Image appearance");
+                } else if (appearance!=null) throw new IllegalArgumentException("Unexpected image appearance");
+                if(!mob[1].matches("MirrorImage|PrismaticImage|GhostHero|Ward|Lotus|EarthGuardian|NinjaLog|AfterImage|LightAlly|ShadowAlly|HawkAlly|Rat|Albino|Snake|Gnoll|Sentry|Piranha|Ghost|FetidRat|Bee|Mimic|CrystalMimic|GoldenMimic|Sheep|Statue|ArmoredStatue|GnollExile|PhantomPiranha|Crab|HermitCrab|Swarm|Slime|CausticSlime|Thief|GnollTrickster|GreatCrab|RatKing|Goo|Tengu|Brute|ArmoredBrute|RedShaman|BlueShaman|PurpleShaman|Spinner|Blacksmith|DM200|DM201|DM300|Pylon|Succubus|DemonSpawner|YogDzewa|BurningFist|SoiledFist|RottingFist|RustedFist|BrightFist|DarkFist|Larva|YogRipper|RipperDemon|Eye|Scorpio|Acidic|VaultShaman|VaultFire|VaultFrost|VaultBossElemental|VaultDM100|VaultDM200|VaultGhoul|VaultGolem|VaultLaser|VaultMirror|VaultSentry|VaultSkeleton|VaultTokenDoor|DwarfKing|DKGhoul|DKMonk|DKWarlock|DKGolem|Monk|Golem|Imp|FireElemental|ShockElemental|Ghoul|Warlock|FrostElemental|GnollGeomancer|GnollSapper|GnollGuard|CrystalSpire|CrystalWisp|CrystalGuardian|Skeleton|Necromancer|NecroSkeleton|SpectralNecromancer|Bat|DM100|Guard|Shopkeeper|RotHeart|RotLasher|Wandmaker|DustWraith|Wraith|TormentedSpirit|NewbornFireElemental")) throw new IllegalArgumentException("Monster");
                 enemies.put(number(mob[0],0,65535),mob[1]); break;
             case 'b': effects.add(number(value.split(",")[0],0,255)); break;
             case 't': number(value,0,63); break;
@@ -227,6 +232,7 @@ public final class PublicDungeon {
     public boolean tap(CoopController c,int cell) {
         if(!offered || cell<0 || !visible(cell)) return false;
         if (source.rows.containsKey("warpally"+cell)) return c.act(source,"ALLY_WARP",cell,0);
+        if ("MirrorImage".equals(monsters.get(cell)) || "PrismaticImage".equals(monsters.get(cell))) return false;
         int distance = Math.max(Math.abs(cell%width-pos%width),Math.abs(cell/width-pos/width));
         if (distance > 1) {
             return monsters.containsKey(cell) && distance <= number(source.rows.getOrDefault("staffreach","1"),1,20)

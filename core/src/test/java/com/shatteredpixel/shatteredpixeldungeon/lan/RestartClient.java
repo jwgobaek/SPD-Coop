@@ -719,8 +719,11 @@ public final class RestartClient {
                 assertNull(state(1-seat).rows.get("scrollkey"));
                 act("BOOK_CHOOSE",1,0);
                 act("WAIT",0,0);
-            } else if (mode.matches("tengu-read-growth-(readingbegin|readingbookplain)[01]")) {
-                assertEquals(mode.contains("bookplain") ? "ANONYMOUS" : "CONSUMED",state(seat).rows.get("scrollphase"));
+            } else if (mode.matches("tengu-read-growth-(readingbegin|readingsiren|readingsong|readingbookplain)[01]")) {
+                // The Huntress starts with Lullaby knowledge, including the exotic counterpart.
+                String phase = mode.contains("bookplain") || mode.contains("readingsong") ? "ANONYMOUS"
+                        : mode.contains("readingsiren") ? "KNOWN" : "CONSUMED";
+                assertEquals(phase,state(seat).rows.get("scrollphase"));
                 assertNull(state(1-seat).rows.get("scrollkey"));
                 act("SCROLL_CANCEL",0,0);
                 act("WAIT",0,0);

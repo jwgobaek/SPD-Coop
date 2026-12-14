@@ -95,7 +95,8 @@ public final class VaultPublicRoute {
             return item+"/"+from+"/"+to;
         }
         static boolean hostile(String kind) {
-            return !(kind.equals("VaultLaser") || kind.equals("VaultSentry") || kind.equals("VaultMirror") ||
+            return !(kind.equals("MirrorImage") || kind.equals("PrismaticImage") ||
+                    kind.equals("VaultLaser") || kind.equals("VaultSentry") || kind.equals("VaultMirror") ||
                     kind.equals("VaultTokenDoor") || kind.equals("RatKing") || kind.equals("Ghost") || kind.equals("Shopkeeper") || kind.equals("Sheep"));
         }
         private int dangerDistance(PublicDungeon v,int cell) {
@@ -464,6 +465,20 @@ public final class VaultPublicRoute {
                     || !(choice.action.equals("MOVE") || choice.action.equals("PICK_UP"))
                     || !view.monsters.containsValue("Swarm")) return choice;
             return saferStep(view, choice, true);
+        }
+
+        private int swarmRetreats;
+        Input avoidIsolatedSwarm(PublicDungeon view, Input choice) {
+            boolean contact = view.monsters.entrySet().stream().anyMatch(e -> e.getValue().equals("Swarm")
+                    && view.visible(e.getKey()) && distance(view.pos,e.getKey(),view.width)<=2);
+            if (!contact || view.ally>=0) swarmRetreats=0;
+            if (!contact || view.ally>=0 || !view.heroClass.equals("CLERIC") || swarmRetreats>=5
+                    || !choice.action.matches("GUIDING_LIGHT|ATTACK|MOVE")) return choice;
+            Input step=saferStep(view, choice, lastAlly>=0 && lastAllyAlive);
+            if (step==choice) step=saferStep(view,choice,false);
+            if (step==choice || !step.action.equals("MOVE")) return choice;
+            swarmRetreats++;
+            return step;
         }
 
         Input withdrawFromSwarm(PublicDungeon view, Input choice) {

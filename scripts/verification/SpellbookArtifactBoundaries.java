@@ -84,6 +84,56 @@ public class SpellbookArtifactBoundaries extends HeadlessDungeon {
         }
     }
 
+    /** Charge boundaries through Char.spendConstant, without enabling a party freeze command. */
+    private static void overlap(int seat) {
+        Bundle checkpoint;
+        int actor;
+        try (var game=CoopSession.open(572,11,HeroClass.WARRIOR)) {
+            game.join(22,HeroClass.WARRIOR);
+            Hero owner=game.hero(seat), other=game.hero(1-seat);
+            TimekeepersHourglass glass=new TimekeepersHourglass();
+            Bundle equipped=state(glass);
+            equipped.put("buff",glass.new timeFreeze());
+            glass.restoreFromBundle(equipped);
+            owner.belongings.artifact=glass;
+            game.ownership.claim(glass,game.player(seat));
+            glass.activate(owner);
+            actor=owner.buff(TimekeepersHourglass.timeFreeze.class).id();
+            var bubble=Buff.affect(owner,com.shatteredpixel.shatteredpixeldungeon.plants.Swiftthistle.TimeBubble.class);
+            bubble.reset();
+            float start=owner.cooldown(), peer=other.cooldown();
+            int charge=glass.charges();
+            owner.spend(2);
+            assertEquals(charge,glass.charges());
+            owner.spend(.5f);
+            assertEquals(charge-1,glass.charges());
+            assertEquals("7",bubble.iconTextDisplay());
+            assertEquals(start,owner.cooldown(),0);
+            assertEquals(peer,other.cooldown(),0);
+            checkpoint=game.checkpoint();
+        }
+        try (var game=CoopSession.restore(checkpoint)) {
+            Hero owner=game.hero(seat), other=game.hero(1-seat);
+            var freeze=owner.buff(TimekeepersHourglass.timeFreeze.class);
+            assertEquals(actor,freeze.id());
+            assertEquals(1.5f,state(freeze).getFloat("turnsToCost"),0f);
+            var bubble=owner.buff(com.shatteredpixel.shatteredpixeldungeon.plants.Swiftthistle.TimeBubble.class);
+            assertEquals("7",bubble.iconTextDisplay());
+            var glass=owner.belongings.getItem(TimekeepersHourglass.class);
+            int charged=glass.charges();
+            float peer=other.cooldown();
+            owner.spend(1.5f + 2*charged);
+            assertEquals(0,glass.charges());
+            assertNull(owner.buff(TimekeepersHourglass.timeFreeze.class));
+            assertEquals("7",bubble.iconTextDisplay());
+            owner.spend(1);
+            assertEquals("6",bubble.iconTextDisplay());
+            assertEquals(peer,other.cooldown(),0f);
+            assertNull(other.buff(TimekeepersHourglass.timeFreeze.class));
+            System.out.printf("ISOLATED freeze seat=%d actor=%d remainder=1.5 exhausted=0 bubble=7->6 peerClockUnchanged%n",seat,actor);
+        }
+    }
+
     private static void nativeShopRolls() {
         try (CoopSession game=CoopSession.open(572,11,HeroClass.WARRIOR)) {
             game.join(22,HeroClass.WARRIOR);
@@ -125,6 +175,8 @@ public class SpellbookArtifactBoundaries extends HeadlessDungeon {
         try {
             frozenPair();
             nativeShopRolls();
+            overlap(0);
+            overlap(1);
         } finally {
             fixture.stopBackend();
             fixture.temporary.delete();

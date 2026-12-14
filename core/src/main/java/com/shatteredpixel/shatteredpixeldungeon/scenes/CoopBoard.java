@@ -145,7 +145,15 @@ final class CoopBoard extends Group {
                 boolean bossForm=charged && ("Pylon".equals(mob[1]) || "DM300".equals(mob[1]));
                 String form=view.source.rows.get("element"+cell);
                 String wardTier=view.source.rows.get("wardtier"+key.substring(1));
-                Image sprite=object(keep, key+":"+mob[1]+(wardTier==null?"":":"+wardTier)+(bossForm?":active":"")+(form==null?"":form),cell,()->{
+                String appearance=view.source.rows.get("imageform"+key.substring(1));
+                Image sprite=object(keep, key+":"+mob[1]+(appearance==null?"":":"+appearance)+(wardTier==null?"":":"+wardTier)+(bossForm?":active":"")+(form==null?"":form),cell,()->{
+                    if (appearance != null) {
+                        String[] visual=appearance.split(",");
+                        MirrorSprite image="PrismaticImage".equals(mob[1]) ? new PrismaticSprite() : new MirrorSprite();
+                        image.texture(HeroClass.valueOf(visual[0]).spritesheet());
+                        image.updateArmor(Integer.parseInt(visual[1]));
+                        return image;
+                    }
                     Image result=monster(mob[1], view.source.rows.get("minesprite"+key.substring(1)), wardTier);
                     if (result instanceof VaultBossElementalSprite && form!=null)
                         ((VaultBossElementalSprite)result).setForm(com.shatteredpixel.shatteredpixeldungeon.actors.mobs.quest.vault.VaultBossElemental.ElementalForm.valueOf(form));
@@ -157,6 +165,7 @@ final class CoopBoard extends Group {
                     if (bossForm && result instanceof DM300Sprite) ((DM300Sprite)result).updateChargeState(true);
                     return result;
                 });
+                if (sprite instanceof MirrorSprite) sprite.alpha(view.source.rows.containsKey("imageveil"+key.substring(1)) ? 0.5f : 1f);
                 boolean charging=view.source.rows.containsKey("charge"+cell);
                 if (sprite instanceof EyeSprite) ((EyeSprite)sprite).displayPreparation(charging);
                 else if (sprite instanceof RipperSprite) ((RipperSprite)sprite).displayPreparation(charging);

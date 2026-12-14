@@ -25,6 +25,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AllyBuff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Charm;
@@ -85,25 +86,7 @@ public class ScrollOfSirensSong extends ExoticScroll {
 				Sample.INSTANCE.play( Assets.Sounds.CHARMS );
 				Sample.INSTANCE.playDelayed( Assets.Sounds.LULLABY, 0.1f );
 
-				for (Mob mob : Dungeon.level.mobs.toArray( new Mob[0] )) {
-					if (Dungeon.level.heroFOV[mob.pos] && mob != target && mob.alignment != Char.Alignment.ALLY) {
-						Buff.affect( mob, Charm.class, Charm.DURATION ).object = curUser.id();
-						mob.sprite.centerEmitter().start( Speck.factory( Speck.HEART ), 0.2f, 5 );
-					}
-				}
-
-				if (target != null){
-					if (!target.isImmune(Enthralled.class)){
-						AllyBuff.affectAndLoot(target, curUser, Enthralled.class);
-
-					} else {
-						Buff.affect( target, Charm.class, Charm.DURATION ).object = curUser.id();
-
-					}
-					target.sprite.centerEmitter().burst( Speck.factory( Speck.HEART ), 10 );
-				} else {
-					GLog.w(Messages.get(ScrollOfSirensSong.class, "no_target"));
-				}
+				sing(curUser, target);
 
 				if (!identifiedByUse) {
 					curItem.detach(curUser.belongings.backpack);
@@ -121,6 +104,25 @@ public class ScrollOfSirensSong extends ExoticScroll {
 		}
 
 	};
+
+	/** Apply the original conversion and area charm using this reader's sight. */
+	public static void sing(Hero reader, Mob target) {
+		for (Mob mob : Dungeon.level.mobs.toArray(new Mob[0])) {
+			boolean seen = Dungeon.coop == null ? Dungeon.level.heroFOV[mob.pos]
+					: Dungeon.coop.knowledge(reader).visible(mob.pos);
+			if (seen && mob != target && mob.alignment != Char.Alignment.ALLY) {
+				Buff.affect(mob, Charm.class, Charm.DURATION).object = reader.id();
+				if (Dungeon.coop == null) mob.sprite.centerEmitter().start(Speck.factory(Speck.HEART), 0.2f, 5);
+			}
+		}
+		if (target != null) {
+			if (!target.isImmune(Enthralled.class)) AllyBuff.affectAndLoot(target, reader, Enthralled.class);
+			else Buff.affect(target, Charm.class, Charm.DURATION).object = reader.id();
+			if (Dungeon.coop == null) target.sprite.centerEmitter().burst(Speck.factory(Speck.HEART), 10);
+		} else if (Dungeon.coop == null) {
+			GLog.w(Messages.get(ScrollOfSirensSong.class, "no_target"));
+		}
+	}
 
 	public static class Enthralled extends AllyBuff {
 

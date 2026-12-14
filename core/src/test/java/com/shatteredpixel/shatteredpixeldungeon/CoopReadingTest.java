@@ -47,6 +47,15 @@ public class CoopReadingTest extends HeadlessDungeon {
     static StagedInput stage(CoopSession game, int seat, String stage) {
         CoopMageTest.encounter(game, seat);
         Hero hero = game.hero(seat);
+        if (stage.startsWith("readingsong")) {
+            UnstableSpellbook book=prepareDraw(game,seat,ScrollOfLullaby.class);
+            try { assertTrue(step(game,BOOK_READ,0,book)); } finally { Random.popGenerator(); }
+            if (stage.startsWith("readingsonghit")) {
+                assertTrue(step(game,BOOK_CHOOSE,1,null));
+                return new StagedInput(game,"SCROLL_AIM",hero.pos+3);
+            }
+            return new StagedInput(game,"BOOK_CHOOSE",1);
+        }
         if (stage.startsWith("readingbook")) {
             if (stage.startsWith("readingbookdraw")) {
                 prepareDraw(game,seat);
@@ -56,6 +65,15 @@ public class CoopReadingTest extends HeadlessDungeon {
             return new StagedInput(game,"BOOK_CHOOSE",stage.startsWith("readingbookalt") ? 1 : 0);
         }
         Scroll page;
+        if (stage.startsWith("readingsiren")) {
+            page = new ScrollOfSirensSong();
+            MultiAlchemyTest.pick(game,seat,page);
+            if (stage.startsWith("readingsirenhit")) {
+                assertTrue(step(game,READ_SCROLL,0,page));
+                return new StagedInput(game,"SCROLL_AIM",hero.pos+3);
+            }
+            return new StagedInput(game,"READ_SCROLL",0);
+        }
         if (stage.startsWith("readingchallenge")) page = new ScrollOfChallenge();
         else if (stage.startsWith("readingprism")) page = new ScrollOfPrismaticImage();
         else if (stage.startsWith("readingretribution")) page = new ScrollOfRetribution();
@@ -91,7 +109,7 @@ public class CoopReadingTest extends HeadlessDungeon {
         Hero hero = game.hero(seat);
         CoopReading pending = game.reading(seat);
         String sig = game.turn()+"/"+hero.id()+"/"+game.ownership.identity(hero.belongings.weapon())
-                +"/"+hero.belongings.weapon().cursed+"/"+images(hero);
+                +"/"+hero.belongings.weapon().cursed+"/"+images(hero)+"/"+hero.pos;
         if (stage.startsWith("readingspirit"))
             sig += "/"+game.ownership.identity(Dungeon.level.heaps.get(hero.pos-1).peek());
         if (pending != null) sig += "/"+pending.phase()+"/"+pending.key(false);
@@ -114,12 +132,22 @@ public class CoopReadingTest extends HeadlessDungeon {
             if (stage.startsWith("readingbookalt")) return book.charges() == 0 && hero.buff(MagicImmune.class) != null;
             return book.charges() == 1 && game.reading(seat) != null && game.reading(seat).phase().equals("ANONYMOUS");
         }
+        if (stage.startsWith("readingsong")) {
+            UnstableSpellbook book=hero.belongings.getItem(UnstableSpellbook.class);
+            if (book == null || book.charges()!=0) return false;
+            if (stage.startsWith("readingsonghit")) return published(game,seat,"readingsirenhit");
+            return game.reading(seat)!=null && game.reading(seat).aiming()
+                    && game.reading(seat).phase().equals("ANONYMOUS");
+        }
+        if (stage.startsWith("readingsirenhit")) return game.reading(seat)==null && Dungeon.level.mobs.stream()
+                .anyMatch(m->m.buff(ScrollOfSirensSong.Enthralled.class)!=null);
+        if (stage.startsWith("readingsiren")) return game.reading(seat)!=null && game.reading(seat).aiming();
         if (stage.startsWith("readingchallenge")) return hero.buff(ScrollOfChallenge.ChallengeArena.class) != null;
         if (stage.startsWith("readingprism")) return hero.buff(PrismaticGuard.class) != null || Dungeon.level.mobs.stream()
                 .anyMatch(m -> m instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.PrismaticImage && CoopSession.summonerOf(m)==hero);
         if (stage.startsWith("readingretribution")) return hero.buff(Weakness.class) != null && hero.buff(Blindness.class) != null;
         if (stage.startsWith("readingblast")) return hero.HP < hero.HT && hero.buff(Weakness.class) != null;
-        if (stage.startsWith("readingtele")) return hero.pos != game.hero(1-seat).pos-Dungeon.level.width() && hero.belongings.getItem(ScrollOfTeleportation.class)==null;
+        if (stage.startsWith("readingtele")) return hero.pos != Dungeon.level.length()/2/Dungeon.level.width()*Dungeon.level.width()+Dungeon.level.width()/2 && hero.belongings.getItem(ScrollOfTeleportation.class)==null;
         if (stage.startsWith("readingmirror")) return images(hero) == 2;
         if (stage.startsWith("readinganti")) return hero.buff(MagicImmune.class) != null;
         if (stage.startsWith("readingenergy")) return hero.buff(ArtifactRecharge.class) != null;
@@ -252,6 +280,13 @@ public class CoopReadingTest extends HeadlessDungeon {
             }
             try (CoopSession game=CoopSession.restore(saved)) {
                 MirrorImage image=(MirrorImage)Actor.findById(imageId);
+                var projection=ProjectionChecks.decodedSeat(game,seat);
+                assertEquals("MirrorImage",projection.monsters.get(image.pos));
+                assertEquals("1",projection.source.rows.get("imageveil"+imageId));
+                var partner=ProjectionChecks.decodedSeat(game,1-seat);
+                assertFalse(partner.source.rows.containsKey("imageform"+imageId));
+                assertFalse(partner.source.rows.containsKey("m"+imageId));
+                assertEquals(game.hero(seat).heroClass.name()+","+game.hero(seat).tier(),projection.source.rows.get("imageform"+imageId));
                 assertEquals(1,image.HP);
                 assertEquals(9+game.hero(seat).lvl,image.attackSkill(game.hero(1-seat)));
                 var foe=Dungeon.level.mobs.stream().filter(m->m instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat).findFirst().get();
@@ -345,6 +380,9 @@ public class CoopReadingTest extends HeadlessDungeon {
             try (CoopSession game=CoopSession.restore(save)) {
                 var image=(com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.PrismaticImage)Actor.findById(id);
                 assertSame(game.hero(seat),CoopSession.summonerOf(image));
+                var projection=ProjectionChecks.decodedSeat(game,seat);
+                assertEquals("PrismaticImage",projection.monsters.get(image.pos));
+                assertEquals(game.hero(seat).heroClass.name()+","+game.hero(seat).tier(),projection.source.rows.get("imageform"+id));
                 SewerSpecialActorTest.atGate(game,Dungeon.level.exit());
                 CoopFloorsTest.cross(game);
                 assertNull(Actor.findById(id));
@@ -445,12 +483,16 @@ public class CoopReadingTest extends HeadlessDungeon {
     }
 
     private static UnstableSpellbook prepareDraw(CoopSession game, int seat) {
+        return prepareDraw(game,seat,ScrollOfRemoveCurse.class);
+    }
+
+    private static UnstableSpellbook prepareDraw(CoopSession game, int seat, Class<? extends Scroll> type) {
         Hero hero=game.hero(seat);
         UnstableSpellbook book=new UnstableSpellbook();
         Bundle loaded=new Bundle();
         book.storeInBundle(loaded);
         loaded.put("scrolls",Arrays.stream(loaded.getClassArray("scrolls"))
-                .filter(c -> c!=ScrollOfRemoveCurse.class).toArray(Class[]::new));
+                .filter(c -> c!=type).toArray(Class[]::new));
         book.restoreFromBundle(loaded);
         MultiAlchemyTest.pick(game,seat,book);
         assertTrue(step(game,EQUIP,0,book));
@@ -460,13 +502,96 @@ public class CoopReadingTest extends HeadlessDungeon {
         int seed=0;
         for (;seed<1000;seed++) {
             Random.pushGenerator(seed);
-            try { if (UnstableSpellbook.drawScroll() instanceof ScrollOfRemoveCurse) break; }
+            try { if (type.isInstance(UnstableSpellbook.drawScroll())) break; }
             finally { Random.popGenerator(); }
         }
         assertTrue(seed<1000);
         // Snapshot the initial generator in this isolated fixture, not a rolled candidate.
         Random.pushGenerator(seed);
         return book;
+    }
+
+    @Test public void cancellingSongAimDoesNotUndoTheFirstCostOrAdvanceTheScheduler() {
+        for (int seat=0;seat<2;seat++) {
+            try (CoopSession game=open(seat)) {
+                stage(game,seat,"readingsonghit");
+                Hero hero=game.hero(seat);
+                long turn=game.turn();
+                assertTrue(step(game,SCROLL_CANCEL,0,null));
+                assertEquals(0,hero.belongings.getItem(UnstableSpellbook.class).charges());
+                assertFalse(new ScrollOfLullaby().isKnown());
+                assertEquals(turn,game.turn());
+                assertNull(game.reading(seat));
+            }
+            try (CoopSession game=open(seat)) {
+                Hero hero=game.hero(seat);
+                Scroll page=new ScrollOfSirensSong();
+                MultiAlchemyTest.pick(game,seat,page.quantity(2));
+                long turn=game.turn();
+                for (int i=0;i<2;i++) {
+                    assertTrue(step(game,READ_SCROLL,0,page));
+                    assertTrue(step(game,SCROLL_CANCEL,0,null));
+                    assertEquals(turn,game.turn());
+                    assertEquals(1,page.quantity());
+                    assertTrue(page.isKnown());
+                }
+            }
+        }
+    }
+
+    @Test public void songKeepsChargesAndTargetsOnlyTheReadersViewAcrossRestore() throws Exception {
+        for (int seat=0; seat<2; seat++) for (boolean anonymous:new boolean[]{true,false}) {
+            Bundle pending,done;
+            int target,secondary;
+            try (CoopSession game=open(seat)) {
+                Hero hero=game.hero(seat);
+                if (anonymous) {
+                    UnstableSpellbook book=prepareDraw(game,seat,ScrollOfLullaby.class);
+                    try { assertTrue(step(game,BOOK_READ,0,book)); } finally { Random.popGenerator(); }
+                    assertTrue(step(game,BOOK_CHOOSE,1,null));
+                    assertEquals(0,book.charges());
+                    assertNull(hero.belongings.getItem(Scroll.class));
+                } else {
+                    Scroll page=new ScrollOfSirensSong();
+                    MultiAlchemyTest.pick(game,seat,page.quantity(2));
+                    assertFalse(page.isKnown());
+                    assertTrue(step(game,READ_SCROLL,0,page));
+                    assertTrue(page.isKnown());
+                    assertEquals(1,page.quantity());
+                }
+                var other=new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat();
+                other.pos=hero.pos-3;
+                GameScene.add(other,2000);
+                game.observe(seat);
+                target=Actor.findChar(hero.pos+3).id();
+                secondary=other.id();
+                assertTrue(game.reading(seat).aiming());
+                assertFalse(step(game,SCROLL_AIM,game.hero(1-seat).pos,null));
+                assertFalse(step(game,SCROLL_TARGET,0,hero.belongings.weapon()));
+                assertFalse(ProjectionChecks.decodedSeat(game,1-seat).source.rows.containsKey("scrollaim"));
+                pending=game.checkpoint();
+            }
+            try (CoopSession game=CoopSession.restore(pending)) {
+                Hero hero=game.hero(seat);
+                assertEquals(anonymous?"ANONYMOUS":"CONSUMED",game.reading(seat).phase());
+                assertTrue(ProjectionChecks.decodedSeat(game,seat).source.rows.containsKey("songtarget"+(hero.pos+3)));
+                assertTrue(step(game,SCROLL_AIM,hero.pos+3,null));
+                assertNull(game.reading(seat));
+                assertFalse(step(game,SCROLL_AIM,hero.pos+3,null));
+                if (anonymous) {
+                    assertEquals(0,hero.belongings.getItem(UnstableSpellbook.class).charges());
+                    assertFalse(new ScrollOfLullaby().isKnown());
+                } else assertEquals(1,hero.belongings.getItem(ScrollOfSirensSong.class).quantity());
+                done=game.checkpoint();
+            }
+            try (CoopSession game=CoopSession.restore(done)) {
+                var ally=(com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat)Actor.findById(target);
+                var charmed=(com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat)Actor.findById(secondary);
+                assertNotNull(ally.buff(ScrollOfSirensSong.Enthralled.class));
+                assertEquals(game.hero(seat).id(),charmed.buff(Charm.class).object);
+                assertNull(game.hero(1-seat).buff(Charm.class));
+            }
+        }
     }
 
     private static void drawRemove(CoopSession game, int seat) {

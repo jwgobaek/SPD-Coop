@@ -53,7 +53,7 @@ def main():
     if args.reading:
         features = tuple('reading'+name for name in ('begin','target','cancel','spirit','mirror','anti',
                                                     'energy','foresight','divination','bookdraw','bookplain','bookalt',
-                                                    'challenge','prism','retribution','blast','tele'))
+                                                    'challenge','prism','retribution','blast','tele','siren','sirenhit','song','songhit'))
     if args.rose:
         features = ('rosesummon', 'rosedirect', 'roseoutfit')
     if args.prison_equipment:

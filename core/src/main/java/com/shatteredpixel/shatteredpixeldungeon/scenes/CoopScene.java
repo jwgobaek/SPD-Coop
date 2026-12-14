@@ -407,7 +407,10 @@ public class CoopScene extends PixelScene {
         if (controller.frame().image!=view.source || (!view.actions(staff).contains("ZAP") && !view.actions(staff).contains("SHOOT") && !view.actions(staff).contains("THROW"))) return;
         targetView=view; targetStaff=staff; renderFrame();
     }
-    void cancelAim() { targetView=null; targetStaff=null; targetMove=null; renderFrame(); }
+    void cancelAim() {
+        if ("SCROLL_AIM".equals(targetMove) && targetView != null) submitEnchant(targetView,"SCROLL_CANCEL",0,0);
+        targetView=null; targetStaff=null; targetMove=null; renderFrame();
+    }
     private void openCauldron(PublicDungeon view, int cell) {
         add(WndSeatInventory.select(view, controller, new WndSeatInventory.Selection() {
             public boolean accepts(PublicDungeon.Loot item) {
@@ -452,6 +455,13 @@ public class CoopScene extends PixelScene {
 
     private void touchCell(PublicDungeon view,int cell) {
         if (hud!=null) hud.stopRest();
+        if (view.source.rows.containsKey("scrollaim")) {
+            if (view == targetView && (view.source.rows.containsKey("songtarget"+cell)
+                    || (!"KNOWN".equals(view.source.rows.get("scrollphase")) && view.visible(cell)
+                        && !view.monsters.containsKey(cell) && cell!=view.pos && cell!=view.ally)))
+                submitEnchant(view,"SCROLL_AIM",cell,0);
+            return;
+        }
         if (targetView==null) {
             if (view.offered && view.source.rows.containsKey("cauldron" + cell)) {
                 openCauldron(view, cell);
@@ -713,6 +723,12 @@ public class CoopScene extends PixelScene {
     private void readingWindow(PublicDungeon view) {
         String phase = view.source.rows.get("scrollphase");
         String title = Messages.titleCase(Messages.get(view.source.rows.get("scrollkey") + ".name"));
+        if (view.source.rows.containsKey("scrollaim")) {
+            if (targetView != view) {
+                targetView=view; targetMove="SCROLL_AIM"; targetStaff=null; renderFrame();
+            }
+            return;
+        }
         if (phase.equals("CHOICE")) {
             if (!view.source.rows.containsKey("scrollalt")) return; // isolated unsupported outcome
             Class<?> book = com.shatteredpixel.shatteredpixeldungeon.items.artifacts.UnstableSpellbook.class;
@@ -1180,6 +1196,7 @@ public class CoopScene extends PixelScene {
                     Messages.get(source,warning)));
         }
         lastVaultWarning=warning;
-        hud.apply(v,f.pending==0,targetView!=null ? msg("aim") : line,targetView!=null);
+        String aim="SCROLL_AIM".equals(targetMove) ? Messages.get(v.source.rows.get("scrollkey")+".prompt") : msg("aim");
+        hud.apply(v,f.pending==0,targetView!=null ? aim : line,targetView!=null);
     }
 }

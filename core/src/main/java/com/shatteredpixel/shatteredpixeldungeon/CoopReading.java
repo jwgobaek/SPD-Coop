@@ -5,6 +5,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Blindness;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.TormentedSpirit;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.UnstableSpellbook;
@@ -125,8 +126,29 @@ public final class CoopReading {
         return new CoopReading(hero, id, scroll.getClass(), known ? Phase.KNOWN : Phase.CONSUMED, unit);
     }
 
+    public boolean aiming() { return type == ScrollOfSirensSong.class; }
+
+    boolean aim(CoopSession game, Hero hero, int cell) {
+        if (!aiming() || reader != hero.id() || !Dungeon.level.insideMap(cell)
+                || !game.knowledge(hero).visible(cell)) return false;
+        Mob target = (Mob)game.abilityTarget(hero,cell);
+        // A known physical scroll can be put away. A spent or anonymous scroll
+        // can still charm the other visible mobs when the reader picks an empty cell.
+        if (target != null && CoopSession.disguised(target)) target = null;
+        if (target == null) {
+            var occupant = Actor.findChar(cell);
+            if (phase == Phase.KNOWN || occupant != null && occupant.invisible <= 0 && !CoopSession.disguised(occupant))
+                return false;
+        }
+        Scroll scroll = takePage(game,hero);
+        if (scroll == null) return false;
+        ScrollOfSirensSong.sing(hero,target);
+        scroll.finishReading(hero);
+        return true;
+    }
+
     public boolean accepts(CoopSession game, Hero hero, Item target) {
-        if (reader != hero.id() || phase == Phase.CHOICE || target == null
+        if (aiming() || reader != hero.id() || phase == Phase.CHOICE || target == null
                 || game.ownership.owner(target) != game.playerOf(hero) || !hero.belongings.contains(target)) return false;
         return type == ScrollOfRemoveCurse.class ? ScrollOfRemoveCurse.uncursable(hero, target) : !target.isIdentified();
     }
@@ -137,17 +159,23 @@ public final class CoopReading {
         return null;
     }
 
-    boolean target(CoopSession game, Hero hero, Item target) {
-        if (!accepts(game, hero, target)) return false;
+    private Scroll takePage(CoopSession game, Hero hero) {
         Scroll scroll;
         if (phase == Phase.KNOWN) {
             Item held = owned(game, hero, source);
-            if (!type.isInstance(held) || !hero.belongings.backpack.contains(held)) return false;
+            if (!type.isInstance(held) || !hero.belongings.backpack.contains(held)) return null;
             scroll = consume(hero, (Scroll)held);
         } else {
             scroll = Reflection.newInstance(type);
             if (phase == Phase.ANONYMOUS) anonymous(scroll);
         }
+        return scroll;
+    }
+
+    boolean target(CoopSession game, Hero hero, Item target) {
+        if (!accepts(game, hero, target)) return false;
+        Scroll scroll = takePage(game,hero);
+        if (scroll == null) return false;
         if (type == ScrollOfRemoveCurse.class) {
             ScrollOfRemoveCurse.uncurse(hero, target);
             ScrollOfRemoveCurse.removeDegrade(hero);
@@ -166,7 +194,9 @@ public final class CoopReading {
 
     boolean choosing() { return phase == Phase.CHOICE; }
     boolean cancel(Hero hero) {
-        if (phase == Phase.KNOWN) return false;
+        // The song uses the cell selector, whose null selection returns immediately.
+        // Any identification, physical page, or book charge spent before aiming stays spent.
+        if (phase == Phase.KNOWN || aiming()) return false;
         hero.spendAndNext(Actor.TICK);
         return true;
     }
@@ -188,7 +218,7 @@ public final class CoopReading {
 
     public boolean supported(Hero hero, boolean exotic) {
         Class<?> effect = exotic ? ExoticScroll.regToExo.get(type) : type;
-        return inventory(effect) || instant(effect) && safeTargets(hero, effect);
+        return effect == ScrollOfSirensSong.class || inventory(effect) || instant(effect) && safeTargets(hero, effect);
     }
 
     // The outcome and the first charge already belong to this turn, including after reconnect.
@@ -199,7 +229,9 @@ public final class CoopReading {
         else anonymous(effect);
         book.checkForArtifactProc(hero, effect);
         CoopReading next = null;
-        if (inventory(effect.getClass())) {
+        if (effect instanceof ScrollOfSirensSong) {
+            next = new CoopReading(hero, source, effect.getClass(), Phase.ANONYMOUS, 0);
+        } else if (inventory(effect.getClass())) {
             if (!cleanseSpirit(hero, effect, false))
                 next = new CoopReading(hero, source, type, Phase.ANONYMOUS, 0);
         } else if (!resolve(hero, effect)) throw new IllegalStateException("Unresolved native draw");
@@ -222,9 +254,11 @@ public final class CoopReading {
         Phase phase = Phase.valueOf(data.getString("phase"));
         Class<? extends Scroll> type = null;
         for (Class<?> cls : DRAWS) if (cls.getSimpleName().equals(data.getString("type"))) type = cls.asSubclass(Scroll.class);
+        if (phase != Phase.CHOICE && ScrollOfSirensSong.class.getSimpleName().equals(data.getString("type")))
+            type = ScrollOfSirensSong.class;
         if (hero == null || hero.id() != data.getInt("reader") || source <= 0 || source > ceiling || type == null
                 || !data.contains("consumed") || consumed < 0 || consumed > ceiling || (phase == Phase.CONSUMED) != (consumed > 0)
-                || phase != Phase.CHOICE && !inventory(type))
+                || phase != Phase.CHOICE && type != ScrollOfSirensSong.class && !inventory(type))
             throw new IllegalArgumentException("Invalid pending reader");
         CoopReading result = new CoopReading(hero, source, type, phase, consumed);
         Item item = result.owned(game, hero, source);

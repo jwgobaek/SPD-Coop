@@ -46,6 +46,14 @@ public final class MixedRoomStability {
     long saveNanos;
     String[] normalRoster;
     private static VaultPublicRoute.Input input(PublicDungeon view,VaultPublicRoute.Guide guide) {
+        if (view.source.rows.containsKey("scrollphase")) {
+            if ("CHOICE".equals(view.source.rows.get("scrollphase")))
+                return new VaultPublicRoute.Input("BOOK_CHOOSE",0,0);
+            for (PublicDungeon.Loot gear : view.belongings)
+                if (view.source.rows.containsKey("scrollgear"+gear.id))
+                    return new VaultPublicRoute.Input("SCROLL_TARGET",0,gear.id);
+            return new VaultPublicRoute.Input("SCROLL_CANCEL",0,0);
+        }
         if (view.source.rows.containsKey("enchantphase")) {
             if (view.source.rows.get("enchantphase").equals("options"))
                 return new VaultPublicRoute.Input("ENCHANT_CHOOSE", 0, 0);
@@ -89,6 +97,9 @@ public final class MixedRoomStability {
             "wall0","wall1","warpwraith0","warpwraith1","hornhit0","hornhit1","cloakring0","cloakring1",
             "packedcloak0","packedcloak1","bookward0","bookward1","spark0","monkfocus1","poisontip0","elestrike1","food","dart","floor","mine"};
 
+    static final String[] READING = {"readingbegin0","readingbegin1","readingspirit0","readingspirit1",
+            "readingmirror0","readingmirror1","readingprism0","readingprism1","readingbookdraw0","readingbookdraw1",
+            "readingbookalt0","readingbookalt1","kitbrew0","kitstones1","hourstasis1","rosesummon0","floor","mine"};
     static final String[] SPELLBOOK = {"bookadd0","bookadd1","hourstasis0","hourstasis1","physicalrage0","physicaldread1",
             "prisonitemdagger0","prisonitemassassin1","prisonitemscythe0","roseoutfit1","floor","mine"};
     static final String[] PRISON_EQUIPMENT = {"prisonitemchain0", "prisonitemblind1", "prisonitemdirk0",
@@ -261,7 +272,7 @@ public final class MixedRoomStability {
             String visible=verb.equals("DETACH_SEAL") ? verb : "AFFIX_SEAL";
             item=view.belongings.stream().filter(it->view.actions(it).contains(visible)).findFirst().get().id;
         }
-        if(Arrays.asList("BOOK_ADD","TIME_STASIS","CHAIN_CAST","ROOT_AIM","FEED_SEED","ROOT_SELF","SCRY","STORE_FOOD","SNACK","PRICK","DETECT_MAGIC","GUESS_ITEM","AUGMENT_GEAR","ENCHANT_BOW","READ_RECHARGING","READ_LULLABY","WEAPON_ABILITY","IMBUE","THROW","EAT","DRINK","ZAP","USE_CROWN","CLOAK","ARMOR_ABILITY").contains(verb)) {
+        if(Arrays.asList("BOOK_READ","BOOK_ADD","TIME_STASIS","CHAIN_CAST","ROOT_AIM","FEED_SEED","ROOT_SELF","SCRY","STORE_FOOD","SNACK","PRICK","DETECT_MAGIC","GUESS_ITEM","AUGMENT_GEAR","ENCHANT_BOW","READ_RECHARGING","READ_LULLABY","WEAPON_ABILITY","IMBUE","THROW","EAT","DRINK","ZAP","USE_CROWN","CLOAK","ARMOR_ABILITY").contains(verb)) {
             item=view.belongings.stream().filter(it->view.actions(it).contains(verb))
                     .filter(it->!verb.equals("THROW") || it.kind.equals("THROW_STONE") || it.kind.equals("DART") || it.kind.equals("SPIKE") || it.kind.equals("STONE") || it.kind.equals("FOOD") && view.heroClass.equals("WARRIOR"))
                     .findFirst().orElseThrow(()->new AssertionError("missing public action "+verb)).id;
@@ -552,6 +563,7 @@ public final class MixedRoomStability {
                 if (Boolean.getBoolean("stability.stasisWarp")) stage = STASIS_WARP[i % STASIS_WARP.length];
                 if (Boolean.getBoolean("stability.paidRace")) stage = "paired-exotic"+(i%2);
                 if (Boolean.getBoolean("stability.prisonEquipment")) stage = PRISON_EQUIPMENT[i % PRISON_EQUIPMENT.length];
+                if (Boolean.getBoolean("stability.reading")) stage = READING[i % READING.length];
                 if (Boolean.getBoolean("stability.spellbook")) stage = SPELLBOOK[i % SPELLBOOK.length];
                 if (Boolean.getBoolean("stability.rose")) stage = ROSE[i % ROSE.length];
                 if (Boolean.getBoolean("stability.hornForesight")) stage=HORN_FORESIGHT[i % HORN_FORESIGHT.length];

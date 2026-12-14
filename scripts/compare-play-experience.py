@@ -57,6 +57,7 @@ parser.add_argument('--follow-past-shop', action='store_true', help='Keep the ro
 parser.add_argument('--guard-partner', action='store_true', help='Intercept an enemy visibly engaging the partner in prison.')
 parser.add_argument('--entrance-rally', action='store_true', help='Rally at the known prison entrance before first contact with a missing partner.')
 parser.add_argument('--withdraw-swarm', action='store_true', help='Use an owned cloak to disengage before the swarm surrounds a scout.')
+parser.add_argument('--avoid-isolated-swarm', action='store_true', help='Withdraw the isolated cleric on first adjacent swarm contact using only observed tiles.')
 args=parser.parse_args()
 if (args.record_inputs or args.replay_inputs) and (len(args.seeds)!=1 or args.policies!=['last'] or not args.save_game):
     parser.error('An action ledger requires one normal last-hit run and a new --save-game.')
@@ -91,6 +92,8 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.guardPartner=true')
     if args.entrance_rally:
         guide_options.append('-Dtrial.entranceRally=true')
+    if args.avoid_isolated_swarm:
+        guide_options.append('-Dtrial.avoidIsolatedSwarm=true')
     if args.withdraw_swarm:
         guide_options.append('-Dtrial.withdrawSwarm=true')
     if args.swarm_cover:
