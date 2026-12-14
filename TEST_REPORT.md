@@ -1,5 +1,32 @@
 # SPD-Coop 클라우드 실행 보고
 
+## SYNC55 Cloud 첫 실행과 복구 시험
+
+중간 소스의 독립 전체 실행은 474/474, JUnit XML 110개다. 최종 게임 `7d33ad0`의 새 체크아웃에서는 476/477, XML 111개였다. 기존 461개 중 460개, 새 CoopReadingTest 15개와 TransmutationOwnerTest 1개가 통과했다. 건너뛴 시험은 없다. Ascension은 통과했다. Tengu 118.135초, 도시 왕 150.324초로 기존 제한을 지켰다. 아래 명령에서 `unsigned.gradle`은 QA에 보존한 Cloud 빌드용 초기화 파일이다. 별도의 검증 클래스를 core 시험 경로에 섞지 않았다.
+
+```sh
+gradle -I "$S/unsigned.gradle" -I scripts/test-classpath.gradle --offline --no-daemon --max-workers 1 \
+  :core:coopTestClasspath :desktop:testClasses :desktop:release :android:assembleDebug
+gradle -I "$S/unsigned.gradle" --offline --no-daemon --max-workers 1 :core:test
+python3 scripts/verify-prison-content-recovery.py "$cp_game" --reading --evidence-dir "$NEW_DIR"
+```
+
+`HostRestartTest.cityStairsAndImpRestoreCommittedReceipts`에서 19층 복원 중 `RestartClient.barrier → DisplayReplica.refresh → LanClient.exchange`가 READ_TIMEOUT으로 끝났다. 동일 JVM 설정에서 재현한 두 건 모두 재인증 직후 호스트의 연속 디스크 저장 21회 측정과 스냅샷 요청이 겹쳤다. 요청 시점은 측정 시작 1ms 뒤와 같은 ms였다. 측정이 끝나기 전에 각각 5,011ms와 5,026ms에서 클라이언트가 실패했다. 첫 전체 실행에는 이 상세 시각이 없다.
+
+시험용 RestartClient와 RestartHost는 기존 측정 준비 신호를 확장했다. 두 좌석 복구, LOOKUP과 동일 요청 재전송, 버전 유지 확인 뒤 저장 성능을 측정한다. 호스트의 측정 완료 신호를 받은 후에만 후속 요청을 보낸다. 21회 저장과 기존 행동 횟수, 제한 시간, 게임 TCP의 5초 제한을 유지했다. 시험용 동기화를 바꾼 뒤 같은 옵션의 별도 진단은 2/2 통과했다. 두 번의 저장 묶음은 6.662초와 6.032초였다. 이 변경은 실제 게임의 저장 성능 개선 근거가 아니다.
+
+후속 재검사는 게임과 시험 소스를 함께 새로 컴파일했다. 게임 빌드에서 시험용 RestartHost와 RestartClient 두 파일만 교체한 작업 트리에서 `:core:test`에 다음 네 메서드를 각각 `--tests`로 전달해 4/4가 통과했다. 도시 계단 45.586초, Tengu 71.409초, 동굴 보스 75.892초, 광산 111.216초였다. 19층에서 두 좌석 인증, 명시 저장 21회와 WAIT 21회가 모두 끝났다. 최초 전체와 진단은 `-XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1`, 네 메서드 재검사는 `-XX:ActiveProcessorCount=3`과 기본 JIT 설정을 사용했다. 두 회귀 결과를 합쳐 477/477로 기록하지 않는다.
+
+```sh
+gradle -I "$S/unsigned.gradle" -I "$S/targeted.gradle" --offline --no-daemon --max-workers 1 :core:test \
+  --tests '*HostRestartTest.cityStairsAndImpRestoreCommittedReceipts' \
+  --tests '*HostRestartTest.tenguCombatAndMaskReplayAcrossPublishedHostDeaths' \
+  --tests '*HostRestartTest.caveBossBoundariesSurviveLostAcknowledgements' \
+  --tests '*HostRestartTest.miningBranchesRestoreCommittedReceiptsOnFreshHosts'
+```
+
+[SYNC55 결과](docs/coop/uncurse-results.md)에 신규 두 좌석 독립 TCP 복구 42/42, 이전 작성기 이행 16/16, Desktop 16/16, 최초 배치형 11/12 및 이후 12/12, 별도 정상 시작 및 혼합 표본을 구분했다. Android는 BLOCKED, 신규 실기는 NOT RUN이다.
+
 ## SYNC54 마법서와 시간 보관
 
 주·시험 소스 새 컴파일 후 전체 461/461, XML 109개에서 기존 453개와 추가 8개를 대조했다. 양쪽 좌석의 실제 HEAD 직후 응답 유실 복구는 신규 14/14, 기존 48/48이었다. 실제 이전 작성기 저장 이행은 16/16이었다. Desktop은 신규 28/28, 기존 36/36이었다. 별도 배치형 승리는 첫 11/12, 같은 빌드의 전체 재실행 12/12였다. 시드 580의 최초 실패와 감옥 6층의 정상 캠페인 전멸은 각각 보존했다. [기능별 실행과 제한](docs/coop/spellbook-results.md)

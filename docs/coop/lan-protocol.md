@@ -1,5 +1,9 @@
 # LAN 프로토콜 v1 및 로비
 
+## SYNC55 읽기 동작
+
+LAN v1을 유지하고 게임 호환성은 SYNC55로 구분한다. 이전 게임 동기화 버전과 섞지 않는다. `READ_SCROLL`, `SCROLL_TARGET`, `SCROLL_AIM`, `SCROLL_CANCEL`과 시험 전용 `BOOK_READ`, `BOOK_CHOOSE`의 필드와 소유자별 공개 범위는 [게임 동기화](state-sync.md)에 기록했다.
+
 ## SYNC53 좌석별 장미 장비창
 
 LAN 전송은 v1이다. 게임 협상값은 SYNC53이다. roseoutfit 행이 제공되는 자기 장미에서만 장비창을 연다. 장비 변경은 기존 좌석 인증·행동 번호·상태 버전으로 서버에서 확정한다. [공개 필드](state-sync.md)

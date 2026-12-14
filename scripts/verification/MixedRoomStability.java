@@ -412,6 +412,11 @@ public final class MixedRoomStability {
                     record(move.action,start);
                 } else {
                     rejected++;
+                    if (Boolean.getBoolean("stability.traceRejections")) {
+                        String[] words = receipt.split(" ");
+                        System.out.printf("REFUSED stage=%s n=%d seat=%d action=%s cell=%d pos=%d subject=%s result=%s%n",
+                                stage,n,seat,move.action,move.cell,v.pos,v.monsters.get(move.cell),words[words.length-1]);
+                    }
                     if(move.item!=0) guides[seat].rejectedItems.add(move.item);
                     if(move.action.equals("MOVE")) guides[seat].blocked.add(move.cell);
                     if(move.action.equals("OPEN")) guides[seat].rejectedChests.add(move.cell);
@@ -470,16 +475,20 @@ public final class MixedRoomStability {
                 com.watabou.utils.Bundle snapshot = Dungeon.coop.checkpoint();
                 int parked = snapshot.contains("parked") ? 1 : snapshot.contains("dormant")
                         ? snapshot.getBundle("dormant").getKeys().size() : 0;
-                if ("timed-mine".equals(stage)) {
+                if ("timed-mine".equals(stage) || snapshot.contains("dormant") && parked>0) {
                     var records=snapshot.getBundle("dormant");
                     int largest=0;
                     for (String key:records.getKeys()) {
                         int bytes=records.getBundle(key).toString().getBytes(java.nio.charset.StandardCharsets.UTF_8).length;
                         largest=Math.max(largest,bytes);
                     }
-                    System.out.printf("MINE_BRANCH ward=%s stasis=%s dormant=%d largestDormantUtf8=%d%n",sawWard,sawStasis,parked,largest);
                     assertTrue("Dormant record size",largest>0 && largest<=1_500_000);
-                    assertTrue("Expected the native Ward, wearer stasis and departing floor",sawWard && sawStasis && parked>0);
+                    if ("timed-mine".equals(stage)) {
+                        System.out.printf("MINE_BRANCH ward=%s stasis=%s dormant=%d largestDormantUtf8=%d%n",sawWard,sawStasis,parked,largest);
+                        assertTrue("Expected the native Ward, wearer stasis and departing floor",sawWard && sawStasis && parked>0);
+                    } else {
+                        System.out.printf("DORMANT stage=%s count=%d largestDormantUtf8=%d%n",stage,parked,largest);
+                    }
                 }
                 System.out.printf(Locale.ROOT,
                         "ACTIVE stage=%s applied=%d seconds=%.3f actionsPerSecond=%.3f actorsNow=%d peakActorsAtTurn=%d dormantAtEnd=%d%n",
@@ -489,12 +498,13 @@ public final class MixedRoomStability {
             long start=System.nanoTime();
             room.saveAndClose();
             saveNanos=System.nanoTime()-start;
-            if ("timed-mine".equals(stage)) {
+            if (profile || "timed-mine".equals(stage)) {
                 try (Stream<Path> saved=Files.walk(root.toPath())) {
                     long largest=saved.filter(p -> p.getFileName().toString().matches("g[0-9]+"))
                             .mapToLong(p -> p.toFile().length()-36).max().orElseThrow();
                     assertTrue("Persisted generation payload size",largest>0 && largest<=CoopSaves.LIMIT);
-                    System.out.println("MINE_BRANCH largestRetainedGenerationPayloadBytes="+largest);
+                    System.out.println(("timed-mine".equals(stage) ? "MINE_BRANCH" : "SAVES")
+                            + " largestRetainedGenerationPayloadBytes="+largest);
                 }
             }
             closed.add(new WeakReference<>(room));
@@ -551,7 +561,10 @@ public final class MixedRoomStability {
                 }
                 return;
             }
-            for(int i=0;i<Integer.parseInt(args[0]);i++) {
+            // Replay a single fixture with its original seed and roster from the mixed workload.
+            int firstRoom = Integer.getInteger("stability.firstRoom",1);
+            if (firstRoom<1 || firstRoom>Integer.parseInt(args[0])) throw new IllegalArgumentException("firstRoom");
+            for(int i=firstRoom-1;i<Integer.parseInt(args[0]);i++) {
                 String stage=Boolean.getBoolean("stability.sealArts") ? SEAL_ARTS[i%SEAL_ARTS.length] : Boolean.getBoolean("stability.frostSenses") ? FROST_SENSES[i%FROST_SENSES.length] : Boolean.getBoolean("stability.wandArts") ? WAND_ARTS[i%WAND_ARTS.length] : Boolean.getBoolean("stability.growth")?GROWTH[i%GROWTH.length]:null;
                 if (Boolean.getBoolean("stability.selectors")) stage = SELECTORS[i % SELECTORS.length];
                 if (Boolean.getBoolean("stability.discoveries")) stage = DISCOVERIES[i % DISCOVERIES.length];

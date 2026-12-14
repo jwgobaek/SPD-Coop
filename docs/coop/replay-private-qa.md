@@ -1,5 +1,27 @@
 # 비공개 캠페인 및 QA 재생
 
+## SYNC55 실제 독자·전송·정상 시작 재생
+
+`scripts/archive-qa-evidence.py verify`로 비공개 ZIP을 검사하고 빈 비공개 폴더에 풀어 TRIAL로 지정한다. 재생은 캠페인 엔진 `aea5c2b25819548069ea0fdcbe93875590ea6afd`의 주·시험 클래스와 당시 안내기 소스를 사용한다. `continuation`과 `withdraw`의 부모는 둘 다 `campaign/1105/replay.bundle`이다. 시드에서 처음 생성한 `final.bundle`, 다른 901입력 표본 또는 SYNC54 감옥 저장을 부모로 바꾸지 않는다. `withdraw`는 아카이브의 `guides/withdraw`에서 manifest와 해시가 같은 소스를 사용한다. 새 체크아웃에서 명령을 실행하고 결과를 보존 디렉터리 밖의 새 경로에 쓴다.
+
+```sh
+python3 scripts/campaign-checkpoint.py replay "$cp_campaign" \
+  "$TRIAL/campaign/1105/replay.bundle" "$TRIAL/campaign/continuation" \
+  "$RESULT_DIR/pair.bundle" --prefix 918
+```
+
+마지막 양쪽 생존은 3층 Turn 1800, HP 25/2다. 12,018바이트 파일의 SHA-256은 `6b9a7f01aae4c1c8f361b3ecb21922ea34a9f7040bb2010e568c29c7bae15e78`, 정규화 값은 `9066463fe7fc9d66546de993fb95f227aaeab7d65cd96a4a48310ef331dc9f60`이다. 첫 생성과 시드 재생에서 영수증은 일치해도 저장의 난수 상태와 투척물 세트 ID 차이가 있었다. 고정 부모 이후의 재생과 구분한다.
+
+새 게임 검증은 `7d33ad0f9ab6a79ab4d20476293dbf42510037c5`로 별도 컴파일한 core 시험 런타임을 사용한다. 검증용 Java 파일은 별도 임시 폴더로 컴파일한다. 저장 이행은 SYNC54 `a8945fc`의 주·시험 클래스에 `PreviousReadingWriter`를 연결해 생성한 `migration/21-0.bundle`부터 `28-1.bundle`까지를 한 파일마다 새로운 `ArchivedGrowthReader` 프로세스로 읽는다.
+
+```sh
+python3 scripts/verify-prison-content-recovery.py "$cp_game" --reading \
+  --evidence-dir "$RESULT_DIR/reading"
+python3 scripts/trace-staged-yog.py "$cp_game" 580 580 580
+```
+
+첫 명령은 각 단계에 독립 호스트와 실제 좌석 두 개를 사용한다. commit과 read에서 공개 명령 본문, 원래 영수증과 HEAD·버전을 비교한다. 두 번째 명령은 별도 임시 클래스에서 25층 영웅 피해 직전·직후 HP와 원인 클래스를 출력한다. 게임 배포본에 진단 출력을 추가하지 않는다. 최초 시드 580 사망은 `checks/last-routes.log`에 남았다.
+
 ## SYNC54 감옥 재생과 확정 영수증
 
 게임 엔진은 `c2869aef5eb4b6015ec0b50fa759899e28cbef99`다. 새 JVM에서 `campaign/snapshot-corridor`의 입력을 재생할 때는 `campaign/shop-history-before-366.bundle`을, `campaign/partner-hold`에는 `campaign/sync51-before-swarm.bundle`을 부모로 사용한다. 후자는 366 이전부터 공개 관측을 순서대로 쌓는다. 각 manifest의 guide_commit과 입력 파일 해시를 확인한다. 다른 부모와 전략 사이에서 prefix를 교환할 수 없다.

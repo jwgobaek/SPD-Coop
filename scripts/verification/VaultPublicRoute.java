@@ -95,7 +95,7 @@ public final class VaultPublicRoute {
             return item+"/"+from+"/"+to;
         }
         static boolean hostile(String kind) {
-            return !(kind.equals("MirrorImage") || kind.equals("PrismaticImage") ||
+            return !(kind.equals("GhostHero") || kind.equals("MirrorImage") || kind.equals("PrismaticImage") ||
                     kind.equals("VaultLaser") || kind.equals("VaultSentry") || kind.equals("VaultMirror") ||
                     kind.equals("VaultTokenDoor") || kind.equals("RatKing") || kind.equals("Ghost") || kind.equals("Shopkeeper") || kind.equals("Sheep"));
         }

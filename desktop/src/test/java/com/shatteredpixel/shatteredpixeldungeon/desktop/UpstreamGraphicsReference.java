@@ -45,7 +45,7 @@ public class UpstreamGraphicsReference {
             Thread.sleep(50);
         }
         render(()->{
-            if (mode.equals("rose-outfit")) Gdx.graphics.setWindowedMode(1280,900);
+            if (mode.equals("rose-outfit") || mode.equals("uncurse")) Gdx.graphics.setWindowedMode(1280,900);
             GamesInProgress.curSlot=1;
             GamesInProgress.selectedClass=boss?HeroClass.MAGE:HeroClass.WARRIOR;
             SPDSettings.intro(false);
@@ -78,6 +78,17 @@ public class UpstreamGraphicsReference {
         while (!render(()->Game.scene() instanceof GameScene)) {
             if (System.nanoTime()>until) throw new AssertionError("Scene timeout");
             Thread.sleep(50);
+        }
+        if (mode.equals("uncurse")) {
+            render(()->{
+                var scroll=new com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRemoveCurse();
+                Dungeon.hero.belongings.weapon().cursed=true;
+                if (!scroll.collect(Dungeon.hero.belongings.backpack)) throw new AssertionError("No room for scroll");
+                scroll.execute(Dungeon.hero,scroll.AC_READ);
+                return null;
+            });
+            shot("uncurse");
+            return;
         }
         if (mode.equals("rose-outfit")) {
             render(()->{

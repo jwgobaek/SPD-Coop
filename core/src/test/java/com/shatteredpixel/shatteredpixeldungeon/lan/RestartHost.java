@@ -35,6 +35,12 @@ public final class RestartHost {
                 || mode.equals("tengu-read-mine-crystal-ore")
                 || Boolean.getBoolean("spd.measureKing") && mode.equals("tengu-read-king-shield");
     }
+    // Profiling runs 21 synchronous saves on the owner thread. Only run it
+    // between exchanges, after the client has checked the durable receipt.
+    static boolean profilesRestoredFloor(String mode) {
+        return measureBoundary(mode) || mode.equals("tengu-read-caves") || mode.equals("tengu-read-dm-devices");
+    }
+
     static boolean hazard(String mode) {
         return mode.equals("dart") || mode.equals("geyser") || mode.equals("poison-dart") || mode.equals("iron-door");
     }
@@ -373,6 +379,10 @@ public final class RestartHost {
                 assertEquals(g.player(0),g.ownership.owner(item));
                 assertEquals(Long.parseLong(read(path,"dropid")),g.ownership.identity(item));
             }
+            if (profilesRestoredFloor(mode)) {
+                java.nio.file.Files.deleteIfExists(path.resolve("measure-ready"));
+                java.nio.file.Files.deleteIfExists(path.resolve("measure-done"));
+            }
             write(path,"endpoint.tmp",room.tcpPort()+"\n"+room.hostJoinCommand());
             java.nio.file.Files.move(path.resolve("endpoint.tmp"),path.resolve("endpoint"));
             boolean started=false, profiled=false;
@@ -572,11 +582,11 @@ public final class RestartHost {
                     room.save();
                     write(path,"return-ready","1");
                 }
-                if ((!Boolean.getBoolean("spd.measureElemental") || java.nio.file.Files.exists(path.resolve("measure-ready")))
-                        && (RestartHost.measureBoundary(mode) || mode.equals("tengu-read-caves") || mode.equals("tengu-read-dm-devices"))
-                        && !started && room.state()==LanRoom.State.IN_GAME) {
+                if (!started && room.state()==LanRoom.State.IN_GAME && profilesRestoredFloor(mode)
+                        && java.nio.file.Files.deleteIfExists(path.resolve("measure-ready"))) {
                     started=true;
                     measureSaves(path,room,Dungeon.depth);
+                    write(path,"measure-done","1");
                 }
                 if (mode.equals("late-up9") && !started && room.state()==LanRoom.State.IN_GAME) {
                     started=true;

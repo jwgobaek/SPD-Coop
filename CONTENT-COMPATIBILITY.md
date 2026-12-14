@@ -1,5 +1,11 @@
 # 협동 콘텐츠 지원표
 
+## SYNC55 주문서와 환영
+
+[장부](docs/coop/stasis-warp-content.tsv) 399행에서 `native_use`가 UNASSESSED인 행을 제외하면 149행이다. 신규 근거는 이국 주문서 8종과 환영 Actor 2종이다. 기존 일반 주문서의 조합 근거에 실제 읽기를 덧붙인 경우는 중복 집계하지 않았다. 기존 `legacy_scope` VERIFIED/PARTIAL은 95행이다. 미평가 행의 사용 가능 여부는 별도로 조사해야 한다.
+
+[주문서별 효과와 제한](docs/coop/uncurse-results.md)에 실물 읽기, 익명 선택, 표시 및 격리 시험을 구분했다. 통행과 변환의 운영 사용, 새로운 각인 회수와 Trinity는 이번 검증 범위 밖이다.
+
 ## SYNC54 원본 사용 근거
 
 마법서의 원본 색인 흡수, 모래시계의 시간 보관, 광란과 이국 공포의 실물 읽기, 단검·암살자의 칼·전쟁 낫의 결투가 기술을 양쪽 좌석에서 실행했다. 개별 native_use 근거는 139/399행이다. 마법서 무작위 읽기, 시간 정지와 상점의 공유 재고는 격리 시험 범위로 기록했다. [실행 결과](docs/coop/spellbook-results.md) · [장부](docs/coop/stasis-warp-content.tsv)

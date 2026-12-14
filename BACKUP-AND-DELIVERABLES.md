@@ -1,5 +1,18 @@
 # 최종 검증판 발행
 
+## SYNC55 Cloud 보존
+
+[상세 결과](docs/coop/uncurse-results.md)와 [복원 명령](docs/coop/replay-private-qa.md)을 함께 사용한다. Cloud 경로는 `/workspace/shared/downloads/SPD-Coop-uncurse/`다. 아래 표는 실제 파일을 대상으로 SHA-256을 대조했다.
+
+| 파일 | 바이트 | SHA-256 |
+| --- | ---: | --- |
+| `SPD-Coop-7d33ad0-uncurse-unsigned.apk` | 35,387,470 | `be742da9dadccc775bdff5988263a07c3d598aff1183b1278e5394b8b1720ea3` |
+| `SYNC55-QA-private.zip` | 3,398,849 | `91b7443a1511eb87d77c40a54602703a708bea5b207bd9eab83331c79be206e3` |
+
+APK는 게임 커밋 `7d33ad0f9ab6a79ab4d20476293dbf42510037c5`, `4.0.2-INDEV-uncurse`, `org.spdcoop.dungeon.indev`, versionCode 922다. 압축 무결성과 5개 DEX의 존재를 확인하고 커밋·동기화·행동 문자열을 대조했다. 개발 서명 BLOCKED다. 미서명 파일은 apksigner 확인에서 서명이 없었다. Android는 BLOCKED이며 실기는 NOT RUN이다. 기존 배포, Drive, 서명 체계와 공유 권한은 그대로다.
+
+비공개 QA 467개 증거와 별도 체크섬 색인은 `scripts/archive-qa-evidence.py verify`를 통과했다. 게임 빌드와 중간 빌드, 최초 실패와 후속 시험의 XML, 화면, 영수증, 합성 시험방의 저장, 캠페인 부모·입력과 파일별 정규화 해시를 분리했다. APK, 개인 저장, 키 및 좌석 인증 자료는 넣지 않았다. 외부 영속 저장소에 복제하지 않았다. SYNC49·50·51·53·54 원본 아카이브는 이 작업 공간에서 존재와 체크섬을 검증할 수 없었다.
+
 ## SYNC54 Cloud 보존
 
 게임 빌드 `c2869aef5eb4b6015ec0b50fa759899e28cbef99`의 미서명 APK는 35,379,778바이트, SHA-256 `59100389d70f6e42c687dd3b46126d6bebb1039a0a3d7cfcbe7e44c7762b63e7`다. Cloud의 `/workspace/shared/downloads/SPD-Coop-spellbook/SYNC54-QA-private.zip`에는 증거 486개가 있다. ZIP 크기는 10,705,476바이트, SHA-256은 `b8c2bd913bb227a125e39bb26b402a18b2b97d0a8a23c9f0eeff873568763d99`다. 생성 후 독립 검증으로 전 멤버를 읽었다. 실제 감옥 부모 한 개와 양쪽 생존 번들 두 개, 게스트 책 영수증을 새 임시 디렉터리에 복원하고 원본 바이트와 대조했다. SYNC49·50·51·53의 아카이브도 전수 재검사했다. Cloud 외부 영속 저장소 복원은 미실행이다. 서명과 Android 실기는 BLOCKED다. 이번 Drive APK·ZIP 갱신과 신규 파일 생성은 각각 0회다. [시험·빌드·캠페인](docs/coop/spellbook-results.md)

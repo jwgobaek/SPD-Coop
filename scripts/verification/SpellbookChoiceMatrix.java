@@ -27,25 +27,99 @@ public final class SpellbookChoiceMatrix extends HeadlessDungeon {
         return g;
     }
 
+    private static UnstableSpellbook draw(CoopSession game,int seat,Class<? extends Scroll> type,int seed) {
+        UnstableSpellbook book=new UnstableSpellbook();
+        Bundle config=new Bundle();
+        book.storeInBundle(config);
+        config.put("scrolls", Arrays.stream(config.getClassArray("scrolls"))
+                .filter(c -> c!=type).toArray(Class[]::new));
+        book.restoreFromBundle(config);
+        MultiAlchemyTest.pick(game,seat,book);
+        assertTrue(step(game,EQUIP,0,book));
+        SewerBeeTest.offer(game,seat);
+        game.beginBookTrial();
+        Random.pushGenerator(seed);
+        try { assertTrue(step(game,BOOK_READ,0,book)); }
+        finally { Random.popGenerator(); }
+        return book;
+    }
+
+    // A real vote on the entrance to a parked floor must not double as consent to spend a book charge.
+    private static void passageAtEntrance(int seat,int seed) throws Exception {
+        Bundle snapshot;
+        long source;
+        try (CoopSession game=CoopSession.open(572,11,HeroClass.WARRIOR)) {
+            game.join(22,HeroClass.WARRIOR);
+            SewerSpecialActorTest.atGate(game,Dungeon.level.exit());
+            CoopFloorsTest.cross(game);
+            assertEquals(2,Dungeon.depth);
+            assertTrue(game.stairs.hasParkedFloor());
+            assertTrue(Dungeon.interfloorTeleportAllowed());
+            UnstableSpellbook book=draw(game,seat,ScrollOfTeleportation.class,seed);
+            source=game.ownership.identity(book);
+            assertEquals(1,book.charges());
+            CoopReading choice=game.reading(seat);
+            assertTrue(choice.key(true).endsWith("scrollofpassage"));
+            int cell=game.stairs.stair();
+            assertEquals(Dungeon.level.entrance(),cell);
+            assertTrue(game.stairs.consent(1-seat,game.turn(),cell,false));
+            assertTrue(game.stairs.agreed());
+            assertFalse(step(game,BOOK_CHOOSE,1,null));
+            assertFalse(step(game,TRAVEL,cell,null));
+            assertSame(choice,game.reading(seat));
+            assertEquals(1,book.charges());
+            assertEquals(2,Dungeon.depth);
+            snapshot=game.checkpoint();
+        }
+        try (CoopSession game=CoopSession.restore(snapshot)) {
+            assertFalse(game.stairs.agreed());
+            assertTrue(game.stairs.hasParkedFloor());
+            assertEquals(2,Dungeon.depth);
+            UnstableSpellbook book=game.hero(seat).belongings.getItem(UnstableSpellbook.class);
+            assertEquals(source,game.ownership.identity(book));
+            assertEquals(1,book.charges());
+            assertTrue(game.reading(seat).key(true).endsWith("scrollofpassage"));
+            assertFalse(step(game,BOOK_CHOOSE,1,null));
+            assertTrue(ScrollOfTeleportation.safeForParty());
+            assertTrue(step(game,BOOK_CHOOSE,0,null));
+            assertNull(game.reading(seat));
+            assertEquals(2,Dungeon.depth);
+            System.out.printf("PASSAGE_BOUNDARY seat=%d parked=true stairVoteReused=false firstChargeRetained=true regularResolved=true%n",seat);
+        }
+    }
+
+    // Negative release gate. Do not call this a successful production READ.
+    private static void blockedChoice(int seat, int seed) throws Exception {
+        Bundle snapshot;
+        try (CoopSession game=CoopSession.open(578,11,HeroClass.WARRIOR)) {
+            game.join(22,HeroClass.WARRIOR);
+            CoopMageTest.encounter(game,seat);
+            UnstableSpellbook book=draw(game,seat,ScrollOfTeleportation.class,seed);
+            assertEquals(1,book.charges());
+            assertFalse(ScrollOfTeleportation.safeForParty());
+            snapshot=game.checkpoint();
+        }
+        try (CoopSession game=CoopSession.restore(snapshot)) {
+            long turn=game.turn();
+            CoopReading choice=game.reading(seat);
+            assertTrue(choice.key(true).endsWith("scrollofpassage"));
+            assertFalse(step(game,BOOK_CHOOSE,0,null));
+            assertFalse(step(game,BOOK_CHOOSE,1,null));
+            assertFalse(step(game,SCROLL_CANCEL,0,null));
+            assertFalse(step(game,WAIT,0,null));
+            assertEquals(turn,game.turn());
+            assertSame(choice,game.reading(seat));
+            assertEquals(1,game.hero(seat).belongings.getItem(UnstableSpellbook.class).charges());
+            System.out.printf("PRODUCTION_BLOCKER seat=%d seed=578 noLegalChoice=true retainedDraw=true remainingCharge=1%n",seat);
+        }
+    }
+
     private static void verify(int seat, Class<? extends Scroll> type, int seed, int option) throws Exception {
         Bundle image;
         long id;
         try (CoopSession game=room(seat)) {
-            Hero h=game.hero(seat);
-            UnstableSpellbook book=new UnstableSpellbook();
-            Bundle config=new Bundle();
-            book.storeInBundle(config);
-            config.put("scrolls", Arrays.stream(config.getClassArray("scrolls"))
-                    .filter(c -> c!=type).toArray(Class[]::new));
-            book.restoreFromBundle(config);
-            MultiAlchemyTest.pick(game,seat,book);
-            assertTrue(step(game,EQUIP,0,book));
-            SewerBeeTest.offer(game,seat);
+            UnstableSpellbook book=draw(game,seat,type,seed);
             id=game.ownership.identity(book);
-            game.beginBookTrial();
-            Random.pushGenerator(seed);
-            try { assertTrue(step(game,BOOK_READ,0,book)); }
-            finally { Random.popGenerator(); }
             assertEquals(1,book.charges());
             assertNull(game.reading(1-seat));
             assertTrue(game.reading(seat).key(false).endsWith(type.getSimpleName().toLowerCase(Locale.ROOT)));
@@ -122,6 +196,11 @@ public final class SpellbookChoiceMatrix extends HeadlessDungeon {
                 }
             }
             assertEquals(10,seeds.size());
+            for (int seat=0;seat<2;seat++) {
+                int seed=seeds.get(ScrollOfTeleportation.class);
+                passageAtEntrance(seat,seed);
+                blockedChoice(seat,seed);
+            }
             for (var entry:seeds.entrySet()) for (int seat=0;seat<2;seat++) for (int option=0;option<2;option++) {
                 System.out.println("CHECK "+entry+" "+seat+"/"+option);
                 verify(seat,entry.getKey(),entry.getValue(),option);
