@@ -1155,6 +1155,29 @@ public abstract class Mob extends Char {
 		}
 	}
 
+	/** Keep the native virtual loot hooks, without marking a live target as killed. */
+	public final float theftChanceFor(Hero wearer) {
+		if (Dungeon.coop == null) return lootChance();
+		Hero previous = rewardOwner;
+		rewardOwner = wearer;
+		try {
+			return lootChance();
+		} finally {
+			rewardOwner = previous;
+		}
+	}
+
+	public final Item stolenLootFor(Hero wearer) {
+		if (Dungeon.coop == null) return createLoot();
+		Hero previous = rewardOwner;
+		rewardOwner = wearer;
+		try {
+			return createLoot();
+		} finally {
+			rewardOwner = previous;
+		}
+	}
+
 	protected final Hero lootOwner() {
 		return rewardOwner == null ? Dungeon.hero : rewardOwner;
 	}

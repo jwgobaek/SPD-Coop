@@ -6,6 +6,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.UnstableSpellboo
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.*;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.*;
 import com.shatteredpixel.shatteredpixeldungeon.lan.ProjectionChecks;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Dagger;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.Random;
 
@@ -166,6 +167,59 @@ public final class SpellbookChoiceMatrix extends HeadlessDungeon {
         }
     }
 
+    // Keep the original cancellation matrix. Independently test actually applying each
+    // inventory effect to an owned item from the restored anonymous selection.
+    private static void applyInventory(int seat, Class<? extends Scroll> type, int seed) throws Exception {
+        Bundle save;
+        boolean identify=type==ScrollOfIdentify.class;
+        long targetId, bookId;
+        boolean known;
+        try (CoopSession game=room(seat)) {
+            Dagger blade=new Dagger();
+            blade.cursed=true;
+            blade.levelKnown=blade.cursedKnown=false;
+            MultiAlchemyTest.pick(game,seat,blade);
+            targetId=game.ownership.identity(blade);
+            known=type.getDeclaredConstructor().newInstance().isKnown();
+            UnstableSpellbook book=draw(game,seat,type,seed);
+            bookId=game.ownership.identity(book);
+            assertTrue(game.reading(seat).key(false).endsWith(type.getSimpleName().toLowerCase(Locale.ROOT)));
+            assertTrue(step(game,BOOK_CHOOSE,0,null));
+            assertEquals("ANONYMOUS",game.reading(seat).phase());
+            assertEquals(1,book.charges());
+            save=game.checkpoint();
+        }
+        try (CoopSession game=CoopSession.restore(save)) {
+            Hero hero=game.hero(seat);
+            Dagger blade=hero.belongings.getItem(Dagger.class);
+            UnstableSpellbook book=hero.belongings.getItem(UnstableSpellbook.class);
+            assertEquals(bookId,game.ownership.identity(book));
+            assertEquals(targetId,game.ownership.identity(blade));
+            assertTrue(blade.cursed);
+            assertFalse(blade.levelKnown);
+            assertFalse(step(game,SCROLL_TARGET,0,game.hero(1-seat).belongings.weapon()));
+            assertTrue(step(game,SCROLL_TARGET,0,blade));
+            assertTrue(blade.cursedKnown);
+            assertEquals(identify,blade.levelKnown);
+            assertEquals(identify,blade.cursed);
+            assertEquals(known,type.getDeclaredConstructor().newInstance().isKnown());
+            assertEquals(1,book.charges());
+            assertNull(hero.belongings.getItem(Scroll.class));
+            assertNull(game.reading(seat));
+            save=game.checkpoint();
+        }
+        try (CoopSession game=CoopSession.restore(save)) {
+            Dagger blade=game.hero(seat).belongings.getItem(Dagger.class);
+            assertEquals(targetId,game.ownership.identity(blade));
+            assertEquals(game.player(seat),game.ownership.owner(blade));
+            assertEquals(identify,blade.cursed);
+            assertEquals(identify,blade.levelKnown);
+            assertTrue(step(game,WAIT,0,null));
+            System.out.printf("TARGET_EFFECT seat=%d seed=%d effect=%s book=%d blade=%d known=%b%n",
+                    seat,seed,type.getSimpleName(),bookId,targetId,known);
+        }
+    }
+
     private static void previouslyRejectedFloor(int seat) {
         try (CoopSession game=CoopSession.open(578,11,HeroClass.WARRIOR)) {
             game.join(22,HeroClass.WARRIOR);
@@ -204,6 +258,8 @@ public final class SpellbookChoiceMatrix extends HeadlessDungeon {
                 int seed=seeds.get(ScrollOfTeleportation.class);
                 passageAtEntrance(seat,seed);
                 blockedChoice(seat,seed);
+                applyInventory(seat,ScrollOfIdentify.class,seeds.get(ScrollOfIdentify.class));
+                applyInventory(seat,ScrollOfRemoveCurse.class,seeds.get(ScrollOfRemoveCurse.class));
             }
             for (var entry:seeds.entrySet()) for (int seat=0;seat<2;seat++) for (int option=0;option<2;option++) {
                 System.out.println("CHECK "+entry+" "+seat+"/"+option);

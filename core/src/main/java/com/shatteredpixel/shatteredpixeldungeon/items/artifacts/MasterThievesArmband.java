@@ -47,6 +47,7 @@ import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.audio.Sample;
+import com.watabou.utils.Bundle;
 import com.watabou.utils.Callback;
 import com.watabou.utils.Random;
 
@@ -115,9 +116,18 @@ public class MasterThievesArmband extends Artifact {
 		@Override
 		public void onSelect(Integer target) {
 
+			// Bind the actor before animation. A later item selection can change curUser.
+			final Hero wearer;
+			if (Dungeon.coop == null) {
+				wearer = curUser;
+			} else {
+				if (passiveBuff == null || !(passiveBuff.target instanceof Hero)) return;
+				wearer = (Hero) passiveBuff.target;
+				if (!actions(wearer).contains(AC_STEAL)) return;
+			}
 			if (target == null) {
 				return;
-			} else if (!Dungeon.level.adjacent(curUser.pos, target) || Actor.findChar(target) == null){
+			} else if (!Dungeon.level.adjacent(wearer.pos, target) || Actor.findChar(target) == null){
 				GLog.w( Messages.get(MasterThievesArmband.class, "no_target") );
 			} else {
 				Char ch = Actor.findChar(target);
@@ -127,17 +137,17 @@ public class MasterThievesArmband extends Artifact {
 						&& !(ch instanceof Mimic && ch.alignment == Char.Alignment.NEUTRAL)){
 					GLog.w( Messages.get(MasterThievesArmband.class, "no_target") );
 				} else if (ch instanceof Mob) {
-					curUser.busy();
-					curUser.sprite.attack(target, new Callback() {
+					wearer.busy();
+					wearer.sprite.attack(target, new Callback() {
 						@Override
 						public void call() {
 							Sample.INSTANCE.play(Assets.Sounds.HIT);
 
-							boolean surprised = ((Mob) ch).surprisedBy(curUser, false);
+							boolean surprised = ((Mob) ch).surprisedBy(wearer, false);
 							float lootMultiplier = 1f + 0.1f*level();
 							int debuffDuration = 3 + level()/2;
 
-							Invisibility.dispel(curUser);
+							Invisibility.dispel(wearer);
 
 							if (surprised){
 								lootMultiplier += 0.5f;
@@ -147,9 +157,9 @@ public class MasterThievesArmband extends Artifact {
 								exp += 2;
 							}
 
-							float lootChance = ((Mob) ch).lootChance() * lootMultiplier;
+							float lootChance = ((Mob) ch).theftChanceFor(wearer) * lootMultiplier;
 
-							if (Dungeon.hero.lvl > ((Mob) ch).maxLvl + 2) {
+							if (wearer.lvl > ((Mob) ch).maxLvl + 2) {
 								lootChance = 0;
 							} else if (ch.buff(StolenTracker.class) != null){
 								lootChance = 0;
@@ -158,16 +168,18 @@ public class MasterThievesArmband extends Artifact {
 							if (lootChance == 0){
 								GLog.w(Messages.get(MasterThievesArmband.class, "no_steal"));
 							} else if (Random.Float() <= lootChance){
-								Item loot = ((Mob) ch).createLoot();
-								if (Challenges.isItemBlocked(loot)){
+								Item loot = ((Mob) ch).stolenLootFor(wearer);
+								if (loot == null || Challenges.isItemBlocked(loot)){
 									GLog.i(Messages.get(MasterThievesArmband.class, "failed_steal"));
 									Buff.affect(ch, StolenTracker.class).setItemStolen(false);
 								} else {
-									if (loot.doPickUp(curUser)) {
+									if (loot.doPickUp(wearer)) {
 										//item collection happens instantly
-										curUser.spend(-loot.pickupDelay());
+										wearer.spend(-loot.pickupDelay());
 									} else {
-										Dungeon.level.drop(loot, curUser.pos).sprite.drop();
+										if (Dungeon.coop != null)
+											Dungeon.coop.ownership.claim(loot, Dungeon.coop.playerOf(wearer));
+										Dungeon.level.drop(loot, wearer.pos).animateDrop();
 									}
 									GLog.i(Messages.get(MasterThievesArmband.class, "stole_item", loot.name()));
 									Buff.affect(ch, StolenTracker.class).setItemStolen(true);
@@ -180,11 +192,11 @@ public class MasterThievesArmband extends Artifact {
 							Buff.prolong(ch, Blindness.class, debuffDuration);
 							Buff.prolong(ch, Cripple.class, debuffDuration);
 
-							artifactProc(ch, visiblyUpgraded(), 1);
+							artifactProc(wearer, ch, visiblyUpgraded(), 1);
 
 							charge--;
 							exp += 3;
-							Talent.onArtifactUsed(Dungeon.hero);
+							Talent.onArtifactUsed(wearer);
 							while (exp >= (10 + Math.round(3.33f * level())) && level() < levelCap) {
 								exp -= 10 + Math.round(3.33f * level());
 								Catalog.countUse(MasterThievesArmband.class);
@@ -192,7 +204,7 @@ public class MasterThievesArmband extends Artifact {
 								upgrade();
 							}
 							Item.updateQuickslot();
-							curUser.next();
+							wearer.next();
 						}
 					});
 
@@ -214,9 +226,33 @@ public class MasterThievesArmband extends Artifact {
 		public boolean itemWasStolen(){ return count() > 0; }
 	}
 
+	private Bundle savedRecharge;
+
 	@Override
 	protected ArtifactBuff passiveBuff() {
-		return new Thievery();
+		Thievery buff = new Thievery();
+		if (savedRecharge != null) {
+			buff.restoreFromBundle(savedRecharge);
+			savedRecharge = null;
+		}
+		return buff;
+	}
+
+	@Override
+	public void storeInBundle(Bundle bundle) {
+		super.storeInBundle(bundle);
+		if (Dungeon.coop != null && passiveBuff != null && passiveBuff.target != null) {
+			Bundle state = new Bundle();
+			passiveBuff.storeInBundle(state);
+			bundle.put("coop_recharge", state);
+		}
+	}
+
+	@Override
+	public void restoreFromBundle(Bundle bundle) {
+		super.restoreFromBundle(bundle);
+		if (Dungeon.coop != null && bundle.contains("coop_recharge"))
+			savedRecharge = bundle.getBundle("coop_recharge");
 	}
 	
 	@Override
@@ -297,6 +333,8 @@ public class MasterThievesArmband extends Artifact {
 		}
 		
 		public boolean steal(Item item){
+			if (Dungeon.coop != null && (!(target instanceof Hero) || passiveBuff != this
+					|| !actions((Hero) target).contains(AC_STEAL))) return false;
 			int chargesUsed = chargesToUse(item);
 			float stealChance = stealChance(item);
 			if (Random.Float() > stealChance){
@@ -306,7 +344,7 @@ public class MasterThievesArmband extends Artifact {
 				exp += 4 * chargesUsed;
 				GLog.i(Messages.get(MasterThievesArmband.class, "stole_item", item.name()));
 
-				Talent.onArtifactUsed(Dungeon.hero);
+				Talent.onArtifactUsed(Dungeon.coop == null ? Dungeon.hero : (Hero) target);
 				while (exp >= (10 + Math.round(3.33f * level())) && level() < levelCap) {
 					exp -= 10 + Math.round(3.33f * level());
 					Catalog.countUse(MasterThievesArmband.class);
