@@ -55,7 +55,7 @@ def run(args):
         guide=guide[1:]
     def allowed_argument(index, value):
         if index and guide[index-1] == '--sewer-rally':
-            return value in {'meet','cover'}
+            return value in {'meet','cover','recall'}
         if index and guide[index-1] == '--corridor-after':
             return re.fullmatch(r'[0-9]{1,6}', value) is not None
         return re.fullmatch(r'--[a-z-]+|scout|meet|wait', value) is not None

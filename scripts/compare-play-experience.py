@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Run independent actual normal starts with one test-only Mob class per JVM."""
 import argparse
+import hashlib
+import json
+import re
 import os
 from pathlib import Path
 import subprocess
@@ -58,7 +61,7 @@ parser.add_argument('--guard-partner', action='store_true', help='Intercept an e
 parser.add_argument('--entrance-rally', action='store_true', help='Rally at the known prison entrance before first contact with a missing partner.')
 parser.add_argument('--withdraw-swarm', action='store_true', help='Use an owned cloak to disengage before the swarm surrounds a scout.')
 parser.add_argument('--avoid-isolated-swarm', action='store_true', help='Withdraw the isolated cleric on first adjacent swarm contact using only observed tiles.')
-parser.add_argument('--sewer-rally', choices=['meet','cover'], help='Return along known safe terrain to the fourth floor entrance until first contact. Cover then escorts a visible ally.')
+parser.add_argument('--sewer-rally', choices=['meet','cover','recall'], help='Meet at the known fourth-floor entrance, cover a visible ally, or recall the most recent direct sighting from the parent run.')
 parser.add_argument('--stand-crab', action='store_true', help='Fight a single adjacent visible crab when moving away would leave the lone cleric within its reach.')
 parser.add_argument('--yield-swarm', action='store_true', help='Step out of reach at low health beside a visible partner.')
 args=parser.parse_args()
@@ -99,6 +102,32 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.avoidIsolatedSwarm=true')
     if args.sewer_rally:
         guide_options.append('-Dtrial.sewerRally='+args.sewer_rally)
+        if args.sewer_rally=='recall':
+            # Accept only public sightings BEFORE the exact saved prefix, never the end of the old run.
+            if not args.resume_game:
+                parser.error('recall requires a checkpoint with public history')
+            parent=args.resume_game
+            prefix=json.loads(parent.with_suffix('.manifest.json').read_text())
+            history=parent.with_suffix('.history')
+            def checked(path,digest):
+                data=path.read_bytes()
+                if hashlib.sha256(data).hexdigest()!=digest:
+                    raise ValueError('History digest mismatch: '+path.name)
+                return data
+            checked(parent,prefix['checkpoint']['sha256'])
+            recorded=json.loads(checked(history/'manifest.json',prefix['source_manifest_sha256']))
+            ledger=checked(history/'inputs.tsv',recorded['inputs_sha256'])
+            if prefix['inputs_sha256']!=recorded['inputs_sha256'] or prefix['submitted']>len(ledger.splitlines()):
+                raise ValueError('Checkpoint refers to a different input stream')
+            history_text=checked(history/'public.log',recorded['public_log_sha256']).decode()
+            latest={}
+            for match in re.finditer(r'^EXIT_VIEW n=(\d+) depth=4 seat=([01]) pos=\d+ known=-?\d+ visible=\w+ near=\w+ ally=(\d+) ',history_text,re.M):
+                step,seat,ally=map(int,match.groups())
+                if step>=prefix['submitted']: break
+                latest[seat]=(step,ally)
+            for seat,(step,cell) in sorted(latest.items()):
+                guide_options.append(f'-Dtrial.observedAlly{seat}={cell}')
+                print(f'PUBLIC_MEMORY seat={seat} observed={step} ally={cell}',flush=True)
     if args.stand_crab:
         guide_options.append('-Dtrial.standCrab=true')
     if args.yield_swarm:

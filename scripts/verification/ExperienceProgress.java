@@ -235,7 +235,8 @@ public final class ExperienceProgress {
                 String rally=System.getProperty("trial.sewerRally");
                 if (rally!=null) {
                     VaultPublicRoute.Input beforeRally=input;
-                    input=guides[seat].sewerRally(v,input,rally.equals("cover"));
+                    int priorContact=rally.equals("recall") ? Integer.getInteger("trial.observedAlly"+seat,-1) : -1;
+                    input=guides[seat].sewerRally(v,input,rally.equals("cover"),priorContact);
                     if (beforeRally!=input) System.out.printf("RALLY n=%d seat=%d pos=%d ally=%d original=%s/%d chosen=%s/%d%n",
                             n,seat,v.pos,v.ally,beforeRally.action,beforeRally.cell,input.action,input.cell);
                 }

@@ -617,21 +617,22 @@ public final class VaultPublicRoute {
         private int rallyActions;
 
         Input rallyAtEntrance(PublicDungeon view, Input choice) {
-            return rallyAtEntrance(view, choice, 6, 24);
+            return rallyAlongKnownPath(view, choice, 6, 24, -1);
         }
 
         private boolean reunited;
-        Input sewerRally(PublicDungeon view, Input choice, boolean cover) {
+        Input sewerRally(PublicDungeon view, Input choice, boolean cover, int observed) {
             if (view.depth != 4 || view.branch != 0 || knownExit >= 0 || view.stair >= 0) return choice;
             if (view.ally >= 0 && view.visible(view.ally)) reunited=true;
-            if (!reunited) return rallyAtEntrance(view, choice, 4, 36);
+            if (!reunited && observed==view.pos) reunited=true;
+            if (!reunited) return rallyAlongKnownPath(view, choice, 4, 36, observed);
             if (cover && view.ally >= 0 && view.visible(view.ally) && view.monsters.isEmpty()) {
                 return followVisiblePartner(view, choice);
             }
             return choice;
         }
 
-        private Input rallyAtEntrance(PublicDungeon view, Input choice, int depth, int bound) {
+        private Input rallyAlongKnownPath(PublicDungeon view, Input choice, int depth, int bound, int observed) {
             if (!view.offered || view.depth != depth || view.branch != 0 || lastAlly >= 0
                     || view.ally >= 0 || rallyActions >= bound) return choice;
             if (!choice.action.equals("MOVE") && !choice.action.equals("SEARCH") && !choice.action.equals("WAIT"))
@@ -645,7 +646,7 @@ public final class VaultPublicRoute {
             fringe.add(view.pos);
             while (!fringe.isEmpty()) {
                 int cell = fringe.remove();
-                if (view.terrain(cell) == Terrain.ENTRANCE) {
+                if (observed>=0 ? cell==observed : view.terrain(cell)==Terrain.ENTRANCE) {
                     rallyActions++;
                     if (cell == view.pos) return view.monsters.isEmpty() ? new Input("WAIT",0,0) : choice;
                     return new Input("MOVE",first[cell],0);
