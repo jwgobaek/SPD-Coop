@@ -141,70 +141,7 @@ public class MasterThievesArmband extends Artifact {
 					wearer.sprite.attack(target, new Callback() {
 						@Override
 						public void call() {
-							Sample.INSTANCE.play(Assets.Sounds.HIT);
-
-							boolean surprised = ((Mob) ch).surprisedBy(wearer, false);
-							float lootMultiplier = 1f + 0.1f*level();
-							int debuffDuration = 3 + level()/2;
-
-							Invisibility.dispel(wearer);
-
-							if (surprised){
-								lootMultiplier += 0.5f;
-								Surprise.hit(ch);
-								Sample.INSTANCE.play(Assets.Sounds.HIT_STRONG);
-								debuffDuration += 2;
-								exp += 2;
-							}
-
-							float lootChance = ((Mob) ch).theftChanceFor(wearer) * lootMultiplier;
-
-							if (wearer.lvl > ((Mob) ch).maxLvl + 2) {
-								lootChance = 0;
-							} else if (ch.buff(StolenTracker.class) != null){
-								lootChance = 0;
-							}
-
-							if (lootChance == 0){
-								GLog.w(Messages.get(MasterThievesArmband.class, "no_steal"));
-							} else if (Random.Float() <= lootChance){
-								Item loot = ((Mob) ch).stolenLootFor(wearer);
-								if (loot == null || Challenges.isItemBlocked(loot)){
-									GLog.i(Messages.get(MasterThievesArmband.class, "failed_steal"));
-									Buff.affect(ch, StolenTracker.class).setItemStolen(false);
-								} else {
-									if (loot.doPickUp(wearer)) {
-										//item collection happens instantly
-										wearer.spend(-loot.pickupDelay());
-									} else {
-										if (Dungeon.coop != null)
-											Dungeon.coop.ownership.claim(loot, Dungeon.coop.playerOf(wearer));
-										Dungeon.level.drop(loot, wearer.pos).animateDrop();
-									}
-									GLog.i(Messages.get(MasterThievesArmband.class, "stole_item", loot.name()));
-									Buff.affect(ch, StolenTracker.class).setItemStolen(true);
-								}
-							} else {
-								GLog.i(Messages.get(MasterThievesArmband.class, "failed_steal"));
-								Buff.affect(ch, StolenTracker.class).setItemStolen(false);
-							}
-
-							Buff.prolong(ch, Blindness.class, debuffDuration);
-							Buff.prolong(ch, Cripple.class, debuffDuration);
-
-							artifactProc(wearer, ch, visiblyUpgraded(), 1);
-
-							charge--;
-							exp += 3;
-							Talent.onArtifactUsed(wearer);
-							while (exp >= (10 + Math.round(3.33f * level())) && level() < levelCap) {
-								exp -= 10 + Math.round(3.33f * level());
-								Catalog.countUse(MasterThievesArmband.class);
-								GLog.p(Messages.get(MasterThievesArmband.class, "level_up"));
-								upgrade();
-							}
-							Item.updateQuickslot();
-							wearer.next();
+							resolveTheft(wearer, (Mob) ch);
 						}
 					});
 
@@ -218,6 +155,95 @@ public class MasterThievesArmband extends Artifact {
 			return Messages.get(MasterThievesArmband.class, "prompt");
 		}
 	};
+
+	public int charges() { return charge; }
+	public int capacity() { return chargeCap; }
+
+	public boolean canSteal(Hero wearer) {
+		return passiveBuff != null && passiveBuff.target == wearer && actions(wearer).contains(AC_STEAL);
+	}
+
+	/** Synchronous equivalent of the original animation completion on the authority thread. */
+	public boolean stealForSeat(Hero wearer, int cell) {
+		if (Dungeon.coop == null || !canSteal(wearer) || !Dungeon.level.insideMap(cell)
+				|| !Dungeon.level.adjacent(wearer.pos, cell)
+				|| !Dungeon.coop.knowledge(wearer).visible(cell)) return false;
+		Char ch = Actor.findChar(cell);
+		if (!(ch instanceof Mob) || ch instanceof Shopkeeper || ch.invisible > 0 || !ch.isAlive()
+				|| !com.shatteredpixel.shatteredpixeldungeon.CoopSession.basicMob((Mob)ch)
+				|| !(ch.alignment == Char.Alignment.ENEMY || ch instanceof Mimic && ch.alignment == Char.Alignment.NEUTRAL))
+			return false;
+		wearer.busy();
+		resolveTheft(wearer, (Mob) ch);
+		return true;
+	}
+
+	private void resolveTheft(Hero wearer, Mob ch) {
+		Sample.INSTANCE.play(Assets.Sounds.HIT);
+
+		boolean surprised = ch.surprisedBy(wearer, false);
+		float lootMultiplier = 1f + 0.1f*level();
+		int debuffDuration = 3 + level()/2;
+
+		Invisibility.dispel(wearer);
+
+		if (surprised){
+			lootMultiplier += 0.5f;
+			Surprise.hit(ch);
+			Sample.INSTANCE.play(Assets.Sounds.HIT_STRONG);
+			debuffDuration += 2;
+			exp += 2;
+		}
+
+		float lootChance = ch.theftChanceFor(wearer) * lootMultiplier;
+
+		if (wearer.lvl > ch.maxLvl + 2) {
+			lootChance = 0;
+		} else if (ch.buff(StolenTracker.class) != null){
+			lootChance = 0;
+		}
+
+		if (lootChance == 0){
+			GLog.w(Messages.get(MasterThievesArmband.class, "no_steal"));
+		} else if (Random.Float() <= lootChance){
+			Item loot = ch.stolenLootFor(wearer);
+			if (loot == null || Challenges.isItemBlocked(loot)){
+				GLog.i(Messages.get(MasterThievesArmband.class, "failed_steal"));
+				Buff.affect(ch, StolenTracker.class).setItemStolen(false);
+			} else {
+				if (loot.doPickUp(wearer)) {
+					//item collection happens instantly
+					wearer.spend(-loot.pickupDelay());
+				} else {
+					if (Dungeon.coop != null)
+						Dungeon.coop.ownership.claim(loot, Dungeon.coop.playerOf(wearer));
+					Dungeon.level.drop(loot, wearer.pos).animateDrop();
+				}
+				GLog.i(Messages.get(MasterThievesArmband.class, "stole_item", loot.name()));
+				Buff.affect(ch, StolenTracker.class).setItemStolen(true);
+			}
+		} else {
+			GLog.i(Messages.get(MasterThievesArmband.class, "failed_steal"));
+			Buff.affect(ch, StolenTracker.class).setItemStolen(false);
+		}
+
+		Buff.prolong(ch, Blindness.class, debuffDuration);
+		Buff.prolong(ch, Cripple.class, debuffDuration);
+
+		artifactProc(wearer, ch, visiblyUpgraded(), 1);
+
+		charge--;
+		exp += 3;
+		Talent.onArtifactUsed(wearer);
+		while (exp >= (10 + Math.round(3.33f * level())) && level() < levelCap) {
+			exp -= 10 + Math.round(3.33f * level());
+			Catalog.countUse(MasterThievesArmband.class);
+			GLog.p(Messages.get(MasterThievesArmband.class, "level_up"));
+			upgrade();
+		}
+		Item.updateQuickslot();
+		wearer.next();
+	}
 
 	//counter of 0 for attempt but no success, 1 for success
 	public static class StolenTracker extends CounterBuff {

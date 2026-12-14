@@ -26,7 +26,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 
-public class BattleAxe extends MeleeWeapon {
+public class BattleAxe extends MeleeWeapon implements MeleeWeapon.TargetedAbility {
 
 	{
 		image = ItemSpriteSheet.BATTLE_AXE;
@@ -50,9 +50,14 @@ public class BattleAxe extends MeleeWeapon {
 
 	@Override
 	protected void duelistAbility(Hero hero, Integer target) {
+		useTargetedAbility(hero, target);
+	}
+
+	@Override
+	public boolean useTargetedAbility(Hero hero, Integer target) {
 		//+(5+1.5*lvl) damage, roughly +40% base dmg, +50% scaling
 		int dmgBoost = augment.damageFactor(5 + Math.round(1.5f*buffedLvl()));
-		Mace.heavyBlowAbility(hero, target, 1, dmgBoost, this);
+		return Mace.heavyBlowAbility(hero, target, 1, dmgBoost, this);
 	}
 
 	@Override

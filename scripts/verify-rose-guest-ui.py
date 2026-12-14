@@ -13,6 +13,7 @@ def main():
     parser.add_argument('core_classpath', help='Fresh core test runtime classpath')
     parser.add_argument('desktop_classpath', help='Desktop smoke driver, Desktop release jar and QA profile exporter')
     parser.add_argument('output', type=Path, help='New evidence directory for screenshots and process logs')
+    parser.add_argument('--armband', action='store_true', help='Enemy theft and native weapon abilities.')
     parser.add_argument('--reading', action='store_true', help='Exercise the equipment selector and the isolated book draw.')
     parser.add_argument('--spellbook', action='store_true', help='Exercise the index, cancel, selection and restored book.')
     parser.add_argument('--spellbook-effects', action='store_true', help='Exercise the two physical scrolls, hourglass and three weapon abilities.')
@@ -27,6 +28,9 @@ def main():
     features = ('bookadd',) if args.spellbook else ('rosesummon', 'rosedirect', 'roseoutfit')
     if args.spellbook_effects:
         features = ('hourstasis','physicalrage','physicaldread','prisonitemdagger','prisonitemassassin','prisonitemscythe')
+    if args.armband:
+        features = ('prisonitemsteal', 'prisonitemblowcudgel', 'prisonitemblowaxe', 'prisonitemblowmace', 'prisonitemblowbattle', 'prisonitemblowhammer', 'prisonitemreachspear', 'prisonitemreachglaive', 'readingmorphtier',
+                    'prisonitemdartcraftcold', 'prisonitemdartcold', 'prisonitemdartstun', 'prisonitemdartshock')
     if args.reading:
         features = ('readingbegin', 'readingbookdraw', 'readingmirror', 'readingsiren',
                     'readingmorphstart', 'readingpassoffer', 'readingblocked')

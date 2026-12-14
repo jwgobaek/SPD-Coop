@@ -27,6 +27,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.TengusMask;
 import com.shatteredpixel.shatteredpixeldungeon.lan.*;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.ui.*;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.Dart;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndOptions;
 import com.shatteredpixel.shatteredpixeldungeon.windows.WndTextInput;
@@ -52,13 +53,43 @@ public class CoopScene extends PixelScene {
     private PublicDungeon targetView;
     private PublicDungeon.Loot targetStaff;
 
+    private void tipOptions(PublicDungeon view, PublicDungeon.Loot darts, PublicDungeon.Loot seed) {
+        String[] preview=view.source.rows.get("tipseed"+seed.id).split(",");
+        int selection=Integer.parseInt(preview[0]);
+        String key="items.weapon.missiles.darts."+preview[1];
+        int max=(int)Math.min(darts.quantity,2L*seed.quantity);
+        String one=Messages.get(Dart.class,max==1 ? "tip_one" : "tip_two");
+        String cancel=Messages.get(Dart.class,"tip_cancel");
+        String[] choices=max>2 ? new String[]{Messages.get(Dart.class,"tip_all",max,max/2+max%2),one,cancel}
+                : new String[]{one,cancel};
+        String name=Messages.get(key+".name");
+        add(new WndOptions(new com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite(seed.sprite),
+                Messages.titleCase(name),Messages.get(Dart.class,"tip_desc",name)+"\n\n"+Messages.get(key+".desc"),choices) {
+            @Override protected void onSelect(int index) {
+                if (index>=0 && index<choices.length-1 && controller.frame().image==view.source)
+                    controller.act(view.source,max>2 && index==0 ? "TIP_ALL" : "TIP_DART",selection,darts.id);
+            }
+        });
+    }
+
     public void useItem(PublicDungeon view, PublicDungeon.Loot item, String action) {
         if (controller.frame().image!=view.source || !view.actions(item).contains(action)) return;
         switch (action) {
             case "ROSE_OUTFIT":
                 add(new com.shatteredpixel.shatteredpixeldungeon.windows.WndRoseOutfit(this,view,item));
                 break;
-            case "CHAIN_CAST": case "ROOT_AIM": case "ROSE_DIRECT": case "SCRY":
+            case "TIP_DART":
+                add(WndSeatInventory.select(view, controller, new WndSeatInventory.Selection() {
+                    public String prompt() { return Messages.get(Dart.class, "tip_title"); }
+                    public boolean accepts(PublicDungeon.Loot seed) {
+                        return view.source.rows.containsKey("tipseed"+seed.id);
+                    }
+                    public void select(PublicDungeon.Loot seed) {
+                        if (controller.frame().image==view.source && accepts(seed)) tipOptions(view,item,seed);
+                    }
+                }));
+                break;
+            case "STEAL": case "CHAIN_CAST": case "ROOT_AIM": case "ROSE_DIRECT": case "SCRY":
                 targetView=view; targetMove=action; targetStaff=item; renderFrame();
                 break;
             case "ROOT_SELF":
@@ -97,7 +128,10 @@ public class CoopScene extends PixelScene {
                 showSpells(view,item);
                 break;
             case "WEAPON_ABILITY":
-                if (item.sprite==ItemSpriteSheet.DIRK || item.sprite==ItemSpriteSheet.SICKLE
+                if (item.sprite==ItemSpriteSheet.CUDGEL || item.sprite==ItemSpriteSheet.HAND_AXE
+                        || item.sprite==ItemSpriteSheet.MACE || item.sprite==ItemSpriteSheet.BATTLE_AXE
+                        || item.sprite==ItemSpriteSheet.WAR_HAMMER || item.sprite==ItemSpriteSheet.SPEAR
+                        || item.sprite==ItemSpriteSheet.GLAIVE || item.sprite==ItemSpriteSheet.DIRK || item.sprite==ItemSpriteSheet.SICKLE
                         || item.sprite==ItemSpriteSheet.DAGGER || item.sprite==ItemSpriteSheet.ASSASSINS_BLADE || item.sprite==ItemSpriteSheet.WAR_SCYTHE
                         || item.sprite==ItemSpriteSheet.RAPIER || item.sprite==ItemSpriteSheet.WORN_SHORTSWORD
                         || item.sprite==ItemSpriteSheet.SHORTSWORD || item.sprite==ItemSpriteSheet.SWORD
@@ -515,6 +549,11 @@ public class CoopScene extends PixelScene {
         }
         if (targetMove != null) {
             boolean armor = "BEAMING_RAY".equals(targetMove) || "FLASH".equals(targetMove) || "HALLOWED_GROUND".equals(targetMove) || "WALL_OF_LIGHT".equals(targetMove) || "MNEMONIC_PRAYER".equals(targetMove) || "LAY_ON_HANDS".equals(targetMove) || "HOLY_LANCE".equals(targetMove) || "TRINITY_MIND".equals(targetMove) || "BLESS".equals(targetMove) || "ARMOR_ABILITY".equals(targetMove) || "GUIDING_LIGHT".equals(targetMove) || "SHIELD_OF_LIGHT".equals(targetMove) || "SMITE".equals(targetMove) || "SUNRAY".equals(targetMove);
+            if ("STEAL".equals(targetMove)) {
+                if (targetView == view && view.visible(cell) && (view.monsters.containsKey(cell) || view.chest(cell))
+                        && controller.act(view.source, targetMove, cell, targetStaff.id)) cancelAim();
+                return;
+            }
             boolean weapon = "WEAPON_ABILITY".equals(targetMove) || "SCRY".equals(targetMove) || "ROSE_DIRECT".equals(targetMove)
                     || "CHAIN_CAST".equals(targetMove) || "ROOT_AIM".equals(targetMove);
             if (targetView == view && (weapon || ("FLASH".equals(targetMove) || "ARMOR_ABILITY".equals(targetMove) && view.source.rows.containsKey("remotebeacon")) && view.terrain(cell)>=0 || view.visible(cell) && (armor || "MONK_DASH".equals(targetMove) || view.monsters.containsKey(cell)))

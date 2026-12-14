@@ -40,13 +40,13 @@ public class PhysicalTransmutationTest extends HeadlessDungeon {
     static StagedInput stage(CoopSession g,int seat,String name) {
         CoopMageTest.encounter(g,seat);
         var reader=g.hero(seat);
-        Dagger dagger=new Dagger();
+        MeleeWeapon dagger=name.startsWith("readingmorpht") ? new HandAxe() : new Dagger();
         dagger.identify();
         MultiAlchemyTest.pick(g,seat,dagger);
         assertTrue(step(g,EQUIP,0,dagger));
         SewerBeeTest.offer(g,seat);
         ScrollOfTransmutation scroll=page(g,seat,false);
-        if (name.startsWith("readingmorphstart")) return new StagedInput(g,"READ_SCROLL",0);
+        if (name.startsWith("readingmorphstart") || name.startsWith("readingmorphtier")) return new StagedInput(g,"READ_SCROLL",0);
         assertTrue(step(g,READ_SCROLL,0,scroll));
         return new StagedInput(g,"SCROLL_TARGET",0);
     }
@@ -55,6 +55,9 @@ public class PhysicalTransmutationTest extends HeadlessDungeon {
         var hero=g.hero(seat);
         var page=hero.belongings.getItem(ScrollOfTransmutation.class);
         if (page==null || page.quantity()!=1 || !page.isKnown()) return false;
+        if (name.startsWith("readingmorphtwo")) return g.reading(seat)==null
+                && hero.belongings.weapon instanceof MeleeWeapon && !(hero.belongings.weapon instanceof HandAxe)
+                && ((MeleeWeapon)hero.belongings.weapon).tier==2 && g.ownership.owner(hero.belongings.weapon)==g.player(seat);
         if (name.startsWith("readingmorphstart")) return g.reading(seat)!=null
                 && g.reading(seat).phase().equals("CONSUMED") && hero.belongings.weapon instanceof Dagger;
         return g.reading(seat)==null && !(hero.belongings.weapon instanceof Dagger)

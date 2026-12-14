@@ -30,6 +30,8 @@ def main():
     parser.add_argument('classpath', help='Complete, freshly compiled core test runtime classpath')
     parser.add_argument('--horn-foresight', action='store_true', help='Exercise both roles of the SYNC51 actions.')
     parser.add_argument('--extra-swords', action='store_true', help='Exercise the three additional native Cleave weapons.')
+    parser.add_argument('--darts', action='store_true')
+    parser.add_argument('--armband', action='store_true', help='Enemy theft and two native Duelist weapon families.')
     parser.add_argument('--passage', action='store_true', help='Trial Passage proposals, votes and failed readings.')
     parser.add_argument('--transmutation', action='store_true', help='Recover both physical transmutation stages on both seats.')
     parser.add_argument('--reading', action='store_true', help='Native scrolls and isolated book choices on each seat.')
@@ -56,6 +58,10 @@ def main():
         features = tuple('reading'+name for name in ('begin','target','cancel','spirit','mirror','anti',
                                                     'energy','foresight','divination','bookdraw','bookplain','bookalt',
                                                     'challenge','prism','retribution','blast','tele','siren','sirenhit','song','songhit'))
+    if args.darts:
+        features = tuple('prisonitemdart'+name for name in ('craftcold','cold','stun','shock','blind','poison'))
+    if args.armband:
+        features = ('prisonitemsteal', 'prisonitemblowcudgel', 'prisonitemblowaxe', 'prisonitemblowmace', 'prisonitemblowbattle', 'prisonitemblowhammer', 'prisonitemreachspear', 'prisonitemreachglaive', 'prisonitemstealfull', 'readingmorphtwo')
     if args.passage:
         features = ('readingpassoffer', 'readingpassaccept', 'readingpassdecline', 'readingblocked')
     if args.transmutation:

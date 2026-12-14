@@ -31,6 +31,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.UnstableSpellbook;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.MasterThievesArmband;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.EtherealChains;
 import java.util.*;
 
@@ -227,7 +228,7 @@ final class SeatProjection {
             if (com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Stasis.getStasisAlly(hero) != null)
                 rows.put("stasisheld","1");
             if (ascended != null) rows.put("ascendedspells",ascended.divineInverventionCast ? "used" : "ready");
-            int staffReach = CoopSession.disintegrationReach(hero);
+            int staffReach = CoopSession.attackReach(hero);
             if (staffReach > 1) rows.put("staffreach", Integer.toString(staffReach));
             rows.put("strength",Integer.toString(hero.STR()));
             rows.put("subclass",hero.subClass.name());
@@ -504,6 +505,14 @@ final class SeatProjection {
             boolean detecting = hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfDetectMagic.class) != null;
             com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SandalsOfNature sandals =
                     hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SandalsOfNature.class);
+            boolean plainDarts=false;
+            for (Item it : hero.belongings) {
+                if (it.getClass()==com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.Dart.class
+                        && CoopSession.basicMissile(it) && game.ownership.owner(it)==game.player(seat)) {
+                    plainDarts=true;
+                    break;
+                }
+            }
             boolean feedsSeeds = sandals != null && sandals.actions(hero).contains(sandals.AC_FEED);
             com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty wornHorn =
                     hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty.class);
@@ -523,6 +532,12 @@ final class SeatProjection {
                 if (game.ownership.owner(item)==game.player(seat)) {
                     if (item instanceof TimekeepersHourglass && ((TimekeepersHourglass)item).canEnterStasis(hero))
                         rows.put("timestasis"+ids.get(item), "1");
+                    if (plainDarts && item instanceof com.shatteredpixel.shatteredpixeldungeon.plants.Plant.Seed) {
+                        String type=com.shatteredpixel.shatteredpixeldungeon.CoopDarts.preview(item);
+                        if (type!=null) rows.put("tipseed"+ids.get(item),selection+","+type);
+                    }
+                    if (item instanceof MasterThievesArmband && ((MasterThievesArmband)item).canSteal(hero))
+                        rows.put("steal"+ids.get(item), "1");
                     if (item instanceof EtherealChains && item.actions(hero).contains(EtherealChains.AC_CAST))
                         rows.put("chaincast"+ids.get(item), "1");
                     if (item instanceof DriedRose) {
@@ -648,8 +663,8 @@ final class SeatProjection {
                     if (shop!=null && com.shatteredpixel.shatteredpixeldungeon.CoopTrade.maySell(hero,item))
                         rows.put("sell"+ids.get(item),item.value()+","+(com.shatteredpixel.shatteredpixeldungeon.CoopTrade.sellOne(item) ? 1 : 0));
                     if (CoopSession.basicMissile(item) && item.isIdentified()) {
-                        String family=item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.PoisonDart ? "poisondart" :
-                                item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.BlindingDart ? "blindingdart" :
+                        String family=item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.TippedDart
+                                ? item.getClass().getSimpleName().toLowerCase(java.util.Locale.ROOT) :
                                 item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingSpike ? "spike" : item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingKnife ? "knife" :
                         item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.Dart ? "dart" : "stone";
                         rows.put("family"+ids.get(item),family+"."+StateImage.hash(shortcutSalt+"/"+family+"/"+
@@ -802,6 +817,11 @@ final class SeatProjection {
             kind = "SPELLBOOK";
             UnstableSpellbook book = (UnstableSpellbook)item;
             charges = ","+book.charges()+","+book.capacity();
+        }
+        if (!slot.startsWith("F") && item instanceof MasterThievesArmband) {
+            kind = "ARMBAND";
+            MasterThievesArmband band = (MasterThievesArmband)item;
+            charges = ","+band.charges()+","+band.capacity();
         }
         if (!slot.startsWith("F") && item instanceof EtherealChains) {
             kind = "CHAINS";

@@ -334,6 +334,15 @@ abstract public class Weapon extends KindOfWeapon {
 
 	@Override
 	public int reachFactor(Char owner) {
+		return reachFactor(owner, true);
+	}
+
+	/** Snapshot queries must not consume a pending enchantment multiplier. */
+	public int previewReach(Char owner) {
+		return reachFactor(owner, false);
+	}
+
+	private int reachFactor(Char owner, boolean consume) {
 		int reach = RCH;
 		if (owner instanceof Hero && RingOfForce.fightingUnarmed((Hero) owner)){
 			reach = 1; //brawlers stance benefits from enchantments, but not innate reach
@@ -345,7 +354,8 @@ abstract public class Weapon extends KindOfWeapon {
 			reach += 2;
 		}
 		if (hasEnchant(Projecting.class, owner)){
-			return reach + Math.round(Enchantment.genericProcChanceMultiplier(owner));
+			return reach + Math.round(consume ? Enchantment.genericProcChanceMultiplier(owner)
+					: Enchantment.previewProcChanceMultiplier(owner));
 		} else {
 			return reach;
 		}

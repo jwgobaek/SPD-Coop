@@ -72,7 +72,7 @@ public final class RestartHost {
     }
     private static long seedFor(String mode) {
         // 578 includes an unsupported destination. Keep that rejection in SpellbookChoiceMatrix.
-        if (mode.matches("tengu-setup-growth-reading(tele|morph(start|apply)|blocked|pass(offer|accept|decline))[01]")) return 572;
+        if (mode.matches("tengu-setup-growth-reading(tele|morph(start|apply|two|tier)|blocked|pass(offer|accept|decline))[01]")) return 572;
         if (mode.startsWith("tengu-setup-growth-") || mode.startsWith("tengu-setup-ascent-") || mode.startsWith("tengu-setup-yog-")) return 578;
         if (mode.equals("tengu-setup-vault-hall24")) return 578;
         if (mode.startsWith("tengu-setup-elemental-") || mode.startsWith("tengu-setup-vault-")) return 572;

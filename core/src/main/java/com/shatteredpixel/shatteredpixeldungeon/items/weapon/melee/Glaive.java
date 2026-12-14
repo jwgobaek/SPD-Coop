@@ -26,7 +26,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 
-public class Glaive extends MeleeWeapon {
+public class Glaive extends MeleeWeapon implements MeleeWeapon.TargetedAbility {
 
 	{
 		image = ItemSpriteSheet.GLAIVE;
@@ -51,9 +51,14 @@ public class Glaive extends MeleeWeapon {
 
 	@Override
 	protected void duelistAbility(Hero hero, Integer target) {
+		useTargetedAbility(hero, target);
+	}
+
+	@Override
+	public boolean useTargetedAbility(Hero hero, Integer target) {
 		//+(12+2.5*lvl) damage, roughly +55% base damage, +55% scaling
 		int dmgBoost = augment.damageFactor(12 + Math.round(2.5f*buffedLvl()));
-		Spear.spikeAbility(hero, target, 1, dmgBoost, this);
+		return Spear.spikeAbility(hero, target, 1, dmgBoost, this);
 	}
 
 	public String upgradeAbilityStat(int level){

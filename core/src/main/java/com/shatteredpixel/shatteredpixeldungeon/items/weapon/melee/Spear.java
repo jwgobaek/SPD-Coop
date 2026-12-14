@@ -37,7 +37,7 @@ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Callback;
 
-public class Spear extends MeleeWeapon {
+public class Spear extends MeleeWeapon implements MeleeWeapon.TargetedAbility {
 
 	{
 		image = ItemSpriteSheet.SPEAR;
@@ -62,9 +62,14 @@ public class Spear extends MeleeWeapon {
 
 	@Override
 	protected void duelistAbility(Hero hero, Integer target) {
+		useTargetedAbility(hero, target);
+	}
+
+	@Override
+	public boolean useTargetedAbility(Hero hero, Integer target) {
 		//+(9+2*lvl) damage, roughly +83% base damage, +80% scaling
 		int dmgBoost = augment.damageFactor(9 + Math.round(2f*buffedLvl()));
-		Spear.spikeAbility(hero, target, 1, dmgBoost, this);
+		return Spear.spikeAbility(hero, target, 1, dmgBoost, this);
 	}
 
 	@Override
@@ -82,50 +87,57 @@ public class Spear extends MeleeWeapon {
 		return augment.damageFactor(min(level)+dmgBoost) + "-" + augment.damageFactor(max(level)+dmgBoost);
 	}
 
-	public static void spikeAbility(Hero hero, Integer target, float dmgMulti, int dmgBoost, MeleeWeapon wep){
+	private static Ballistica knockback(Hero hero, Char enemy) {
+		Ballistica line = new Ballistica(hero.pos, enemy.pos, Ballistica.STOP_TARGET);
+		return new Ballistica(line.collisionPos, line.path.get(line.path.size()-1), Ballistica.PROJECTILE);
+	}
+
+	public static boolean spikeAbility(Hero hero, Integer target, float dmgMulti, int dmgBoost, MeleeWeapon wep){
 		if (target == null) {
-			return;
+			return false;
 		}
 
 		Char enemy = Actor.findChar(target);
-		if (enemy == null || enemy == hero || hero.isCharmedBy(enemy) || !Dungeon.level.heroFOV[target]) {
+		if (enemy == null || enemy == hero || hero.isCharmedBy(enemy) || (Dungeon.coop == null ? !Dungeon.level.heroFOV[target]
+				: !Dungeon.coop.knowledge(hero).visible(target) || enemy.alignment != Char.Alignment.ENEMY
+				|| enemy.invisible > 0 || !enemy.isAlive())) {
 			GLog.w(Messages.get(wep, "ability_no_target"));
-			return;
+			return false;
 		}
 
 		hero.belongings.abilityWeapon = wep;
 		if (!hero.canAttack(enemy) || Dungeon.level.adjacent(hero.pos, enemy.pos)){
 			GLog.w(Messages.get(wep, "ability_target_range"));
 			hero.belongings.abilityWeapon = null;
-			return;
+			return false;
 		}
 		hero.belongings.abilityWeapon = null;
 
-		hero.sprite.attack(enemy.pos, new Callback() {
+		if (Dungeon.coop != null && !WandOfBlastWave.safeCoopKnockback(enemy, knockback(hero, enemy), 1))
+			return false;
+		Callback strike = new Callback() {
 			@Override
 			public void call() {
 				wep.beforeAbilityUsed(hero, enemy);
-				AttackIndicator.target(enemy);
+				if (Dungeon.coop == null) AttackIndicator.target(enemy);
 				int oldPos = enemy.pos;
 				//do not push if enemy has moved, or another push is active (e.g. elastic)
 				if (hero.attack(enemy, dmgMulti, dmgBoost, Char.INFINITE_ACCURACY)) {
 					if (enemy.isAlive() && enemy.pos == oldPos && !Pushing.pushingExistsForChar(enemy)){
-						//trace a ballistica to our target (which will also extend past them
-						Ballistica trajectory = new Ballistica(hero.pos, enemy.pos, Ballistica.STOP_TARGET);
-						//trim it to just be the part that goes past them
-						trajectory = new Ballistica(trajectory.collisionPos, trajectory.path.get(trajectory.path.size() - 1), Ballistica.PROJECTILE);
-						//knock them back along that ballistica
-						WandOfBlastWave.throwChar(enemy, trajectory, 1, true, false, hero);
+						WandOfBlastWave.throwChar(enemy, knockback(hero, enemy), 1, true, false, hero);
 					} else if (!enemy.isAlive()) {
 						wep.onAbilityKill(hero, enemy);
 					}
 					Sample.INSTANCE.play(Assets.Sounds.HIT_STRONG);
 				}
-				Invisibility.dispel();
+				Invisibility.dispel(hero);
 				hero.spendAndNext(hero.attackDelay());
 				wep.afterAbilityUsed(hero);
 			}
-		});
+		};
+		if (Dungeon.coop == null) hero.sprite.attack(enemy.pos, strike);
+		else strike.call();
+		return true;
 	}
 
 }
