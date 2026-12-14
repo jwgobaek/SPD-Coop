@@ -615,6 +615,57 @@ public final class VaultPublicRoute {
         }
 
         // No cross-seat stair knowledge. Retain only this guide's own exit and recent visual contact.
+        // Keep this opt-in experiment separate from the recorded sewer routes. Each
+        // guide chooses its own flank, based solely on its own visible cells.
+        Input stairPair(PublicDungeon v, Input choice, boolean flank) {
+            if (!v.offered || v.depth!=4 || v.branch!=0 || v.stair>=0
+                    || !(choice.action.matches("ATTACK|MOVE|WAIT|SEARCH|GUIDING_LIGHT"))) return choice;
+            int ally = v.ally>=0 && v.visible(v.ally) ? v.ally : -1;
+            int exit = knownExit;
+            for (int cell=0;cell<v.width*v.height;cell++) {
+                if (v.visible(cell) && downstairs(v.terrain(cell))) {
+                    exit=knownExit=cell;
+                    break;
+                }
+            }
+            if (ally<0 && lastAllyAlive && missingTurns<=2) ally=lastAlly;
+            if (exit<0 && (ally<0 || !v.heroClass.equals("ROGUE"))) return choice;
+            int goal=exit>=0 ? exit : ally;
+            int gap=distance(v.pos,goal,v.width);
+            if (gap<=1 && exit<0) return choice;
+            int best=-1,score=Integer.MAX_VALUE;
+            for (int dy=-1;dy<=1;dy++) for (int dx=-1;dx<=1;dx++) {
+                int x=v.pos%v.width+dx,y=v.pos/v.width+dy;
+                if (x<0 || y<0 || x>=v.width || y>=v.height) continue;
+                int cell=y*v.width+x;
+                if (cell==goal || cell==ally || cell!=v.pos && (!openStep(v,cell)
+                        || downstairs(v.terrain(cell)) || v.terrain(cell)==Terrain.ENTRANCE)) continue;
+                int next=distance(cell,goal,v.width);
+                if (next>Math.max(1,gap-1)) continue;
+                int risk=0;
+                for (var mob:v.monsters.entrySet()) {
+                    if (!hostile(mob.getValue())) continue;
+                    int range=distance(cell,mob.getKey(),v.width);
+                    if (range==1) risk+=16;
+                    else if (range==2) risk+=2;
+                }
+                int partner=ally<0 ? 0 : distance(cell,ally,v.width);
+                int value=risk+visits.getOrDefault(cell,0);
+                if (gap<=1 && !flank && cell!=v.pos) value+=100;
+                else if (flank && gap<=1 && partner>0) value-=partner*3;
+                else value+=partner*2;
+                if (value<score) { best=cell; score=value; }
+            }
+            if (best<0) return choice;
+            if (best!=v.pos) return new Input("MOVE",best,0);
+            if (choice.action.equals("ATTACK") || choice.action.equals("GUIDING_LIGHT")) return choice;
+            for (var mob:v.monsters.entrySet()) {
+                if (hostile(mob.getValue()) && distance(mob.getKey(),v.pos,v.width)==1)
+                    return new Input("ATTACK",mob.getKey(),0);
+            }
+            return new Input("WAIT",0,0);
+        }
+
         Input escortExit(PublicDungeon view,Input choice) {
             if (!view.offered || view.branch!=0 || view.depth!=4 || view.stair>=0
                     || !(choice.action.equals("MOVE") || choice.action.equals("SEARCH") || choice.action.equals("WAIT")))

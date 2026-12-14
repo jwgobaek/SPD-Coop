@@ -13,6 +13,7 @@ def main():
     parser.add_argument('core_classpath', help='Fresh core test runtime classpath')
     parser.add_argument('desktop_classpath', help='Desktop smoke driver, Desktop release jar and QA profile exporter')
     parser.add_argument('output', type=Path, help='New evidence directory for screenshots and process logs')
+    parser.add_argument('--memory', choices=('FORCE','SHARPSHOOTING','WEALTH'), help='Personal ring history without the item.')
     parser.add_argument('--armband', action='store_true', help='Enemy theft and native weapon abilities.')
     parser.add_argument('--reading', action='store_true', help='Exercise the equipment selector and the isolated book draw.')
     parser.add_argument('--spellbook', action='store_true', help='Exercise the index, cancel, selection and restored book.')
@@ -31,10 +32,16 @@ def main():
     if args.armband:
         features = ('prisonitemsteal', 'prisonitemblowcudgel', 'prisonitemblowaxe', 'prisonitemblowmace', 'prisonitemblowbattle', 'prisonitemblowhammer', 'prisonitemreachspear', 'prisonitemreachglaive', 'readingmorphtier',
                     'prisonitemstancedance', 'prisonitemstanceguard', 'prisonitemdartrot', 'prisonitemdartheal', 'prisonitemdarthaste', 'prisonitemdartclean', 'prisonitemdartholy',
-                    'prisonitemdartcraftcold', 'prisonitemdartcold', 'prisonitemdartstun', 'prisonitemdartshock')
+                    'prisonitemdartcraftcold', 'prisonitemdartcold', 'prisonitemdartstun', 'prisonitemdartshock',
+                    'prisoniteminsert','prisonitemshotstar','prisonitemshotback','prisonitemshotcube',
+                    'prisonitemmakebomb','prisonitemkitbomb','prisonitemfusion','prisonitemfusioncast')
     if args.reading:
         features = ('readingbegin', 'readingbookdraw', 'readingmirror', 'readingsiren',
                     'readingmorphstart', 'readingpassoffer', 'readingblocked')
+    if args.memory:
+        os.environ['JAVA_TOOL_OPTIONS'] = (os.environ.get('JAVA_TOOL_OPTIONS','') +
+            f' -Dspd.selector.history=true -Dspd.selector.spirit={args.memory}').strip()
+        features = ('trinityspirithistory',)
     if args.features:
         if not set(args.features).issubset(features) or len(args.features)!=len(set(args.features)):
             parser.error('Expected unique feature names from the selected suite')
@@ -58,7 +65,7 @@ def main():
                          str(trial), str(profile)],
                         [f'-Dspd.selector.guestProfile={profile}',
                          'com.shatteredpixel.shatteredpixeldungeon.desktop.CoopRenderSmoke',
-                         str(screenshots), f'{feature}-input'],
+                         str(screenshots), 'selector-spirit' if args.memory else f'{feature}-input'],
                     ):
                         subprocess.run(vm + command, cwd=assets, env=env, stdout=log,
                                        stderr=subprocess.STDOUT, check=True, timeout=155)

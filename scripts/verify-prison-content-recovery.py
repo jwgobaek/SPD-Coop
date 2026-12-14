@@ -41,7 +41,7 @@ def main():
     parser.add_argument('--rose', action='store_true', help='Exercise rose summon, direct, and outfit on both seats.')
     parser.add_argument('--prison-equipment', action='store_true',
                         help='Exercise chains, targeted sandals, Dirk, Sickle and the stamina drink on both seats.')
-    parser.add_argument('--spirit-ring', choices=('ARCANA', 'ELEMENTS'),
+    parser.add_argument('--spirit-ring', choices=('ARCANA', 'ELEMENTS', 'FORCE', 'SHARPSHOOTING', 'WEALTH'),
                         help='Select a personal ring memory and cast its Spirit Form after removing the ring.')
     parser.add_argument('--evidence-dir', type=Path, help='Write verified per-action HEAD and receipt records to a new directory.')
     parser.add_argument('--more-darts', action='store_true')

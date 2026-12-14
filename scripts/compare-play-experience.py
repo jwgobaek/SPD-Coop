@@ -61,6 +61,8 @@ parser.add_argument('--guard-partner', action='store_true', help='Intercept an e
 parser.add_argument('--entrance-rally', action='store_true', help='Rally at the known prison entrance before first contact with a missing partner.')
 parser.add_argument('--withdraw-swarm', action='store_true', help='Use an owned cloak to disengage before the swarm surrounds a scout.')
 parser.add_argument('--avoid-isolated-swarm', action='store_true', help='Withdraw the isolated cleric on first adjacent swarm contact using only observed tiles.')
+parser.add_argument('--pair-exit', action='store_true', help='Hold a personally observed stair while a visible partner approaches.')
+parser.add_argument('--flank-exit', action='store_true', help='Use another free stair neighbour if safer for the approaching ally.')
 parser.add_argument('--escort-exit', action='store_true', help='Prefer visible safe steps toward a personally observed exit or a separated teammate.')
 parser.add_argument('--adjacent-exit', action='store_true', help='Route to a visible stair neighbour, never onto a transition tile.')
 parser.add_argument('--sewer-rally', choices=['meet','cover','recall'], help='Meet at the known fourth-floor entrance, cover a visible ally, or recall the most recent direct sighting from the parent run.')
@@ -100,7 +102,11 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.guardPartner=true')
     if args.escort_exit:
         guide_options.append('-Dtrial.escortExit=true')
-    if args.adjacent_exit or args.escort_exit:
+    if args.pair_exit or args.flank_exit:
+        guide_options.append('-Dtrial.pairExit=true')
+        if args.flank_exit:
+            guide_options.append('-Dtrial.flankExit=true')
+    if args.adjacent_exit or args.escort_exit or args.pair_exit or args.flank_exit:
         guide_options.append('-Dtrial.adjacentExit=true')
     if args.entrance_rally:
         guide_options.append('-Dtrial.entranceRally=true')

@@ -38,7 +38,7 @@ public final class CoopRenderSmoke {
             return;
         }
         if(args[0].equals("guest")) { guest(new File(args[1]),args.length>2); return; }
-        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|swordcleave(regular|long|great)?-input|hornsnack-input|bookadd-input|hourstasis-input|physical(rage|dread)-input|reading(begin|morphstart|morphtier|passoffer|blocked|bookdraw|mirror|siren)-input|prisonitem(dagger|assassin|scythe|steal|stance(dance|guard)|dart[a-z]+|blow[a-z]+|reach[a-z]+)-input|rose(summon|direct|outfit)-input|prisonitem(chain|blind|dirk|sickle|stamina)-input|hornstore-input|sandalsfeed-input|scry-input|shielddrink-input|prick-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
+        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|swordcleave(regular|long|great)?-input|hornsnack-input|bookadd-input|hourstasis-input|physical(rage|dread)-input|reading(begin|morphstart|morphtier|passoffer|blocked|bookdraw|mirror|siren)-input|prisonitem(insert|shot(star|back|cube)|makebomb|kitbomb|fusion(cast)?|dagger|assassin|scythe|steal|stance(dance|guard)|dart[a-z]+|blow[a-z]+|reach[a-z]+)-input|rose(summon|direct|outfit)-input|prisonitem(chain|blind|dirk|sickle|stamina)-input|hornstore-input|sandalsfeed-input|scry-input|shielddrink-input|prick-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
         knife=args.length>1 && args[1].equals("knife");
         scribe=knife || args.length>1 && args[1].equals("scrolls");
         market=args.length>1 && args[1].equals("market");
@@ -514,7 +514,7 @@ public final class CoopRenderSmoke {
     }
 
     private static boolean newContentInput() {
-        return regionShot.matches("(hourstasis|physicalrage|physicaldread|readingbegin|readingmorphstart|readingmorphtier|readingpassoffer|readingblocked|readingbookdraw|readingmirror|readingsiren|prisonitemsteal|prisonitemdart[a-z]+|prisonitemstance[a-z]+|prisonitemblow[a-z]+|prisonitemreach[a-z]+|prisonitemdagger|prisonitemassassin|prisonitemscythe)-input");
+        return regionShot.matches("(hourstasis|physicalrage|physicaldread|readingbegin|readingmorphstart|readingmorphtier|readingpassoffer|readingblocked|readingbookdraw|readingmirror|readingsiren|prisonitem(insert|shot(star|back|cube)|makebomb|kitbomb|fusion(cast)?)|prisonitemsteal|prisonitemdart[a-z]+|prisonitemstance[a-z]+|prisonitemblow[a-z]+|prisonitemreach[a-z]+|prisonitemdagger|prisonitemassassin|prisonitemscythe)-input");
     }
 
     private static PublicDungeon.Loot stagedItem(PublicDungeon view, String action, int weaponSprite) {
@@ -522,7 +522,52 @@ public final class CoopRenderSmoke {
                 && (weaponSprite<0 || i.sprite==weaponSprite)).findFirst().orElse(null);
     }
 
+    private static void exerciseAlchemyChoice() throws Exception {
+        boolean portable = regionShot.contains("kit");
+        boolean infusion = regionShot.contains("fusion");
+        String marker = infusion ? "infusion" : "basebomb";
+        await(() -> { PublicDungeon snapshot = frame().dungeon;
+            return snapshot.offered && snapshot.belongings.stream().anyMatch(i -> snapshot.source.rows.containsKey(marker + i.id));
+        });
+        PublicDungeon view=frame().dungeon;
+        long seq=frame().lastAction;
+        int cell=portable ? -1 : Integer.parseInt(view.source.rows.keySet().stream()
+                .filter(k->k.startsWith("cauldron")).findFirst().orElseThrow().substring(8));
+        var first=view.belongings.stream().filter(i->view.source.rows.containsKey(marker+i.id)).findFirst().orElseThrow();
+        for (boolean craft : new boolean[]{false,true}) {
+            if (portable) bagAction("ALCHEMY_KIT","portable_brew");
+            else press(mapPoint(view,cell));
+            await(() -> selectorOpen());
+            openInventoryTab(first.bagIndex);
+            press(inventoryPoint(first.id));
+            if (!infusion) {
+                var other=view.belongings.stream().filter(i->view.source.rows.containsKey("enhance"+i.id)).findFirst().orElseThrow();
+                await(() -> selectorOpen());
+                openInventoryTab(other.bagIndex);
+                press(inventoryPoint(other.id));
+            }
+            Class<?> scene=com.shatteredpixel.shatteredpixeldungeon.scenes.AlchemyScene.class;
+            String button = craft && infusion
+                    ? Messages.titleCase(Messages.get("items.spells.magicalinfusion.name"))+" ("+Messages.get(scene,"energy")+" "+view.source.rows.get(marker+first.id)+")"
+                    : Messages.get(scene,craft ? "craft" : "cancel");
+            waitForButton("#"+button);
+            shot(craft ? "confirm" : "preview");
+            click("#"+button);
+            if (!craft && (frame().image!=view.source || frame().lastAction!=seq))
+                throw new AssertionError("Recipe preview spent an action");
+        }
+        await(() -> frame().lastAction>seq && frame().image.version>view.source.version
+                && "APPLIED".equals(frame().lastResult) && frame().pending==0);
+        if (frame().dungeon.belongings.stream().noneMatch(i->i.sprite==(infusion ? ItemSpriteSheet.MAGIC_INFUSE : ItemSpriteSheet.ARCANE_BOMB)
+                && i.id!=first.id && i.quantity==1)) throw new AssertionError("Missing original recipe result");
+        shot("applied");
+    }
+
     private static void exerciseNewContent() throws Exception {
+        if (regionShot.matches("prisonitem(makebomb|kitbomb|fusion)-input")) {
+            exerciseAlchemyChoice();
+            return;
+        }
         if (regionShot.matches("reading(passoffer|blocked)-input")) {
             await(() -> "CHOICE".equals(frame().image.rows.get("scrollphase")));
             long initial = frame().image.version;
@@ -554,15 +599,23 @@ public final class CoopRenderSmoke {
         boolean steal = regionShot.equals("prisonitemsteal-input");
         boolean dart = regionShot.startsWith("prisonitemdart");
         boolean tip = dart && regionShot.contains("craft");
-        boolean weapon = !dart && !steal && regionShot.startsWith("prisonitem");
+        boolean insert=regionShot.equals("prisoniteminsert-input");
+        boolean infuse=regionShot.equals("prisonitemfusioncast-input");
+        boolean missile=regionShot.startsWith("prisonitemshot");
+        boolean weapon = !dart && !steal && !insert && !infuse && !missile && regionShot.startsWith("prisonitem");
         boolean stance=regionShot.startsWith("prisonitemstance");
         boolean blow = regionShot.startsWith("prisonitemblow");
         boolean reach = regionShot.startsWith("prisonitemreach");
         boolean hourglass = regionShot.equals("hourstasis-input");
-        String action = regionShot.equals("readingbookdraw-input") ? "BOOK_READ" : tip ? "TIP_DART" : dart ? "THROW" : steal ? "STEAL" : weapon ? "WEAPON_ABILITY" : hourglass ? "TIME_STASIS" : "READ_SCROLL";
+        String action = regionShot.equals("readingbookdraw-input") ? "BOOK_READ" : insert ? "INSERT" : infuse ? "INFUSE" : missile ? "THROW" : tip ? "TIP_DART" : dart ? "THROW" : steal ? "STEAL" : weapon ? "WEAPON_ABILITY" : hourglass ? "TIME_STASIS" : "READ_SCROLL";
         int sprite;
         switch (regionShot) {
             // The starting rapier also offers WEAPON_ABILITY. Wait for the fixture weapon itself.
+            case "prisoniteminsert-input": sprite=ItemSpriteSheet.ARTIFACT_KEY; break;
+            case "prisonitemshotstar-input": sprite=ItemSpriteSheet.SHURIKEN; break;
+            case "prisonitemshotback-input": sprite=ItemSpriteSheet.BOOMERANG; break;
+            case "prisonitemshotcube-input": sprite=ItemSpriteSheet.FORCE_CUBE; break;
+            case "prisonitemfusioncast-input": sprite=ItemSpriteSheet.MAGIC_INFUSE; break;
             case "prisonitemblowcudgel-input": sprite=ItemSpriteSheet.CUDGEL; break;
             case "prisonitemstancedance-input": sprite=ItemSpriteSheet.SCIMITAR; break;
             case "prisonitemstanceguard-input": sprite=ItemSpriteSheet.GREATSHIELD; break;
@@ -589,6 +642,8 @@ public final class CoopRenderSmoke {
         await(() -> {
             PublicDungeon v=frame().dungeon;
             return v.offered && stagedItem(v,action,sprite)!=null
+                    && (!insert || v.terrain(v.pos+1)==com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.LOCKED_DOOR)
+                    && (!missile || "Rat".equals(v.monsters.get(v.pos+3)))
                     && (!(reach || blow || stance) || "Rat".equals(v.monsters.get(v.pos+(reach?2:1))));
         });
         CoopController.Frame staged=frame();
@@ -597,7 +652,7 @@ public final class CoopRenderSmoke {
         long seq = staged.lastAction;
         if (blow || reach) System.out.println("Weapon sprite="+item.sprite+" v"+before.source.version+
                 " pos="+before.pos+" targets="+before.monsters);
-        int dest = dart ? before.pos+3 : steal || blow ? before.pos+1 : reach ? before.pos+2 : regionShot.equals("prisonitemscythe-input") ? before.monsters.entrySet().stream()
+        int dest = dart || missile ? before.pos+3 : steal || blow || insert ? before.pos+1 : reach ? before.pos+2 : regionShot.equals("prisonitemscythe-input") ? before.monsters.entrySet().stream()
                     .filter(m -> m.getValue().equals("Rat")).mapToInt(java.util.Map.Entry::getKey).findFirst().orElseThrow() : weapon ? before.pos-2 : before.pos;
         Point aimPoint = mapPoint(before,dest);
         click("bag");
@@ -613,7 +668,21 @@ public final class CoopRenderSmoke {
             waitForButton(confirm);
             shot("tip");
             click(confirm);
-        } else if (dart) {
+        } else if (infuse) {
+            await(() -> selectorOpen());
+            var target=before.belongings.stream().filter(i->i.slot.equals("WEAPON") && before.scrollTarget(i,"INFUSE")>0).findFirst().orElseThrow();
+            shot("target");
+            press(inventoryPoint(target.id));
+        } else if (insert || dart || missile) {
+            if (insert) {
+                waitForButton("cancel");
+                click("cancel");
+                if (frame().image!=before.source || frame().lastAction!=seq) throw new AssertionError("Cancelled key cost");
+                click("bag");
+                await(()->selectorOpen());
+                press(inventoryPoint(item.id));
+                click("insert");
+            }
             shot("aim");
             press(aimPoint);
         } else if ((weapon && !stance) || steal) {
@@ -623,6 +692,11 @@ public final class CoopRenderSmoke {
         await(() -> frame().lastAction>seq && frame().image.version>before.source.version
                 && "APPLIED".equals(frame().lastResult) && frame().pending==0);
         PublicDungeon after=frame().dungeon;
+        if (insert && (after.belongings.stream().noneMatch(i -> i.id==item.id && i.charges==item.charges-1)
+                || after.terrain(dest)!=com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.DOOR))
+            throw new AssertionError("Key cost or door");
+        if ((infuse || missile) && after.belongings.stream().anyMatch(i->i.id==item.id && i.quantity>=item.quantity))
+            throw new AssertionError("No physical item consumed");
         if (hourglass && after.belongings.stream().noneMatch(i -> i.id==item.id && i.charges==item.charges-2))
             throw new AssertionError("Hourglass charge delta");
         if (tip && after.belongings.stream().noneMatch(i -> i.sprite==ItemSpriteSheet.CHILLING_DART && i.quantity==2))
@@ -1187,6 +1261,9 @@ public final class CoopRenderSmoke {
             TrinityDiscoveries.Choice memory = discoveryChoice(view);
             if (Boolean.getBoolean("spd.selector.missile") && memory != TrinityDiscoveries.Choice.MAGIC_MISSILE)
                 throw new AssertionError("Expected the cleric's magic missile discovery");
+            String expected=System.getProperty("spd.selector.spirit");
+            if (selector==Selector.SPIRIT && expected!=null && !memory.name().equals(expected))
+                throw new AssertionError("Unexpected personal discovery " + memory);
             String label = discoveryLabel(memory);
             if (view.belongings.stream().anyMatch(i -> view.source.rows.containsKey(key+i.id)))
                 throw new AssertionError("Physical reference still in the bag");

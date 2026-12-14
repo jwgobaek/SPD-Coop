@@ -97,6 +97,12 @@ public final class MixedRoomStability {
             "wall0","wall1","warpwraith0","warpwraith1","hornhit0","hornhit1","cloakring0","cloakring1",
             "packedcloak0","packedcloak1","bookward0","bookward1","spark0","monkfocus1","poisontip0","elestrike1","food","dart","floor","mine"};
 
+    static final String[] KEY = {"prisoniteminsert0","prisoniteminsert1","prisonitemshotstar0","prisonitemshotstar1",
+            "prisonitemshotback0","prisonitemshotback1","prisonitemshotcube0","prisonitemshotcube1",
+            "prisonitemmakebomb0","prisonitemmakebomb1","prisonitemkitbomb0","prisonitemkitbomb1",
+            "prisonitemkitbombfull0","prisonitemkitbombfull1","prisonitemfusion0","prisonitemfusion1",
+            "prisonitemfusioncast0","prisonitemfusioncast1","readingmorphupperfive1","prisonitemfuseblast0",
+            "readingmirror0","rosesummon1","floor","mine"};
     static final String[] FUSES = {"prisonitemfuseignite0","prisonitemfusewait1","prisonitemfuseblast0",
             "prisonitemfusepickup1","prisonitemfuseaway0","prisonitemfusereturn1","prisonitemdartrot0",
             "prisonitemdartclean1","prisonitemdartheal0","prisonitemdarthaste1","prisonitemdartholy0",
@@ -261,6 +267,10 @@ public final class MixedRoomStability {
 
     static VaultPublicRoute.Input fromView(PublicDungeon view,VaultPublicRoute.Input staged,String stage) {
         String verb=staged.action;
+        if (stage!=null && stage.startsWith("prisonitemshot") && verb.equals("THROW")) {
+            long id=view.belongings.stream().filter(it -> it.kind.equals("MISSILE") && view.actions(it).contains(verb)).findFirst().orElseThrow().id;
+            return new VaultPublicRoute.Input(verb,staged.cell,id);
+        }
         if (stage!=null && stage.startsWith("prisonitemfuse") && verb.equals("THROW")) {
             long id=view.belongings.stream().filter(it->view.source.rows.containsKey("trialthrow"+it.id)
                     && view.actions(it).contains(verb)).findFirst().orElseThrow().id;
@@ -279,6 +289,10 @@ public final class MixedRoomStability {
             String key=verb.equals("BREW_SEEDS") ? "brewseed" : "brewexotic";
             item=view.belongings.stream().filter(it->view.source.rows.containsKey(key+it.id)).findFirst().get().id;
         }
+        if (verb.equals("BREW_BOMB") || verb.equals("BREW_INFUSION")) {
+            String key = verb.equals("BREW_BOMB") ? "basebomb" : "infusion";
+            item=view.belongings.stream().filter(it->view.source.rows.containsKey(key+it.id)).findFirst().orElseThrow().id;
+        }
         if (verb.equals("BREW_EXOTIC")) item=view.belongings.stream()
                 .filter(it->view.source.rows.containsKey("exoticrecipe"+it.id)).findFirst().get().id;
         if (verb.equals("BREW_RUNESTONES")) item=view.belongings.stream()
@@ -293,7 +307,7 @@ public final class MixedRoomStability {
             String visible=verb.equals("DETACH_SEAL") ? verb : "AFFIX_SEAL";
             item=view.belongings.stream().filter(it->view.actions(it).contains(visible)).findFirst().get().id;
         }
-        if(Arrays.asList("BOOK_READ","BOOK_ADD","TIME_STASIS","TIP_DART","STEAL","CHAIN_CAST","ROOT_AIM","FEED_SEED","ROOT_SELF","SCRY","STORE_FOOD","SNACK","PRICK","DETECT_MAGIC","GUESS_ITEM","AUGMENT_GEAR","ENCHANT_BOW","READ_RECHARGING","READ_LULLABY","WEAPON_ABILITY","IMBUE","THROW","EAT","DRINK","ZAP","USE_CROWN","CLOAK","ARMOR_ABILITY").contains(verb)) {
+        if(Arrays.asList("INSERT","INFUSE","BOOK_READ","BOOK_ADD","TIME_STASIS","TIP_DART","STEAL","CHAIN_CAST","ROOT_AIM","FEED_SEED","ROOT_SELF","SCRY","STORE_FOOD","SNACK","PRICK","DETECT_MAGIC","GUESS_ITEM","AUGMENT_GEAR","ENCHANT_BOW","READ_RECHARGING","READ_LULLABY","WEAPON_ABILITY","IMBUE","THROW","EAT","DRINK","ZAP","USE_CROWN","CLOAK","ARMOR_ABILITY").contains(verb)) {
             item=view.belongings.stream().filter(it->view.actions(it).contains(verb))
                     .filter(it->stage==null || !stage.startsWith("prisonitemdart") || it.kind.equals("DART"))
                     .filter(it->!verb.equals("THROW") || it.kind.equals("THROW_STONE") || it.kind.equals("DART") || it.kind.equals("SPIKE") || it.kind.equals("STONE") || it.kind.equals("FOOD") && view.heroClass.equals("WARRIOR"))
@@ -405,8 +419,12 @@ public final class MixedRoomStability {
                 else if (n==0 && first!=null) move=fromView(v,first,stage);
                 else if ("timed-mine".equals(stage) && v.branch==1) move=mineInput(v,n);
                 else move=input(v,guides[seat]);
+                final PublicDungeon selected=v;
                 SeatActions.Pending action=move.action.equals("BREW_SEEDS")
                         ? actions[seat].prepare(v.source,move.action,move.cell,move.item+"_"+move.item+"_"+move.item)
+                        : move.action.equals("BREW_BOMB")
+                        ? actions[seat].prepare(v.source,move.action,move.cell,move.item+"_"+v.belongings.stream()
+                                .filter(it->selected.source.rows.containsKey("enhance"+it.id)).findFirst().orElseThrow().id)
                         : actions[seat].prepare(v.source,move.action,move.cell,move.item);
                 String competing = null;
                 int peer = 1-seat;
@@ -611,6 +629,7 @@ public final class MixedRoomStability {
                 if (Boolean.getBoolean("stability.paidRace")) stage = "paired-exotic"+(i%2);
                 if (Boolean.getBoolean("stability.prisonEquipment")) stage = PRISON_EQUIPMENT[i % PRISON_EQUIPMENT.length];
                 if (Boolean.getBoolean("stability.passage")) stage = PASSAGE[i % PASSAGE.length];
+                if (Boolean.getBoolean("stability.key")) stage = KEY[i % KEY.length];
                 if (Boolean.getBoolean("stability.fuses")) stage = FUSES[i % FUSES.length];
                 if (Boolean.getBoolean("stability.armband")) stage = ARMBAND[i % ARMBAND.length];
                 if (Boolean.getBoolean("stability.reading")) stage = READING[i % READING.length];
