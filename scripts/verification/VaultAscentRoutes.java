@@ -17,6 +17,14 @@ public class VaultAscentRoutes extends HeadlessDungeon {
                 YogArenaTest.start(game);
                 ArrayList<String> fists=new ArrayList<>();
                 YogArenaTest.fight(game,fists);
+                // awaitExit stages BOTH positions at the gate. Capture the
+                // end of the fight first, including the non-acting seat.
+                for (int seat=0;seat<2;seat++) {
+                    Hero h=game.hero(seat);
+                    System.out.printf("POST_YOG seed=%d seat=%d active=%d turn=%d time=%s life=%s hp=%d cell=%d%n",
+                            seed,seat,game.activeSeat(),game.turn(),com.shatteredpixel.shatteredpixeldungeon.actors.Actor.now(),
+                            game.life(seat),h.HP,h.pos);
+                }
                 YogArenaTest.awaitExit(game);
                 CoopFloorsTest.cross(game);
                 assertEquals(26,Dungeon.depth);

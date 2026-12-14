@@ -5,6 +5,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.*;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClothArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SkeletonKey;
+import com.shatteredpixel.shatteredpixeldungeon.items.rings.Ring;
 import com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfEnergy;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingKnife;
@@ -18,6 +19,11 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.HeavyBoome
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.watabou.utils.Bundle;
 import java.nio.file.*;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SkeletonKey.KeyReplacementTracker;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.CrystalKey;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.GoldenKey;
+import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
+import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import static com.shatteredpixel.shatteredpixeldungeon.CoopSession.Action.*;
 import static com.shatteredpixel.shatteredpixeldungeon.CoopFloorsTest.step;
 import static org.junit.Assert.*;
@@ -91,7 +97,7 @@ public final class KeyTransferChecks extends HeadlessDungeon {
 
     // Exercise the exact application code with a detached real scroll, bypassing only
     // the public selector (which still rejects all artifacts).
-    static void rose(int seat,boolean obstructed) throws Exception {
+    static void rose(int seat,boolean obstructed,boolean exhausted) throws Exception {
         var advance=CoopSession.class.getDeclaredMethod("advance");
         advance.setAccessible(true);
         Bundle saved;
@@ -113,6 +119,16 @@ public final class KeyTransferChecks extends HeadlessDungeon {
             page=game.ownership.identity(scroll);
             assertTrue(rose.changeOutfit(owner,true,weapon));
             assertTrue(rose.changeOutfit(owner,false,armor));
+            if (exhausted) {
+                // Drain the native pool, without editing its weights. Give the
+                // real rose two subitems and fill the remaining backpack.
+                while (Generator.randomArtifact()!=null) {}
+                rose.transferUpgrade(10);
+                assertEquals(10,rose.visiblyUpgraded());
+                rose.cursed=true;
+                while (new Ankh().collect(owner.belongings.backpack)) {}
+                assertFalse(owner.belongings.backpack.canHold(new Ankh()));
+            }
             if (obstructed) Dungeon.level.drop(new Food(),owner.pos);
             assertFalse(CoopTransmutation.accepts(owner,rose,false));
             assertEquals(!obstructed,rose.readyForTransmutation());
@@ -134,6 +150,12 @@ public final class KeyTransferChecks extends HeadlessDungeon {
             Item result=find(game,seat,source);
             assertNotNull(result);
             assertEquals(game.player(seat),game.ownership.owner(result));
+            if (exhausted) {
+                assertNull(Generator.randomArtifact());
+                assertTrue(result.cursed);
+                assertEquals(obstructed ? 10 : 2,result.trueLevel());
+                if (!obstructed) assertTrue(result instanceof Ring);
+            }
             var heap=Dungeon.level.heaps.get(game.hero(seat).pos);
             if (obstructed) {
                 var rose=(DriedRose)result;
@@ -152,8 +174,8 @@ public final class KeyTransferChecks extends HeadlessDungeon {
             }
             assertNull(find(game,seat,blade));
             assertNull(find(game,seat,plate));
-            System.out.printf("ISOLATED_ROSE seat=%d obstructed=%b page=%d result=%s source=%d gear=%d/%d%n",
-                    seat,obstructed,page,result.getClass().getSimpleName(),source,blade,plate);
+            System.out.printf("ISOLATED_ROSE seat=%d obstructed=%b exhausted=%b page=%d result=%s source=%d gear=%d/%d%n",
+                    seat,obstructed,exhausted,page,result.getClass().getSimpleName(),source,blade,plate);
         }
     }
 
@@ -221,6 +243,125 @@ public final class KeyTransferChecks extends HeadlessDungeon {
         }
     }
 
+    // Test the original journal callback independently. This does not unlock
+    // a public pickup verb for keys outside the cooperative pickup allowlist.
+    static void locks(int seat, boolean crystal) {
+        Bundle saved;
+        int n=0, debt, trackerId;
+        try (var game=SkeletonInsertTest.room()) {
+            CoopMageTest.encounter(game,seat);
+            var key=SkeletonInsertTest.equip(game,seat,6);
+            var holder=game.hero(seat);
+            int cell=holder.pos+1;
+            Heap.Type lock=crystal ? Heap.Type.CRYSTAL_CHEST : Heap.Type.LOCKED_CHEST;
+            Dungeon.level.drop(new Food(),cell).type=lock;
+            Dungeon.level.drop(new Food(),holder.pos-1).type=lock;
+            for (Heap heap:Dungeon.level.heaps.valueList()) if (heap.type==lock) n++;
+            if (crystal) for(int tile:Dungeon.level.map) if (tile==Terrain.CRYSTAL_DOOR) n++;
+            assertTrue(n>=2);
+            for(int i=0;i<n;i++) Notes.add(crystal?new CrystalKey(Dungeon.depth):new GoldenKey(Dungeon.depth));
+            var note=crystal?new CrystalKey(Dungeon.depth):new GoldenKey(Dungeon.depth);
+            assertEquals(n,Notes.keyCount(note));
+            assertTrue(step(game,INSERT,cell,key));
+            debt=Notes.keyCount(note);
+            assertEquals(n-1,debt);
+            assertEquals(6-(crystal?5:2),key.charges());
+            trackerId=holder.buff(KeyReplacementTracker.class).id();
+            saved=game.checkpoint();
+        }
+        try (var game=CoopSession.restore(saved)) {
+            var peer=game.hero(1-seat);
+            var extra=crystal?new CrystalKey(Dungeon.depth):new GoldenKey(Dungeon.depth);
+            assertEquals(debt,Notes.keyCount(extra));
+            assertNull(peer.buff(KeyReplacementTracker.class));
+            assertEquals(trackerId,KeyReplacementTracker.forLocks(peer).id());
+            SewerBeeTest.offer(game,1-seat);
+            assertTrue(extra.doPickUp(peer,peer.pos));
+            assertEquals(debt,Notes.keyCount(extra));
+            assertNull(peer.buff(KeyReplacementTracker.class));
+            System.out.printf("KEY_CALLBACK seat=%d crystal=%s locks=%d remaining=%d peerSurplus=discarded tracker=%d%n",
+                    seat, crystal,n,debt,trackerId);
+        }
+    }
+
+    static void experience(int seat) {
+        try (var game=SkeletonInsertTest.room()) {
+            CoopMageTest.encounter(game,seat);
+            var key=SkeletonInsertTest.equip(game,seat,0);
+            int total=0;
+            for(int level=0;level<10;level++) {
+                int stop=4+level;
+                key.gainExp(stop-(level==0?0:1));
+                total+=stop;
+                assertEquals(level,key.level());
+                key.gainExp(1);
+                assertEquals(level+1,key.level());
+                assertEquals(3+(level+1)/2,key.capacity());
+            }
+            key.gainExp(42);
+            assertEquals(10,key.level());
+            Bundle state=new Bundle();
+            key.storeInBundle(state);
+            assertEquals(1,state.getInt("exp"));
+            System.out.printf("KEY_GROWTH seat=%d thresholdPlusOne=%d maxLevel=%d cap=%d%n",
+                    seat,total+1,key.level(),key.capacity());
+        }
+    }
+
+    /** Each rejection uses an independent copy of a real parked-floor save.
+     * Do not write the deliberately invalid states back to the parent path. */
+    static void flightBindings(int seat, Path file) throws Exception {
+        for(String test:new String[]{"owner","caster","itemCollision","actor","stack",
+                "clockZero","clockOverflow","depth","branch","origin","home","absent","outside","offBranch"}) {
+            Bundle state;
+            try(var in=Files.newInputStream(file)) { state=Bundle.read(in); }
+            var host=state.getBundle("world").getBundle("hero");
+            var guest=state.getBundle("guest");
+            var holder=seat==0?host:guest;
+            var other=seat==0?guest:host;
+            var items=state.getBundle("items");
+            int changed=0;
+            for (Bundle buff:holder.getBundleArray("buffs")) if (buff.contains("coop_left")) {
+                var row=items.getBundle("s"+seat+"_flight"+buff.getInt("id"));
+                assertEquals(seat==0?11:22,row.getLong("owner"));
+                assertEquals(holder.getInt("id"),buff.getInt("coop_thrower"));
+                assertNotEquals(other.getInt("id"),buff.getInt("coop_thrower"));
+                changed++;
+                switch(test) {
+                    case "owner": row.put("owner",seat==0?22L:11L); break;
+                    case "caster": buff.put("coop_thrower",other.getInt("id")); break;
+                    case "itemCollision":
+                        var id=items.getBundle("s"+seat+"_0").getLong("id");
+                        assertTrue(id>0 && id!=row.getLong("id"));
+                        row.put("id",id);
+                        break;
+                    case "actor": buff.put("id",holder.getInt("id")); break;
+                    case "stack":
+                        row.put("quantity",2);
+                        buff.getBundle("boomerang").put("quantity",2);
+                        break;
+                    case "clockZero": buff.put("coop_left",0); break;
+                    case "clockOverflow": buff.put("coop_left",6); break;
+                    case "absent": buff.put("return_depth",25); break;
+                    case "outside": buff.put("return_pos",99999); break;
+                    case "offBranch": buff.put("return_branch",2); break;
+                    case "depth": buff.put("return_depth",0); break;
+                    case "branch": buff.put("return_branch",-1); break;
+                    case "origin": buff.put("thrown_pos",-1); break;
+                    case "home": buff.put("return_pos",-1); break;
+                    default: throw new AssertionError(test);
+                }
+            }
+            assertEquals(1,changed);
+            try (var bad=CoopSession.restore(state)) {
+                fail("Accepted mismatched flight "+test);
+            } catch (IllegalArgumentException | IllegalStateException expected) {
+                System.out.println("REJECT_FLIGHT seat="+seat+" "+test+" "+expected);
+            }
+        }
+        readMine(seat,file);
+    }
+
     public static void main(String[] args) throws Exception {
         var f=new KeyTransferChecks();
         f.temporary.create();
@@ -229,9 +370,16 @@ public final class KeyTransferChecks extends HeadlessDungeon {
             for(int seat=0;seat<2;seat++) {
                 var out=Path.of(args[1],"mine-flight-"+seat+".bundle");
                 switch (args[0]) {
+                    case "flight": flightBindings(seat,out); break;
+                    case "locks": experience(seat); locks(seat,false); locks(seat,true); break;
                     case "energy": energy(seat); break;
                     case "low": lowTier(seat); break;
-                    case "rose": rose(seat,false); rose(seat,true); break;
+                    case "rose":
+                        for (boolean empty:new boolean[]{false,true}) {
+                            rose(seat,false,empty);
+                            rose(seat,true,empty);
+                        }
+                        break;
                     case "write": writeMine(seat,out); break;
                     case "read": readMine(seat,out); break;
                     default: throw new IllegalArgumentException(args[0]);
