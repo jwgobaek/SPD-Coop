@@ -227,6 +227,7 @@ public final class ExperienceProgress {
                 if (Boolean.getBoolean("trial.wardApproach")) input=guides[seat].wardBeforeApproach(v,input);
                 if (Boolean.getBoolean("trial.screenSwarm")) input=guides[seat].meetBeforeSwarm(v,input);
                 if (Boolean.getBoolean("trial.swarmCover")) input=guides[seat].takeSwarmCover(v,input);
+                if (Boolean.getBoolean("trial.standCrab")) input=guides[seat].standAgainstCrab(v,input);
                 if (Boolean.getBoolean("trial.yieldSwarm")) input=guides[seat].yieldToSwarm(v,input);
                 if (Boolean.getBoolean("trial.avoidIsolatedSwarm")) input=guides[seat].avoidIsolatedSwarm(v,input);
                 if (Boolean.getBoolean("trial.withdrawSwarm")) input=guides[seat].withdrawFromSwarm(v,input);

@@ -468,6 +468,17 @@ public final class VaultPublicRoute {
         }
 
         // Optional guide comparison only. Never inspect another seat's inventory or invisible position.
+        // A crab can close a one-step gap. Do not chase, override a heal or use unseen positions.
+        Input standAgainstCrab(PublicDungeon v, Input choice) {
+            if (!choice.action.equals("MOVE") || v.ally>=0 || v.monsters.size()!=1
+                    || v.belongings.stream().noneMatch(x -> x.kind.equals("TOME"))) return choice;
+            var entry=v.monsters.entrySet().iterator().next();
+            int cell=entry.getKey();
+            if (!entry.getValue().equals("Crab") || !v.visible(cell) || !adjacent(v.pos,cell,v.width)
+                    || distance(choice.cell,cell,v.width)!=2) return choice;
+            return new Input("ATTACK",cell,0);
+        }
+
         Input yieldToSwarm(PublicDungeon v, Input choice) {
             if (v.hp*3>v.maxHp || v.ally<0 || !v.visible(v.ally) || !"ALIVE".equals(v.source.rows.get("allylife"))
                     || !choice.action.matches("ATTACK|MOVE|THROW")
