@@ -148,6 +148,20 @@ abstract public class MissileWeapon extends Weapon {
 		}
 	}
 
+    /** The replacement does not belong to the pack yet. Validate the original set instead. */
+    public void inheritSetLevel(Hero reader, MissileWeapon original) {
+        if (Dungeon.coop == null || reader == null || Dungeon.coop.carrierOf(original) != reader
+                || original == this || tier != original.tier || trueLevel() != 0)
+            throw new IllegalArgumentException("Missile replacement owner");
+        Hero previous = coopThrower;
+        coopThrower = reader;
+        try {
+            upgrade(original.trueLevel());
+        } finally {
+            coopThrower = previous;
+        }
+    }
+
     /** Bind the native set-restoration tracker to the authenticated scroll reader. */
     public Item upgradeForSeat(Hero reader) {
         if (!reader.belongings.contains(this)) throw new IllegalArgumentException("Missile set owner");

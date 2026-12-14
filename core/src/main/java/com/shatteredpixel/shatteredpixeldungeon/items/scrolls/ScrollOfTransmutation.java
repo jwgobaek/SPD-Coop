@@ -25,6 +25,7 @@ import com.shatteredpixel.shatteredpixeldungeon.Challenges;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.Statistics;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Transmuting;
 import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
@@ -229,6 +230,11 @@ public class ScrollOfTransmutation extends InventoryScroll {
 	}
 	
 	private static Weapon changeWeapon( Weapon w ) {
+		Hero owner = Dungeon.hero;
+		if (Dungeon.coop != null && w instanceof MissileWeapon) {
+			owner = Dungeon.coop.carrierOf(w);
+			if (owner == null) return null;
+		}
 		Weapon n;
 		Generator.Category c;
 		if (w instanceof MeleeWeapon) {
@@ -244,7 +250,9 @@ public class ScrollOfTransmutation extends InventoryScroll {
 		n.level(0);
 		n.quantity(w.quantity());
 		int level = w.trueLevel();
-		if (level > 0) {
+		if (level > 0 && w instanceof MissileWeapon && Dungeon.coop != null) {
+			((MissileWeapon)n).inheritSetLevel(owner, (MissileWeapon)w);
+		} else if (level > 0) {
 			n.upgrade( level );
 		} else if (level < 0) {
 			n.degrade( -level );
@@ -261,7 +269,7 @@ public class ScrollOfTransmutation extends InventoryScroll {
 
 		//technically a new set, ensure old one is destroyed (except for darts)
 		if (w instanceof MissileWeapon && w.isUpgradable()){
-			Buff.affect(Dungeon.hero, MissileWeapon.UpgradedSetTracker.class).levelThresholds.put(((MissileWeapon) w).setID, Integer.MAX_VALUE);
+			Buff.affect(owner, MissileWeapon.UpgradedSetTracker.class).levelThresholds.put(((MissileWeapon) w).setID, Integer.MAX_VALUE);
 			//also extra missile weapon properties
 			((MissileWeapon) n).damage(100 - ((MissileWeapon)w).durabilityLeft());
 		}
