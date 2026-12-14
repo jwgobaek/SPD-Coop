@@ -1,5 +1,40 @@
 # 비공개 캠페인 및 QA 재생
 
+## SYNC58 재현
+
+게임·시험 클래스 경로 CP58은 `b410a57a5f1f45ee1a2fa0b0372777082074dcb6`에서
+별도로 빌드한다. 검증 스크립트는 `a9cbcda76678bb3ecbf11169f4c5bb70a89e10be`
+기준이다. escort 비교에는 `ae64c80143abaaf971e5ee18523de1fc47334a4b`를 사용했다.
+두 안내기의 소스 해시가 다르므로 각 manifest의 해당 커밋에서만 재생한다.
+Desktop 시험 진입점 수정은 `4ede59a8843c3f175a69fd8929f27af42aac8a10`에 있다.
+원본 QA를 수정하지 않도록 OUT 아래에 새 경로를 사용한다.
+이전 세대 21–30은 아래 SYNC57 방식으로 준비한 실제 저장을 각각 새 JVM에서 읽는다.
+
+```bash
+mkdir -p "$OUT/probes" "$OUT/bundles"
+PK=com.shatteredpixel.shatteredpixeldungeon
+javac --release 11 -cp "$CP58" -d "$OUT/probes" scripts/verification/{Fuse31Evidence,FuseBindingChecks,DartBranches,DartLoadouts,BombFundingComparison,ArtifactEquipComparison,RoseTransferBoundary,UpperMissileComparison}.java
+(
+  cd core/src/main/assets
+  for mode in write read; do
+    java -cp "$OUT/probes:$CP58" "$PK.Fuse31Evidence" "$mode" "$OUT/bundles"
+  done
+  java -cp "$OUT/probes:$CP58" "$PK.FuseBindingChecks" "$OUT/bundles"
+  for probe in DartBranches DartLoadouts BombFundingComparison ArtifactEquipComparison RoseTransferBoundary UpperMissileComparison; do
+    java -cp "$OUT/probes:$CP58" "$PK.$probe"
+  done
+)
+for suite in fuse more-darts stances upper armband darts passage transmutation reading; do
+  python3 scripts/verify-prison-content-recovery.py "--$suite" --evidence-dir "$OUT/$suite" "$CP58"
+done
+```
+
+`31-*.bundle`과 옆의 `.bundle.txt`는 한 쌍이다. 이후 엔진에서 31을 이행할
+때는 위 게임 커밋으로 쓴 원본을 보존하고 새 클래스 경로의 read만 실행한다.
+캠페인은 `campaign/seen-176.bundle`과 각 기록의 `inputs.tsv`, `manifest.json`을
+함께 사용한다. `--adjacent-exit`은 직접 본 출구의 인접 칸을 목적지로 삼는
+별도 안내 옵션이다. 캠페인 재생과 배치형 승리는 별도로 집계한다.
+
 ## SYNC57 재현 환경
 
 게임과 시험 클래스는 `599038b323aefd775d4168da324aa9acce10289d`에서 빌드한다.
