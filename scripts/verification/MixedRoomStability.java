@@ -97,6 +97,9 @@ public final class MixedRoomStability {
             "wall0","wall1","warpwraith0","warpwraith1","hornhit0","hornhit1","cloakring0","cloakring1",
             "packedcloak0","packedcloak1","bookward0","bookward1","spark0","monkfocus1","poisontip0","elestrike1","food","dart","floor","mine"};
 
+    static final String[] PASSAGE = {"readingpassoffer0","readingpassoffer1","readingblocked0","readingblocked1",
+            "readingmorphstart0","readingmorphstart1","readingmirror0","readingprism1",
+            "kitbrew0","kitstones1","hourstasis1","rosesummon0","floor","mine"};
     static final String[] READING = {"readingbegin0","readingbegin1","readingspirit0","readingspirit1",
             "readingmirror0","readingmirror1","readingprism0","readingprism1","readingbookdraw0","readingbookdraw1",
             "readingbookalt0","readingbookalt1","kitbrew0","kitstones1","hourstasis1","rosesummon0","floor","mine"};
@@ -374,7 +377,12 @@ public final class MixedRoomStability {
                     v=new PublicDungeon(images[seat].image());
                 }
                 VaultPublicRoute.Input move;
-                if (warp && v.consent) move=new VaultPublicRoute.Input("TRAVEL",v.stair,0);
+                if (v.source.rows.containsKey("passage")) {
+                    seat=1-active;
+                    images[seat].refresh(clients[seat]);
+                    v=new PublicDungeon(images[seat].image());
+                    move=new VaultPublicRoute.Input("PASSAGE_ACCEPT",Integer.parseInt(v.source.rows.get("passage")),0);
+                } else if (warp && v.consent) move=new VaultPublicRoute.Input("TRAVEL",v.stair,0);
                 else if (n==0 && first!=null) move=fromView(v,first);
                 else if ("timed-mine".equals(stage) && v.branch==1) move=mineInput(v,n);
                 else move=input(v,guides[seat]);
@@ -397,6 +405,13 @@ public final class MixedRoomStability {
                 }
                 long start=System.nanoTime();
                 String receipt=action.submit(clients[seat]);
+                if(move.action.equals("PASSAGE_ACCEPT")) {
+                    assertTrue(receipt,receipt.endsWith(" APPLIED"));
+                    assertEquals(receipt,action.submit(clients[seat]));
+                    duplicates++;
+                    images[seat].refresh(clients[seat]);
+                    assertEquals(1,new PublicDungeon(images[seat].image()).depth);
+                }
                 if(n==0 && first!=null) assertTrue(stage+" "+receipt,receipt.endsWith(" APPLIED"));
                 if (competing!=null) {
                     String result=clients[peer].request(competing);
@@ -576,6 +591,7 @@ public final class MixedRoomStability {
                 if (Boolean.getBoolean("stability.stasisWarp")) stage = STASIS_WARP[i % STASIS_WARP.length];
                 if (Boolean.getBoolean("stability.paidRace")) stage = "paired-exotic"+(i%2);
                 if (Boolean.getBoolean("stability.prisonEquipment")) stage = PRISON_EQUIPMENT[i % PRISON_EQUIPMENT.length];
+                if (Boolean.getBoolean("stability.passage")) stage = PASSAGE[i % PASSAGE.length];
                 if (Boolean.getBoolean("stability.reading")) stage = READING[i % READING.length];
                 if (Boolean.getBoolean("stability.spellbook")) stage = SPELLBOOK[i % SPELLBOOK.length];
                 if (Boolean.getBoolean("stability.rose")) stage = ROSE[i % ROSE.length];
@@ -594,6 +610,7 @@ public final class MixedRoomStability {
                     stage="timed-mine";
                 }
                 int seed="mine".equals(stage) || "timed-mine".equals(stage) ? 571 : 570+i%12;
+                if (stage!=null && stage.startsWith("readingpass")) seed=572;
                 trial.room(fixture.temporary.getRoot(),seed,Integer.parseInt(args[1]),stage);
                 trial.observe(fixture.temporary.getRoot(),i+1);
             }

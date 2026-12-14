@@ -7,7 +7,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingKn
 import org.junit.Test;
 import static org.junit.Assert.*;
 
-/** Native conversion only. The live inventory transaction is still unavailable. */
+/** Native conversion before replacement. PhysicalTransmutationTest covers the transaction. */
 public class TransmutationOwnerTest extends HeadlessDungeon {
     @Test public void bothOldAndNewSetTrackersBelongToThePhysicalCarrier() {
         for (int seat=0;seat<2;seat++) {

@@ -333,23 +333,43 @@ public abstract class RegularLevel extends Level {
 			}
 
 			cell = pointToCell(room.random(1));
-			boolean[] observer = heroFOV;
-			if (Dungeon.coop != null && Dungeon.level == this && ch instanceof com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero && ch.fieldOfView != null) {
-				observer = ch.fieldOfView;
-			}
-			if (!observer[cell]
-					&& Actor.findChar( cell ) == null
-					&& passable[cell]
-					&& !solid[cell]
-					&& (!Char.hasProp(ch, Char.Property.LARGE) || openSpace[cell])
-					&& room.canPlaceCharacter(cellToPoint(cell), this)
-					&& cell != exit()) {
+			if (validRespawn(ch, room, cell)) {
 				return cell;
 			}
 
 		}
 	}
-	
+
+	private boolean validRespawn(Char ch, Room room, int cell) {
+		boolean[] observer = heroFOV;
+		if (Dungeon.coop != null && Dungeon.level == this && ch instanceof com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero && ch.fieldOfView != null) {
+			observer = ch.fieldOfView;
+		}
+		return !observer[cell]
+				&& Actor.findChar( cell ) == null
+				&& passable[cell]
+				&& !solid[cell]
+				&& (!Char.hasProp(ch, Char.Property.LARGE) || openSpace[cell])
+				&& room.canPlaceCharacter(cellToPoint(cell), this)
+				&& cell != exit();
+	}
+
+	// Support of the original room/point draws, not a replacement distribution.
+	// The last try in teleportChar can even keep a secret cell.
+	public ArrayList<Integer> possibleRespawns(Char ch) {
+		ArrayList<Integer> cells = new ArrayList<>();
+		for (Room room : rooms) {
+			if (!(room instanceof StandardRoom) || room == roomEntrance) continue;
+			for (int x = room.left + 1; x < room.right; x++) {
+				for (int y = room.top + 1; y < room.bottom; y++) {
+					int cell = x + y * width();
+					if (validRespawn(ch, room, cell)) cells.add(cell);
+				}
+			}
+		}
+		return cells;
+	}
+
 	@Override
 	public int randomDestination( Char ch ) {
 		

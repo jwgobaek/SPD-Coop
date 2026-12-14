@@ -28,7 +28,8 @@ def main():
     if args.spellbook_effects:
         features = ('hourstasis','physicalrage','physicaldread','prisonitemdagger','prisonitemassassin','prisonitemscythe')
     if args.reading:
-        features = ('readingbegin', 'readingbookdraw', 'readingmirror', 'readingsiren')
+        features = ('readingbegin', 'readingbookdraw', 'readingmirror', 'readingsiren',
+                    'readingmorphstart', 'readingpassoffer', 'readingblocked')
     if args.features:
         if not set(args.features).issubset(features) or len(args.features)!=len(set(args.features)):
             parser.error('Expected unique feature names from the selected suite')

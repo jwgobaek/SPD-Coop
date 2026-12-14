@@ -45,6 +45,9 @@ public class CoopReadingTest extends HeadlessDungeon {
     }
 
     static StagedInput stage(CoopSession game, int seat, String stage) {
+        if (stage.startsWith("readingpass") || stage.startsWith("readingblocked"))
+            return PassageTest.stage(game,seat,stage);
+        if (stage.startsWith("readingmorph")) return PhysicalTransmutationTest.stage(game,seat,stage);
         CoopMageTest.encounter(game, seat);
         Hero hero = game.hero(seat);
         if (stage.startsWith("readingsong")) {
@@ -110,11 +113,13 @@ public class CoopReadingTest extends HeadlessDungeon {
         CoopReading pending = game.reading(seat);
         String sig = game.turn()+"/"+hero.id()+"/"+game.ownership.identity(hero.belongings.weapon())
                 +"/"+hero.belongings.weapon().cursed+"/"+images(hero)+"/"+hero.pos;
+        if (stage.startsWith("readingmorph")) sig+="/"+hero.belongings.weapon().getClass().getSimpleName();
         if (stage.startsWith("readingspirit"))
             sig += "/"+game.ownership.identity(Dungeon.level.heaps.get(hero.pos-1).peek());
         if (pending != null) sig += "/"+pending.phase()+"/"+pending.key(false);
         UnstableSpellbook book = hero.belongings.getItem(UnstableSpellbook.class);
         if (book != null) sig += "/"+game.ownership.identity(book)+"/"+book.charges();
+        if (stage.startsWith("readingpass")) sig+="/"+Dungeon.depth+"/"+game.proposedPassage();
         return sig;
     }
 
@@ -123,6 +128,9 @@ public class CoopReadingTest extends HeadlessDungeon {
     }
 
     static boolean published(CoopSession game, int seat, String stage) {
+        if (stage.startsWith("readingpass") || stage.startsWith("readingblocked"))
+            return PassageTest.published(game,seat,stage);
+        if (stage.startsWith("readingmorph")) return PhysicalTransmutationTest.published(game,seat,stage);
         Hero hero = game.hero(seat);
         if (stage.startsWith("readingbook")) {
             UnstableSpellbook book = hero.belongings.getItem(UnstableSpellbook.class);

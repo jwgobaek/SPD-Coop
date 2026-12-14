@@ -134,6 +134,17 @@ public class LastShopLevel extends RegularLevel {
 	
 	@Override
 	public int randomRespawnCell( Char ch ) {
+		ArrayList<Integer> candidates = possibleRespawns(ch);
+
+		if (candidates.isEmpty()){
+			return -1;
+		} else {
+			return Random.element(candidates);
+		}
+	}
+
+	@Override
+	public ArrayList<Integer> possibleRespawns(Char ch) {
 		ArrayList<Integer> candidates = new ArrayList<>();
 		for (Point p : roomEntrance.getPoints()){
 			int cell = pointToCell(p);
@@ -143,12 +154,7 @@ public class LastShopLevel extends RegularLevel {
 				candidates.add(cell);
 			}
 		}
-
-		if (candidates.isEmpty()){
-			return -1;
-		} else {
-			return Random.element(candidates);
-		}
+		return candidates;
 	}
 	
 	@Override

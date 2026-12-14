@@ -13,7 +13,7 @@ import static com.shatteredpixel.shatteredpixeldungeon.CoopSession.Action.*;
 import static org.junit.Assert.*;
 
 public class RoseCompanionTest extends HeadlessDungeon {
-    private static void completeQuestFixture() {
+    static void completeQuestFixture() {
         Bundle world = new Bundle(), quest = new Bundle();
         quest.put("spawned", true);
         quest.put("given", true);

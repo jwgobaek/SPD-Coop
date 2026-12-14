@@ -541,9 +541,21 @@ public final class RestartClient {
                 assertTrue(state(owner).rows.containsKey(choice.rowKey()));
                 assertFalse(state(1-owner).rows.containsKey(choice.rowKey()));
             }
+            if (verb.equals("PASSAGE_ACCEPT") || verb.equals("PASSAGE_DECLINE")) {
+                int voter=1-active();
+                SeatActions.Pending stale=actions[voter].prepare(state(voter),verb,cell,0);
+                act("BOOK_CHOOSE",1,0);
+                assertEquals("1",state(voter).rows.get("passage"));
+                assertNull(state(voter).rows.get("scrollkey"));
+                String rejected=stale.submit(clients[voter]);
+                assertTrue(rejected,rejected.endsWith(" REJECT_VERSION"));
+                System.out.println("previous vote "+rejected);
+                refresh();
+            }
             if (boundary.startsWith("growth-deathless")) offer(boundary.charAt(boundary.length()-1)-'0');
             for (int i=0;i<40;i++) {
                 int seat=active();
+                if (verb.equals("PASSAGE_ACCEPT") || verb.equals("PASSAGE_DECLINE")) seat=1-seat;
                 if (ascent && verb.equals("START_ASCENT")) {
                     int owner=Integer.parseInt(state(0).rows.get("amuletowner"));
                     seat=boundary.equals("ascent-offer") ? owner : 1-owner;
@@ -553,7 +565,7 @@ public final class RestartClient {
                     seat=boundary.equals("yog-win")?1-owner:owner;
                 }
                 PublicDungeon view=new PublicDungeon(state(seat));
-                if (growth && (boundary.startsWith("growth-cachepickup") || boundary.startsWith("growth-warppropose") || boundary.startsWith("growth-warpreturn"))) assertEquals(2,view.depth);
+                if (growth && (boundary.startsWith("growth-readingpass") || boundary.startsWith("growth-cachepickup") || boundary.startsWith("growth-warppropose") || boundary.startsWith("growth-warpreturn"))) assertEquals(2,view.depth);
                 else if (growth) assertEquals(boundary.matches("growth-(owner|grant|right)[01]") ? 10 : 1,view.depth);
                 else if (ascent) assertEquals(0,view.branch);
                 else if (elemental) { assertEquals(18,view.depth); assertEquals(1,view.branch); }
@@ -714,12 +726,30 @@ public final class RestartClient {
                 for (int i=0;i<21;i++) act("WAIT",0,0);
                 Collections.sort(latency);
                 System.out.println("tengu_tcp mode="+mode+" restored_arena_waits="+latency.size()+" median_us="+latency.get(10)+" p95_us="+latency.get(19));
+            } else if (mode.matches("tengu-read-growth-readingpass(offer|accept|decline)[01]")) {
+                if (mode.contains("passoffer")) {
+                    assertEquals("1",state(1-seat).rows.get("passage"));
+                    assertNull(state(1-seat).rows.get("scrollkey"));
+                    String reply=actions[1-seat].prepare(state(1-seat),"PASSAGE_ACCEPT",1,0).submit(clients[1-seat]);
+                    assertTrue(reply,reply.endsWith(" APPLIED"));
+                    refresh();
+                } else if (mode.contains("passdecline")) {
+                    assertNull(state(seat).rows.get("passage"));
+                    assertEquals("CHOICE",state(1-seat).rows.get("scrollphase"));
+                    act("BOOK_CHOOSE",0,0);
+                }
+                for (int s=0;s<2;s++) {
+                    assertEquals(mode.contains("passdecline") ? 2 : 1,new PublicDungeon(state(s)).depth);
+                    assertNull(state(s).rows.get("passage"));
+                    assertNull(state(s).rows.get("scrollphase"));
+                }
+                act("WAIT",0,0);
             } else if (mode.matches("tengu-read-growth-readingbookdraw[01]")) {
                 assertEquals("CHOICE",state(seat).rows.get("scrollphase"));
                 assertNull(state(1-seat).rows.get("scrollkey"));
                 act("BOOK_CHOOSE",1,0);
                 act("WAIT",0,0);
-            } else if (mode.matches("tengu-read-growth-(readingbegin|readingsiren|readingsong|readingbookplain)[01]")) {
+            } else if (mode.matches("tengu-read-growth-(readingbegin|readingmorphstart|readingsiren|readingsong|readingbookplain)[01]")) {
                 // The Huntress starts with Lullaby knowledge, including the exotic counterpart.
                 String phase = mode.contains("bookplain") || mode.contains("readingsong") ? "ANONYMOUS"
                         : mode.contains("readingsiren") ? "KNOWN" : "CONSUMED";

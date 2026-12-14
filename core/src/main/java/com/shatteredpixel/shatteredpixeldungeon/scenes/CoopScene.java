@@ -701,14 +701,19 @@ public class CoopScene extends PixelScene {
             for(int i=members.size()-1;i>=0;i--) {
                 Gizmo child=members.get(i);
                 if(child instanceof Window) {
-                    if(shown!=null && shown.page==next.page) return;
+                    if(shown!=null && shown.page==next.page && (child!=passageDialog || shown.image==next.image)) return;
                     ((Window)child).hide();
                 }
             }
             renderFrame();
         }
         if (next.page == CoopController.Page.GAME && next.pending == 0 && next.dungeon != null
-                && next.image != submittedEnchantImage && next.dungeon.offered && !hasOpenWindow()) {
+                && next.image != submittedEnchantImage && !hasOpenWindow()) {
+            if (next.image.rows.containsKey("passage")) {
+                passageWindow(next.dungeon);
+                return;
+            }
+            if (!next.dungeon.offered) return;
             if (next.image.rows.containsKey("enchantphase")) enchantWindow(next.dungeon);
             else if (next.image.rows.containsKey("scrollphase")) readingWindow(next.dungeon);
         }
@@ -718,6 +723,22 @@ public class CoopScene extends PixelScene {
 
     private void submitEnchant(PublicDungeon view, String verb, int cell, long item) {
         if (controller.act(view.source, verb, cell, item)) submittedEnchantImage = view.source;
+    }
+
+    private Window passageDialog;
+
+    private void passageWindow(PublicDungeon view) {
+        int depth = Integer.parseInt(view.source.rows.get("passage"));
+        boolean reader = view.offered;
+        String[] options = reader ? new String[]{msg("withdraw_return")}
+                : new String[]{msg("accept_return"), msg("decline_return")};
+        passageDialog = new WndOptions(msg("return_title"), msg(reader ? "return_wait" : "return_vote", depth), options) {
+            protected void onSelect(int n) {
+                submitEnchant(view, reader ? "PASSAGE_WITHDRAW" : n == 0 ? "PASSAGE_ACCEPT" : "PASSAGE_DECLINE", depth, 0);
+            }
+            public void onBackPressed() {}
+        };
+        add(passageDialog);
     }
 
     private void readingWindow(PublicDungeon view) {
@@ -730,10 +751,18 @@ public class CoopScene extends PixelScene {
             return;
         }
         if (phase.equals("CHOICE")) {
-            if (!view.source.rows.containsKey("scrollalt")) return; // isolated unsupported outcome
+            if (view.source.rows.containsKey("scrollblocked")) {
+                add(new WndOptions(title, msg("blocked_read"), msg("finish_read")) {
+                    protected void onSelect(int n) { submitEnchant(view, "BOOK_FINISH", 0, 0); }
+                    public void onBackPressed() {}
+                });
+                return;
+            }
             Class<?> book = com.shatteredpixel.shatteredpixeldungeon.items.artifacts.UnstableSpellbook.class;
-            add(new WndOptions(Messages.get(book, "prompt"), Messages.get(book, "read_empowered"), title,
-                    Messages.titleCase(Messages.get(view.source.rows.get("scrollalt") + ".name"))) {
+            String alternative = view.source.rows.get("scrollalt");
+            String[] options = alternative == null ? new String[]{title}
+                    : new String[]{title, Messages.titleCase(Messages.get(alternative + ".name"))};
+            add(new WndOptions(Messages.get(book, "prompt"), Messages.get(book, "read_empowered"), options) {
                 protected void onSelect(int n) { submitEnchant(view, "BOOK_CHOOSE", n, 0); }
                 protected boolean enabled(int n) { return view.source.rows.containsKey(n == 0 ? "scrollregular" : "scrollempowered"); }
                 public void onBackPressed() {}

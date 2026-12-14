@@ -36,6 +36,10 @@ public class ScrollOfPassage extends ExoticScroll {
 		icon = ItemSpriteSheet.Icons.SCROLL_PASSAGE;
 	}
 	
+	public static int destination(int depth) {
+		return Math.max(1, depth - 1 - (depth-2)%5);
+	}
+
 	@Override
 	public void doRead() {
 
@@ -52,7 +56,7 @@ public class ScrollOfPassage extends ExoticScroll {
 
 		Level.beforeTransition();
 		InterlevelScene.mode = InterlevelScene.Mode.RETURN;
-		InterlevelScene.returnDepth = Math.max(1, (Dungeon.depth - 1 - (Dungeon.depth-2)%5));
+		InterlevelScene.returnDepth = destination(Dungeon.depth);
 		InterlevelScene.returnBranch = 0;
 		InterlevelScene.returnPos = -1;
 		Game.switchScene( InterlevelScene.class );

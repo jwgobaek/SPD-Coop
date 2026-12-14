@@ -196,7 +196,7 @@ public final class CoopFloors {
         if (!(mage.armorAbility instanceof WarpBeacon) || !mage.hasTalent(Talent.LONGRANGE_WARP)
                 || !(mage.belongings.armor() instanceof ClassArmor) || mark==null) return false;
         // Branch objectives have separate entrance and payout transactions.
-        if (Dungeon.branch!=0 || mark.branch!=0 || mark.depth==Dungeon.depth) return false;
+        if (Dungeon.branch!=0 || mark.branch!=0 || mark.pos<0 || mark.depth==Dungeon.depth) return false;
         Bundle parked=dormant.get(floorKey(mark.depth,mark.branch));
         if (parked==null || parked.getBundle("level").getBoolean("locked")) return false;
         if (((ClassArmor)mage.belongings.armor()).charge < ((WarpBeacon)mage.armorAbility).recallCost(mage,mark)) return false;
@@ -207,6 +207,28 @@ public final class CoopFloors {
                 return false;
         }
         return true;
+    }
+
+    // Book trial only. Passage does not borrow a vote or a marked beacon.
+    boolean canReturn(int destination) {
+        if (!game.bookTrial() || warpPending() || game.ending()!=CoopSession.Ending.NONE
+                || Dungeon.branch!=0 || game.amuletOwner()>=0 || !Dungeon.interfloorTeleportAllowed()
+                || destination!=com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ScrollOfPassage.destination(Dungeon.depth))
+            return false;
+        if (destination!=Dungeon.depth) {
+            Bundle saved=dormant.get(floorKey(destination,0));
+            if (saved==null || saved.getBundle("level").getBoolean("locked")) return false;
+        }
+        for (int i=0; i<2; i++) {
+            Hero member=game.hero(i);
+            if (game.life(i)!=CoopSession.Life.ALIVE || member.rooted || member.paralysed>0) return false;
+        }
+        return new Stasis.DepartingSummons(game.hero(0),game.hero(1)).ready();
+    }
+
+    void returnToEntrance(int reader, int destination) {
+        new Stasis.DepartingSummons(game.hero(0),game.hero(1)).release();
+        switchFloor(reader,destination,0,null,-1,null);
     }
 
     boolean proposeWarp(int seat) {
@@ -237,6 +259,7 @@ public final class CoopFloors {
     }
     public boolean consent(int seat,long turn,int cell,boolean withdraw) {
         game.checkExecutor();
+        if (game.proposedPassage()!=0) return false;
         if (warpPending() && withdraw && turn==game.turn() && cell==game.hero(warpSeat).pos) {
             cancel();
             return true;
@@ -363,7 +386,10 @@ public final class CoopFloors {
         int from=floorKey(Dungeon.depth,Dungeon.branch);
         Dungeon.depth=depth;
         Dungeon.branch=branch;
-        Bundle parked=dormant.remove(floorKey(Dungeon.depth,Dungeon.branch));
+        // A first-floor Passage reloads the same floor, without parking a second copy.
+        boolean passage=arrivalType==null && beacon==-1;
+        boolean sameFloor=passage && from==floorKey(depth,branch);
+        Bundle parked=sameFloor ? leaving : dormant.remove(floorKey(Dungeon.depth,Dungeon.branch));
         Dungeon.level=null;
         Level next;
         if (parked!=null) {
@@ -386,6 +412,10 @@ public final class CoopFloors {
             if (arrival==null || (old instanceof MiningLevel || next instanceof MiningLevel) && arrival.type!=arrivalType)
                 throw new IllegalStateException("Missing original arrival gate");
             gate=arrival.cell();
+        } else if (passage) {
+            LevelTransition entry=next.getTransition(null);
+            if (entry==null) throw new UnsupportedDestination("Missing Passage entrance");
+            gate=entry.cell();
         } else if (!next.insideMap(gate) || !next.passable[gate] || next.pit[gate] || next.solid[gate]
                 || next.findMob(gate)!=null || next.traps.get(gate)!=null || next.plants.get(gate)!=null) {
             throw new UnsupportedDestination("Blocked beacon landing");
@@ -437,7 +467,7 @@ public final class CoopFloors {
         if (next.respawner()==null) next.addRespawner(); else Actor.add(next.respawner());
         for(Char ch:Actor.chars()) game.attachSprite(ch);
         game.restoreBeeHomes();
-        dormant.put(from,leaving);
+        if (!sameFloor) dormant.put(from,leaving);
         cancel();
         return true;
     }

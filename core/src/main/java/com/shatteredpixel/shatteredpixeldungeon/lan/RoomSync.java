@@ -214,7 +214,8 @@ final class RoomSync {
             commit(null,seat,id+","+verb+",APPLIED","IN_GAME");
             return "APPLIED";
         }
-        if (seat!=game.activeSeat()) return "REJECT_TURN";
+        boolean peerVote=verb.equals("PASSAGE_ACCEPT") || verb.equals("PASSAGE_DECLINE");
+        if (seat!=(peerVote ? 1-game.activeSeat() : game.activeSeat())) return "REJECT_TURN";
         CoopSession.Action action;
         try { action=CoopSession.Action.valueOf(verb); }
         catch (IllegalArgumentException e) { return "REJECT_ACTION"; }
@@ -249,10 +250,11 @@ final class RoomSync {
         if (targeted && !openWandTarget && !scouting && !aimingAtChest && !selfBattery && (target==null || !seats[seat].view.current.rows.containsKey("m"+target.id())))
             return "REJECT_INVALID";
         try {
-            if (!game.act(game.player(seat),turn,action,cell,item,materials)) {
-                if ((action==CoopSession.Action.TRAVEL || action==CoopSession.Action.VAULT_REWARD) && game.restoredAfterTravel()) {
+            if (!game.act(game.player(seat),turn,action,cell,item,materials,id)) {
+                if ((action==CoopSession.Action.TRAVEL || action==CoopSession.Action.VAULT_REWARD
+                        || action==CoopSession.Action.PASSAGE_ACCEPT) && game.restoredAfterTravel()) {
                     for(Seat member:seats) member.view.resetHandles(member.view.cursor());
-                    commit(null,seat,id+",TRAVEL,REJECT_FLOOR","IN_GAME");
+                    commit(null,seat,id+","+verb+",REJECT_FLOOR","IN_GAME");
                     return "REJECT_FLOOR";
                 }
                 return "REJECT_INVALID";

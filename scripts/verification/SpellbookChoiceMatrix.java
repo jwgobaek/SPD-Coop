@@ -64,7 +64,9 @@ public final class SpellbookChoiceMatrix extends HeadlessDungeon {
             assertEquals(Dungeon.level.entrance(),cell);
             assertTrue(game.stairs.consent(1-seat,game.turn(),cell,false));
             assertTrue(game.stairs.agreed());
-            assertFalse(step(game,BOOK_CHOOSE,1,null));
+            assertTrue(step(game,BOOK_CHOOSE,1,null));
+            assertFalse(game.stairs.agreed());
+            assertEquals(1,game.proposedPassage());
             assertFalse(step(game,TRAVEL,cell,null));
             assertSame(choice,game.reading(seat));
             assertEquals(1,book.charges());
@@ -80,7 +82,9 @@ public final class SpellbookChoiceMatrix extends HeadlessDungeon {
             assertEquals(1,book.charges());
             assertTrue(game.reading(seat).key(true).endsWith("scrollofpassage"));
             assertFalse(step(game,BOOK_CHOOSE,1,null));
-            assertTrue(ScrollOfTeleportation.safeForParty());
+            assertEquals(1,game.proposedPassage());
+            assertTrue(game.act(game.player(1-seat),game.turn(),PASSAGE_DECLINE,1,null));
+            assertTrue(ScrollOfTeleportation.safeForParty(game.hero(seat)));
             assertTrue(step(game,BOOK_CHOOSE,0,null));
             assertNull(game.reading(seat));
             assertEquals(2,Dungeon.depth);
@@ -88,7 +92,7 @@ public final class SpellbookChoiceMatrix extends HeadlessDungeon {
         }
     }
 
-    // Negative release gate. Do not call this a successful production READ.
+    // The old 578 deadlock has its original before-images in Reading29Writer.
     private static void blockedChoice(int seat, int seed) throws Exception {
         Bundle snapshot;
         try (CoopSession game=CoopSession.open(578,11,HeroClass.WARRIOR)) {
@@ -96,21 +100,21 @@ public final class SpellbookChoiceMatrix extends HeadlessDungeon {
             CoopMageTest.encounter(game,seat);
             UnstableSpellbook book=draw(game,seat,ScrollOfTeleportation.class,seed);
             assertEquals(1,book.charges());
-            assertFalse(ScrollOfTeleportation.safeForParty());
+            assertTrue(ScrollOfTeleportation.safeForParty(game.hero(seat)));
             snapshot=game.checkpoint();
         }
         try (CoopSession game=CoopSession.restore(snapshot)) {
             long turn=game.turn();
             CoopReading choice=game.reading(seat);
             assertTrue(choice.key(true).endsWith("scrollofpassage"));
-            assertFalse(step(game,BOOK_CHOOSE,0,null));
-            assertFalse(step(game,BOOK_CHOOSE,1,null));
             assertFalse(step(game,SCROLL_CANCEL,0,null));
             assertFalse(step(game,WAIT,0,null));
-            assertEquals(turn,game.turn());
-            assertSame(choice,game.reading(seat));
+            assertTrue(step(game,BOOK_CHOOSE,0,null));
+            assertTrue(game.turn()>turn);
+            assertNull(game.reading(seat));
             assertEquals(1,game.hero(seat).belongings.getItem(UnstableSpellbook.class).charges());
-            System.out.printf("PRODUCTION_BLOCKER seat=%d seed=578 noLegalChoice=true retainedDraw=true remainingCharge=1%n",seat);
+            assertTrue(step(game,WAIT,0,null));
+            System.out.printf("RESOLVED seat=%d seed=578 retainedDraw=true remainingCharge=1%n",seat);
         }
     }
 
@@ -132,17 +136,18 @@ public final class SpellbookChoiceMatrix extends HeadlessDungeon {
             UnstableSpellbook book=h.belongings.getItem(UnstableSpellbook.class);
             assertEquals(id,game.ownership.identity(book));
             Class<?> effect=option==0 ? type : ExoticScroll.regToExo.get(type);
-            boolean enabled=effect!=ScrollOfPassage.class;
             String before=game.reading(seat).key(option==1);
             assertTrue(before.endsWith(effect.getSimpleName().toLowerCase(Locale.ROOT)));
             assertFalse(ProjectionChecks.decodedSeat(game,1-seat).source.rows.containsKey("scrollalt"));
-            assertEquals(enabled,step(game,BOOK_CHOOSE,option,null));
-            if (!enabled) {
+            assertTrue(step(game,BOOK_CHOOSE,option,null));
+            if (effect==ScrollOfPassage.class) {
                 assertEquals(1,book.charges());
-                assertEquals(before,game.reading(seat).key(true));
-                System.out.printf("RESTRICTED seat=%d effect=%s draw-preserved%n",seat,effect.getSimpleName());
-                return;
+                assertEquals(1,game.proposedPassage());
+                assertTrue(game.act(game.player(1-seat),game.turn(),PASSAGE_ACCEPT,1,null));
+                assertEquals(1,Dungeon.depth);
+                assertFalse(game.stairs.hasParkedFloor());
             }
+            boolean cancelled=game.reading(seat)!=null && !game.reading(seat).aiming();
             if (effect==ScrollOfIdentify.class || effect==ScrollOfRemoveCurse.class) {
                 assertEquals("ANONYMOUS",game.reading(seat).phase());
                 assertTrue(step(game,SCROLL_CANCEL,0,null));
@@ -156,12 +161,12 @@ public final class SpellbookChoiceMatrix extends HeadlessDungeon {
             assertTrue(book.charges()<=1-option);
             assertNull(h.belongings.getItem(Scroll.class));
             assertNotNull(game.checkpoint());
-            System.out.printf("PASS seat=%d seed=%d effect=%s option=%d charges=%d%n",
+            System.out.printf((cancelled ? "TARGET_CANCEL" : "EFFECT")+" seat=%d seed=%d effect=%s option=%d charges=%d%n",
                     seat,seed,effect.getSimpleName(),option,book.charges());
         }
     }
 
-    private static void unsafeFloor(int seat) {
+    private static void previouslyRejectedFloor(int seat) {
         try (CoopSession game=CoopSession.open(578,11,HeroClass.WARRIOR)) {
             game.join(22,HeroClass.WARRIOR);
             CoopReadingTest.stage(game,seat,"readingtele"+seat);
@@ -170,13 +175,12 @@ public final class SpellbookChoiceMatrix extends HeadlessDungeon {
             long turn=game.turn();
             Scroll page=h.belongings.getItem(ScrollOfTeleportation.class);
             assertNotNull(page);
-            assertFalse(ScrollOfTeleportation.safeForParty());
-            assertFalse(step(game,READ_SCROLL,0,page));
-            assertEquals(origin,h.pos);
-            assertEquals(turn,game.turn());
-            assertSame(page,h.belongings.getItem(ScrollOfTeleportation.class));
-            assertEquals(1,page.quantity());
-            System.out.println("UNSAFE_FLOOR seed=578 seat="+seat+" stayed, retained scroll and turn");
+            assertTrue(ScrollOfTeleportation.safeForParty(game.hero(seat)));
+            assertTrue(step(game,READ_SCROLL,0,page));
+            assertNotEquals(origin,h.pos);
+            assertTrue(game.turn()>turn);
+            assertNull(h.belongings.getItem(ScrollOfTeleportation.class));
+            System.out.println("NATIVE_DRAW seed=578 seat="+seat+" moved, consumed scroll and time");
         }
     }
 
@@ -185,8 +189,8 @@ public final class SpellbookChoiceMatrix extends HeadlessDungeon {
         test.temporary.create();
         test.startBackend();
         try {
-            unsafeFloor(0);
-            unsafeFloor(1);
+            previouslyRejectedFloor(0);
+            previouslyRejectedFloor(1);
             Map<Class<? extends Scroll>,Integer> seeds=new LinkedHashMap<>();
             try (CoopSession game=room(0)) {
                 for (int seed=0;seed<512;seed++) {

@@ -24,6 +24,66 @@ public final class CoopReading {
     private final Class<? extends Scroll> type;
     private final Phase phase;
     private final long consumed;
+    private long proposal;
+    private boolean declined;
+
+    boolean pendingPassage() { return proposal > 0 && !declined; }
+    int destination() { return ScrollOfPassage.destination(Dungeon.depth); }
+    boolean teleportChoice() { return choosing() && type == ScrollOfTeleportation.class; }
+
+    boolean propose(CoopSession game, Hero hero, long actionId) {
+        if (actionId <= 0 || proposal != 0 || !teleportChoice() || !offersExotic(game, hero)
+                || !game.stairs.canReturn(destination())) return false;
+        proposal = actionId;
+        game.stairs.cancel();
+        return true;
+    }
+
+    void decline() { declined = true; }
+
+    void completePassage(CoopSession game, Hero reader) {
+        UnstableSpellbook book = (UnstableSpellbook)owned(game, reader, source);
+        Scroll effect = book.empower(new ScrollOfTeleportation());
+        book.checkForArtifactProc(reader, effect);
+        effect.finishReading(reader);
+        Talent.onArtifactUsed(reader);
+        game.stairs.returnToEntrance(game.activeSeat(), destination());
+    }
+
+    // Only an isolated trial may settle a paid draw that cannot possibly be cast.
+    public boolean exhausted(CoopSession game, Hero hero) {
+        return game.bookTrial() && choosing() && !pendingPassage() && !supported(hero, false)
+                && !(offersExotic(game, hero) && supported(hero, true));
+    }
+
+    void finishBlocked(Hero hero) {
+        Scroll effect = Reflection.newInstance(type);
+        anonymous(effect);
+        effect.finishReading(hero);
+        Talent.onArtifactUsed(hero);
+    }
+
+    void savePassage(Bundle state) {
+        if (proposal == 0) return;
+        Bundle vote = new Bundle();
+        vote.put("action", proposal);
+        vote.put("from", Dungeon.depth);
+        vote.put("branch", Dungeon.branch);
+        vote.put("destination", destination());
+        vote.put("declined", declined);
+        state.put("passage", vote);
+        state.put("schema", 30);
+    }
+
+    void restorePassage(CoopSession game, Hero hero, Bundle vote) {
+        if (!game.bookTrial() || !teleportChoice() || !offersExotic(game,hero)
+                || vote.getLong("action") <= 0 || vote.getInt("from") != Dungeon.depth
+                || !vote.contains("branch") || vote.getInt("branch") != 0 || Dungeon.branch != 0
+                || vote.getInt("destination") != destination() || !vote.contains("declined"))
+            throw new IllegalArgumentException("Invalid Passage vote");
+        proposal = vote.getLong("action");
+        declined = vote.getBoolean("declined");
+    }
 
     private CoopReading(Hero hero, long source, Class<? extends Scroll> type, Phase phase, long consumed) {
         this.reader = hero.id();
@@ -61,7 +121,7 @@ public final class CoopReading {
     }
 
     private static boolean safeTargets(Hero hero, Class<?> type) {
-        if (type == ScrollOfTeleportation.class) return ScrollOfTeleportation.safeForParty();
+        if (type == ScrollOfTeleportation.class) return ScrollOfTeleportation.safeForParty(hero);
         if (type == ScrollOfMirrorImage.class) return ScrollOfMirrorImage.supportsImages(hero);
         if (type == ScrollOfRetribution.class || type == ScrollOfPsionicBlast.class) {
             // The native blast hits every visible Mob. Never silently drop a friendly target.
@@ -150,6 +210,8 @@ public final class CoopReading {
     public boolean accepts(CoopSession game, Hero hero, Item target) {
         if (aiming() || reader != hero.id() || phase == Phase.CHOICE || target == null
                 || game.ownership.owner(target) != game.playerOf(hero) || !hero.belongings.contains(target)) return false;
+        if (type == ScrollOfTransmutation.class)
+            return CoopTransmutation.accepts(hero, target, phase == Phase.KNOWN && source == game.ownership.identity(target));
         return type == ScrollOfRemoveCurse.class ? ScrollOfRemoveCurse.uncursable(hero, target) : !target.isIdentified();
     }
 
@@ -176,6 +238,10 @@ public final class CoopReading {
         if (!accepts(game, hero, target)) return false;
         Scroll scroll = takePage(game,hero);
         if (scroll == null) return false;
+        if (type == ScrollOfTransmutation.class) {
+            CoopTransmutation.apply(game, hero, target, scroll);
+            return true;
+        }
         if (type == ScrollOfRemoveCurse.class) {
             ScrollOfRemoveCurse.uncurse(hero, target);
             ScrollOfRemoveCurse.removeDegrade(hero);
@@ -217,6 +283,8 @@ public final class CoopReading {
     }
 
     public boolean supported(Hero hero, boolean exotic) {
+        if (pendingPassage()) return false;
+        if (exotic && teleportChoice()) return !declined && Dungeon.coop.stairs.canReturn(destination());
         Class<?> effect = exotic ? ExoticScroll.regToExo.get(type) : type;
         return effect == ScrollOfSirensSong.class || inventory(effect) || instant(effect) && safeTargets(hero, effect);
     }
@@ -256,9 +324,13 @@ public final class CoopReading {
         for (Class<?> cls : DRAWS) if (cls.getSimpleName().equals(data.getString("type"))) type = cls.asSubclass(Scroll.class);
         if (phase != Phase.CHOICE && ScrollOfSirensSong.class.getSimpleName().equals(data.getString("type")))
             type = ScrollOfSirensSong.class;
+        // Transmutation is never a book outcome, even in an isolated trial.
+        if ((phase == Phase.KNOWN || phase == Phase.CONSUMED)
+                && ScrollOfTransmutation.class.getSimpleName().equals(data.getString("type")))
+            type = ScrollOfTransmutation.class;
         if (hero == null || hero.id() != data.getInt("reader") || source <= 0 || source > ceiling || type == null
                 || !data.contains("consumed") || consumed < 0 || consumed > ceiling || (phase == Phase.CONSUMED) != (consumed > 0)
-                || phase != Phase.CHOICE && type != ScrollOfSirensSong.class && !inventory(type))
+                || phase != Phase.CHOICE && type != ScrollOfSirensSong.class && type != ScrollOfTransmutation.class && !inventory(type))
             throw new IllegalArgumentException("Invalid pending reader");
         CoopReading result = new CoopReading(hero, source, type, phase, consumed);
         Item item = result.owned(game, hero, source);

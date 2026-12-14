@@ -126,6 +126,8 @@ final class SeatProjection {
         rows.put("clock",Float.toString(Statistics.duration+com.shatteredpixel.shatteredpixeldungeon.actors.Actor.now()));
         rows.put("turn",Long.toString(game.turn()));
         rows.put("active",Integer.toString(playing ? game.activeSeat() : -1));
+        if (playing && game.proposedPassage()!=0)
+            rows.put("passage",Integer.toString(game.proposedPassage()));
         witnessedDeath = null;
         if (playing || status.equals("RECONNECTING")) {
             Hero hero = game.hero(seat);
@@ -489,9 +491,10 @@ final class SeatProjection {
                             rows.put("songtarget"+mob.pos,"1");
                     }
                 }
+                if (scroll.phase().equals("CHOICE") && scroll.supported(hero, false)) rows.put("scrollregular", "1");
+                if (scroll.exhausted(game, hero)) rows.put("scrollblocked", "1");
                 if (scroll.offersExotic(game, hero)) {
                     rows.put("scrollalt", scroll.key(true));
-                    if (scroll.supported(hero, false)) rows.put("scrollregular", "1");
                     if (scroll.supported(hero, true)) rows.put("scrollempowered", "1");
                 }
             }

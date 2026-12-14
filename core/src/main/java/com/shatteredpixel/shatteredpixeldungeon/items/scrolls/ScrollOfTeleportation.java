@@ -31,6 +31,9 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.effects.Speck;
 import com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel;
+import com.shatteredpixel.shatteredpixeldungeon.levels.traps.GatewayTrap;
+import com.shatteredpixel.shatteredpixeldungeon.levels.traps.TeleportationTrap;
+import com.shatteredpixel.shatteredpixeldungeon.plants.Fadeleaf;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.Room;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.quest.vault.treasure.VaultTreasureRoom;
@@ -69,13 +72,32 @@ public class ScrollOfTeleportation extends Scroll {
 		identify();
 	}
 
-	// Refuse before rolling rather than filtering the original candidates or retrying a roll.
-	public static boolean safeForParty() {
-		for (int cell = 0; cell < Dungeon.level.length(); cell++) {
-			if (Dungeon.level.passable[cell] && Actor.findChar(cell) == null
-					&& !com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(cell)) return false;
+	// Inspect all possible final cells without rolling or changing their weights.
+	public static boolean safeForParty(Hero hero) {
+		for (int pos : possibleLandings(hero)) {
+			if (!com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(pos)) return false;
+			// A second relocation has different candidates after the first move. A Warden
+			// might even change floors. No consent or preflight for that second jump yet.
+			if (Dungeon.level.plants.get(pos) instanceof Fadeleaf) return false;
+			var trap = Dungeon.level.traps.get(pos);
+			if ((trap instanceof TeleportationTrap || trap instanceof GatewayTrap) && trap.active) return false;
 		}
 		return true;
+	}
+
+	static ArrayList<Integer> possibleLandings(Hero hero) {
+		if (!(Dungeon.level instanceof RegularLevel) || Dungeon.level.locked) {
+			if (Char.hasProp(hero, Char.Property.IMMOVABLE)) return new ArrayList<>();
+			return pathableCandidates(hero, true);
+		}
+		RegularLevel level = (RegularLevel) Dungeon.level;
+		ArrayList<Integer> cells = unseenCandidates(level, hero);
+		if (cells.isEmpty()) {
+			if (Char.hasProp(hero, Char.Property.IMMOVABLE) || hero.isImmune(ScrollOfTeleportation.class)) return cells;
+			return level.possibleRespawns(hero);
+		}
+		for (int i = 0; i < cells.size(); i++) cells.set(i, new Landing(level, cells.get(i)).pos);
+		return cells;
 	}
 
 	private static boolean visited(Char ch, int cell) {
@@ -163,6 +185,35 @@ public class ScrollOfTeleportation extends Scroll {
 		}
 		
 		RegularLevel level = (RegularLevel) Dungeon.level;
+		ArrayList<Integer> candidates = unseenCandidates(level, hero);
+		if (candidates.isEmpty()){
+			return teleportChar( hero );
+		} else {
+			Landing destination = new Landing(level, Random.element(candidates));
+			int pos = destination.pos;
+			int doorPos = destination.doorPos;
+			GLog.i( Messages.get(ScrollOfTeleportation.class, "tele") );
+			appear( hero, pos );
+			if (Dungeon.coop == null) Dungeon.level.occupyCell( hero );
+			Buff.detach(hero, Roots.class);
+			if (destination.secretDoor && level.map[doorPos] == Terrain.SECRET_DOOR){
+				Sample.INSTANCE.play( Assets.Sounds.SECRET );
+				int oldValue = Dungeon.level.map[doorPos];
+				if (Dungeon.coop == null) GameScene.discoverTile( doorPos, oldValue );
+				Dungeon.level.discover( doorPos );
+				if (Dungeon.coop == null) ScrollOfMagicMapping.discover( doorPos );
+				else Dungeon.coop.knowledge(hero).reveal(level, doorPos);
+			}
+			if (Dungeon.coop == null) {
+				Dungeon.observe();
+				GameScene.updateFog();
+			}
+			return true;
+		}
+
+	}
+
+	private static ArrayList<Integer> unseenCandidates(RegularLevel level, Hero hero) {
 		ArrayList<Integer> candidates = new ArrayList<>();
 		
 		for (Room r : level.rooms()){
@@ -189,13 +240,15 @@ public class ScrollOfTeleportation extends Scroll {
 				}
 			}
 		}
-		
-		if (candidates.isEmpty()){
-			return teleportChar( hero );
-		} else {
-			int pos = Random.element(candidates);
-			boolean secretDoor = false;
-			int doorPos = -1;
+		return candidates;
+	}
+
+	private static final class Landing {
+		int pos, doorPos = -1;
+		boolean secretDoor;
+
+		Landing(RegularLevel level, int pos) {
+			this.pos = pos;
 			Room room = level.room(pos);
 			if (room instanceof SpecialRoom || room instanceof VaultTreasureRoom){
 				Room.Door entrance = null;
@@ -208,31 +261,13 @@ public class ScrollOfTeleportation extends Scroll {
 								&& level.passable[doorPos + i]
 								&& Actor.findChar(doorPos + i) == null){
 							secretDoor = room instanceof SecretRoom;
-							pos = doorPos + i;
+							this.pos = doorPos + i;
 							break;
 						}
 					}
 				}
 			}
-			GLog.i( Messages.get(ScrollOfTeleportation.class, "tele") );
-			appear( hero, pos );
-			if (Dungeon.coop == null) Dungeon.level.occupyCell( hero );
-			Buff.detach(hero, Roots.class);
-			if (secretDoor && level.map[doorPos] == Terrain.SECRET_DOOR){
-				Sample.INSTANCE.play( Assets.Sounds.SECRET );
-				int oldValue = Dungeon.level.map[doorPos];
-				if (Dungeon.coop == null) GameScene.discoverTile( doorPos, oldValue );
-				Dungeon.level.discover( doorPos );
-				if (Dungeon.coop == null) ScrollOfMagicMapping.discover( doorPos );
-				else Dungeon.coop.knowledge(hero).reveal(level, doorPos);
-			}
-			if (Dungeon.coop == null) {
-				Dungeon.observe();
-				GameScene.updateFog();
-			}
-			return true;
 		}
-		
 	}
 
 	//teleports to a random pathable location on the floor
@@ -244,6 +279,33 @@ public class ScrollOfTeleportation extends Scroll {
 			return false;
 		}
 
+		ArrayList<Integer> cells = pathableCandidates(ch, preferNotSeen);
+		if (cells.isEmpty()) {
+			GLog.w( Messages.get(ScrollOfTeleportation.class, "no_tele") );
+			return false;
+		}
+
+		int pos = Random.element(cells);
+		appear( ch, pos );
+		if (Dungeon.coop == null) Dungeon.level.occupyCell( ch );
+
+		Buff.detach(ch, Roots.class);
+
+		if (Dungeon.coop != null && ch instanceof Hero) {
+			((Hero)ch).interrupt();
+		} else if (ch == Dungeon.hero) {
+			GLog.i( Messages.get(ScrollOfTeleportation.class, "tele") );
+
+			Dungeon.observe();
+			GameScene.updateFog();
+			Dungeon.hero.interrupt();
+		}
+
+		return true;
+
+	}
+
+	private static ArrayList<Integer> pathableCandidates(Char ch, boolean preferNotSeen) {
 		ArrayList<Integer> visibleValid = new ArrayList<>();
 		ArrayList<Integer> notVisibleValid = new ArrayList<>();
 		ArrayList<Integer> notSeenValid = new ArrayList<>();
@@ -269,37 +331,8 @@ public class ScrollOfTeleportation extends Scroll {
 				}
 			}
 		}
-
-		int pos;
-
-		if (!notSeenValid.isEmpty()){
-			pos = Random.element(notSeenValid);
-		} else if (!notVisibleValid.isEmpty()){
-			pos = Random.element(notVisibleValid);
-		} else if (!visibleValid.isEmpty()){
-			pos = Random.element(visibleValid);
-		} else {
-			GLog.w( Messages.get(ScrollOfTeleportation.class, "no_tele") );
-			return false;
-		}
-
-		appear( ch, pos );
-		if (Dungeon.coop == null) Dungeon.level.occupyCell( ch );
-
-		Buff.detach(ch, Roots.class);
-
-		if (Dungeon.coop != null && ch instanceof Hero) {
-			((Hero)ch).interrupt();
-		} else if (ch == Dungeon.hero) {
-			GLog.i( Messages.get(ScrollOfTeleportation.class, "tele") );
-
-			Dungeon.observe();
-			GameScene.updateFog();
-			Dungeon.hero.interrupt();
-		}
-
-		return true;
-
+		if (!notSeenValid.isEmpty()) return notSeenValid;
+		return notVisibleValid.isEmpty() ? visibleValid : notVisibleValid;
 	}
 
 	public static void appear( Char ch, int pos ) {

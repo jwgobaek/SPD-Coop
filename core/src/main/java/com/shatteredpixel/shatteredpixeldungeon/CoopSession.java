@@ -244,6 +244,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfEnchantment;
 import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfDeepSleep;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTerror;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRemoveCurse;
+import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTransmutation;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.MirrorImage;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.PrismaticImage;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ScrollOfDread;
@@ -261,7 +262,7 @@ import com.watabou.utils.Random;
 /** A first-floor engine session. All commands and actor steps run on its creating thread. */
 public final class CoopSession implements AutoCloseable {
 
-    public enum Action { SCROLL_AIM, SCROLL_TARGET, SCROLL_CANCEL, BOOK_READ, BOOK_CHOOSE, TIME_STASIS, BOOK_ADD, CHAIN_CAST, ROOT_AIM, ROSE_SUMMON, ROSE_DIRECT, ROSE_WEAPON, ROSE_ARMOR, ROSE_RETURN_WEAPON, ROSE_RETURN_ARMOR, FEED_SEED, ROOT_SELF, SCRY, STORE_FOOD, SNACK, PRICK, DETECT_MAGIC, GUESS_ITEM, AUGMENT_GEAR, BREW_EXOTIC, BREW_ENCHANTMENT, BREW_SEEDS, LIFE_LINK, BEAMING_RAY, DIVINE_INTERVENTION, JUDGEMENT, FLASH, READ_SCROLL, ENCHANT_TARGET, ENCHANT_CHOOSE, ENCHANT_CANCEL, TRINITY_MIND, TRINITY_SPIRIT, RECALL_INSCRIPTION, MIND_FORM, SPIRIT_FORM, BODY_FORM, HOLY_INTUITION, BLESS, DETACH_SEAL, AFFIX_SEAL, KEEP_ARMOR_GLYPH, TRANSFER_SEAL_GLYPH, READ_RECHARGING, EQUIP_SECOND, SWAP_WEAPONS, MONK_FLURRY, MONK_DASH, MONK_DRAGONKICK, MONK_MEDITATE, MONK_FOCUS, RADIANCE, SMITE, ASSASSINATE, FREERUN, DIVINE_SENSE, SUNRAY, SHIELD_OF_LIGHT, GUIDING_LIGHT, HOLY_WEAPON, HOLY_WARD, WEAPON_ABILITY, IMBUE, CLOAK, USE_CROWN, CLAIM_ARMOR, ARMOR_ABILITY, CLOBBER, SLAM, PARRY, CRUSH, FURY, BERSERK, SNIPER_SHOT, USE_MASK, CLAIM_SUBCLASS, INVEST_TALENT, VAULT_RECALL, VAULT_INTERACT, VAULT_REWARD, ACCEPT_IMP, SMITH_PICK, SMITH_CASH, SMITH_HARDEN, SMITH_UPGRADE, SMITH_REFORGE, SMITH_ORDER, SMITH_CLAIM, MINE, ACCEPT_BLACKSMITH, ACCEPT_WANDMAKER, WAND_FIRST, WAND_SECOND, BUY, SELL, SELL_ONE, BUYBACK, THROW, UPGRADE, IDENTIFY, WAIT, MOVE, ATTACK, PICK_UP, EAT, EQUIP, DROP, UNEQUIP, REVIVE, ZAP, SEARCH, CONSENT, CANCEL_TRAVEL, TRAVEL, ACCEPT_GHOST, GHOST_WEAPON, GHOST_ARMOR, SHATTER, OPEN, UNLOCK, GREET, DRINK, SHOOT, CLEANSE, HOLY_LANCE, ENCHANT_BOW, LAY_ON_HANDS, AURA_OF_PROTECTION, ALLY_WARP, MNEMONIC_PRAYER, HALLOWED_GROUND, WALL_OF_LIGHT, STASIS, READ_LULLABY, BREW_RUNESTONES;
+    public enum Action { PASSAGE_ACCEPT, PASSAGE_DECLINE, PASSAGE_WITHDRAW, BOOK_FINISH, SCROLL_AIM, SCROLL_TARGET, SCROLL_CANCEL, BOOK_READ, BOOK_CHOOSE, TIME_STASIS, BOOK_ADD, CHAIN_CAST, ROOT_AIM, ROSE_SUMMON, ROSE_DIRECT, ROSE_WEAPON, ROSE_ARMOR, ROSE_RETURN_WEAPON, ROSE_RETURN_ARMOR, FEED_SEED, ROOT_SELF, SCRY, STORE_FOOD, SNACK, PRICK, DETECT_MAGIC, GUESS_ITEM, AUGMENT_GEAR, BREW_EXOTIC, BREW_ENCHANTMENT, BREW_SEEDS, LIFE_LINK, BEAMING_RAY, DIVINE_INTERVENTION, JUDGEMENT, FLASH, READ_SCROLL, ENCHANT_TARGET, ENCHANT_CHOOSE, ENCHANT_CANCEL, TRINITY_MIND, TRINITY_SPIRIT, RECALL_INSCRIPTION, MIND_FORM, SPIRIT_FORM, BODY_FORM, HOLY_INTUITION, BLESS, DETACH_SEAL, AFFIX_SEAL, KEEP_ARMOR_GLYPH, TRANSFER_SEAL_GLYPH, READ_RECHARGING, EQUIP_SECOND, SWAP_WEAPONS, MONK_FLURRY, MONK_DASH, MONK_DRAGONKICK, MONK_MEDITATE, MONK_FOCUS, RADIANCE, SMITE, ASSASSINATE, FREERUN, DIVINE_SENSE, SUNRAY, SHIELD_OF_LIGHT, GUIDING_LIGHT, HOLY_WEAPON, HOLY_WARD, WEAPON_ABILITY, IMBUE, CLOAK, USE_CROWN, CLAIM_ARMOR, ARMOR_ABILITY, CLOBBER, SLAM, PARRY, CRUSH, FURY, BERSERK, SNIPER_SHOT, USE_MASK, CLAIM_SUBCLASS, INVEST_TALENT, VAULT_RECALL, VAULT_INTERACT, VAULT_REWARD, ACCEPT_IMP, SMITH_PICK, SMITH_CASH, SMITH_HARDEN, SMITH_UPGRADE, SMITH_REFORGE, SMITH_ORDER, SMITH_CLAIM, MINE, ACCEPT_BLACKSMITH, ACCEPT_WANDMAKER, WAND_FIRST, WAND_SECOND, BUY, SELL, SELL_ONE, BUYBACK, THROW, UPGRADE, IDENTIFY, WAIT, MOVE, ATTACK, PICK_UP, EAT, EQUIP, DROP, UNEQUIP, REVIVE, ZAP, SEARCH, CONSENT, CANCEL_TRAVEL, TRAVEL, ACCEPT_GHOST, GHOST_WEAPON, GHOST_ARMOR, SHATTER, OPEN, UNLOCK, GREET, DRINK, SHOOT, CLEANSE, HOLY_LANCE, ENCHANT_BOW, LAY_ON_HANDS, AURA_OF_PROTECTION, ALLY_WARP, MNEMONIC_PRAYER, HALLOWED_GROUND, WALL_OF_LIGHT, STASIS, READ_LULLABY, BREW_RUNESTONES;
         public boolean requiresItem() {
             return this==SCROLL_TARGET || this==BOOK_READ || this==TIME_STASIS || this==BOOK_ADD || this==CHAIN_CAST || this==ROOT_AIM || this==ROSE_SUMMON || this==ROSE_DIRECT || this==ROSE_WEAPON || this==ROSE_ARMOR || this==ROSE_RETURN_WEAPON || this==ROSE_RETURN_ARMOR || this==FEED_SEED || this==ROOT_SELF || this==SCRY || this==STORE_FOOD || this==SNACK || this==PRICK || this==DETECT_MAGIC || this==GUESS_ITEM || this==AUGMENT_GEAR || this==BREW_EXOTIC || this==BREW_ENCHANTMENT || this==BREW_SEEDS || this==BREW_RUNESTONES || this==STASIS || this==LIFE_LINK || this==BEAMING_RAY || this==DIVINE_INTERVENTION || this==JUDGEMENT || this==FLASH || this==READ_SCROLL || this==ENCHANT_TARGET || this==HALLOWED_GROUND || this==WALL_OF_LIGHT || this==MNEMONIC_PRAYER || this==LAY_ON_HANDS || this==AURA_OF_PROTECTION || this==ENCHANT_BOW || this==HOLY_LANCE || this==CLEANSE || this==READ_RECHARGING || this==READ_LULLABY || this==TRINITY_MIND || this==TRINITY_SPIRIT || this==RECALL_INSCRIPTION || this==MIND_FORM || this==SPIRIT_FORM || this==BODY_FORM || this==HOLY_INTUITION || this==BLESS || this==DETACH_SEAL || this==AFFIX_SEAL || this==KEEP_ARMOR_GLYPH || this==TRANSFER_SEAL_GLYPH || this==EQUIP_SECOND || this==RADIANCE || this==SMITE || this==DIVINE_SENSE || this==SUNRAY || this==SHIELD_OF_LIGHT || this==GUIDING_LIGHT || this==HOLY_WEAPON || this==HOLY_WARD || this==WEAPON_ABILITY || this==IMBUE || this==CLOAK || this==USE_CROWN || this==ARMOR_ABILITY || this==USE_MASK || this==VAULT_RECALL || this==VAULT_REWARD || this==SMITH_HARDEN || this==SMITH_UPGRADE || this==SMITH_REFORGE || this==BUY || this==SELL || this==SELL_ONE || this==BUYBACK || this == THROW || this == UPGRADE || this == IDENTIFY || this == PICK_UP || this == EAT || this == EQUIP || this == DROP || this == UNEQUIP || this == ZAP || this == SHATTER || this == DRINK || this == SHOOT;
         }
@@ -272,6 +273,9 @@ public final class CoopSession implements AutoCloseable {
     private boolean bookTrial;
     void beginBookTrial() { checkExecutor(); bookTrial = true; }
     public boolean bookTrial() { return bookTrial; }
+    public int proposedPassage() {
+        return reading != null && reading.pendingPassage() ? reading.destination() : 0;
+    }
     public CoopReading reading(int seat) { return seat == activeSeat ? reading : null; }
 
     private final CoopEnchantScroll[] enchantScroll = new CoopEnchantScroll[2];
@@ -522,7 +526,10 @@ public final class CoopSession implements AutoCloseable {
 
     private static int innerReadingSchema(Bundle state) {
         int schema = state.getInt("schema");
-        if (schema != 29) {
+        if ((schema == 30) != state.contains("passage")
+                || schema == 30 && (!state.contains("reading") || !state.getBoolean("book_trial")))
+            throw new IllegalArgumentException("Invalid Passage envelope");
+        if (schema != 29 && schema != 30) {
             if (state.contains("reading") || state.contains("reading_schema") || state.contains("book_trial"))
                 throw new IllegalArgumentException("Unexpected reading state");
             return schema;
@@ -1208,7 +1215,7 @@ public final class CoopSession implements AutoCloseable {
     }
 
     public static boolean readsWithGenericAction(Item item) {
-        return item instanceof ScrollOfRemoveCurse || item instanceof ScrollOfSirensSong || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ScrollOfEnchantment
+        return item instanceof ScrollOfRemoveCurse || item instanceof ScrollOfTransmutation || item instanceof ScrollOfSirensSong || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ScrollOfEnchantment
                 || item instanceof Scroll && CoopReading.instant(item.getClass())
                 && !(item instanceof ScrollOfLullaby || item instanceof ScrollOfRecharging);
     }
@@ -1306,20 +1313,36 @@ public final class CoopSession implements AutoCloseable {
 
     public boolean act(long player, long offeredTurn, Action action, int cell, Item item, Item[] materials) {
         checkExecutor();
+        return act(player, offeredTurn, action, cell, item, materials, offeredTurn);
+    }
+
+    /** The durable LAN transaction passes its authenticated Action ID for a Passage proposal. */
+    public boolean act(long player, long offeredTurn, Action action, int cell, Item item, Item[] materials, long actionId) {
+        checkExecutor();
         if (materials != null && action != Action.BREW_SEEDS) return false;
         restoredAfterTravel=false;
         if (awaitingEnding() || ending==Ending.ASCENT_READY && action!=Action.TRAVEL) return false;
         destinationBlocker=null;
-        if (activeSeat < 0 || lives[activeSeat] != Life.ALIVE || players[activeSeat] != player || offeredTurn != turn || action == null) return false;
+        boolean voting = action == Action.PASSAGE_ACCEPT || action == Action.PASSAGE_DECLINE;
+        if (activeSeat < 0 || lives[activeSeat] != Life.ALIVE || players[voting ? 1-activeSeat : activeSeat] != player
+                || offeredTurn != turn || action == null) return false;
+        if (voting || action == Action.PASSAGE_WITHDRAW) {
+            if (!bookTrial || proposedPassage() == 0 || cell != proposedPassage() || item != null) return false;
+            if (action != Action.PASSAGE_ACCEPT) {
+                reading.decline();
+                return true;
+            }
+            if (!reading.offersExotic(this, heroes[activeSeat]) || !stairs.canReturn(cell)) return false;
+        } else if (proposedPassage() != 0) return false;
         if (action.requiresItem() && (item == null || !ownership.allowed(item, player))) return false;
         Hero hero = heroes[activeSeat];
         Level level = Dungeon.level;
         if (reading != null && action != Action.SCROLL_AIM && action != Action.SCROLL_TARGET && action != Action.SCROLL_CANCEL
-                && action != Action.BOOK_CHOOSE) return false;
+                && action != Action.BOOK_CHOOSE && action != Action.BOOK_FINISH && !voting) return false;
         CoopEnchantScroll pending = enchantScroll[activeSeat];
         if (pending != null && action != Action.ENCHANT_TARGET && action != Action.ENCHANT_CHOOSE && action != Action.ENCHANT_CANCEL) return false;
         if (stairs.warpPending() && action!=Action.TRAVEL) return false;
-        Bundle before=null;
+        Bundle before=voting ? checkpoint() : null;
         if(action==Action.TRAVEL || action==Action.VAULT_REWARD) {
             if(cell<0 || cell!=stairs.stair() || !stairs.agreed()) return false;
             before=checkpoint();
@@ -1988,9 +2011,19 @@ public final class CoopSession implements AutoCloseable {
                     reading = reading.choose(this, hero, false);
                     if (reading != null) return true;
                     break;
+                case PASSAGE_ACCEPT:
+                    reading.completePassage(this, hero);
+                    reading = null;
+                    break;
+                case BOOK_FINISH:
+                    if (reading == null || cell != 0 || !reading.exhausted(this, hero)) return false;
+                    reading.finishBlocked(hero);
+                    reading = null;
+                    break;
                 case BOOK_CHOOSE:
-                    if (reading == null || !reading.choosing() || cell < 0 || cell > 1
-                            || !reading.offersExotic(this, hero) || !reading.supported(hero, cell == 1)) return false;
+                    if (!bookTrial || reading == null || !reading.choosing() || cell < 0 || cell > 1) return false;
+                    if (cell == 1 && reading.teleportChoice()) return reading.propose(this,hero,actionId);
+                    if (cell == 1 && !reading.offersExotic(this, hero) || !reading.supported(hero, cell == 1)) return false;
                     reading = reading.choose(this, hero, cell == 1);
                     if (reading != null) return true;
                     break;
@@ -2009,7 +2042,7 @@ public final class CoopSession implements AutoCloseable {
                     reading = null;
                     break;
                 case READ_SCROLL:
-                    if (item instanceof ScrollOfRemoveCurse || item instanceof ScrollOfSirensSong || item instanceof ScrollOfIdentify && !((Scroll)item).isKnown()) {
+                    if (item instanceof ScrollOfRemoveCurse || item instanceof ScrollOfTransmutation || item instanceof ScrollOfSirensSong || item instanceof ScrollOfIdentify && !((Scroll)item).isKnown()) {
                         if (cell != 0 || ownership.owner(item) != player || !hero.belongings.backpack.contains(item)
                                 || !CoopReading.readable(hero, item)) return false;
                         reading = CoopReading.begin(this, hero, (Scroll)item);
@@ -2403,7 +2436,10 @@ public final class CoopSession implements AutoCloseable {
         if (reading != null || bookTrial) {
             b.put("reading_schema", b.getInt("schema"));
             b.put("schema", 29);
-            if (reading != null) b.put("reading", reading.save());
+            if (reading != null) {
+                b.put("reading", reading.save());
+                reading.savePassage(b);
+            }
             if (bookTrial) b.put("book_trial", true);
         }
         b.put("world",Dungeon.worldState());
@@ -2850,6 +2886,10 @@ public final class CoopSession implements AutoCloseable {
         }
         Random.restoreWorld(b.getLongArray("random"));
         stairs.restoreWarp(b);
+        if (b.contains("passage")) {
+            if (stairs.warpPending()) throw new IllegalArgumentException("Overlapping travel proposals");
+            reading.restorePassage(this, heroes[activeSeat], b.getBundle("passage"));
+        }
     }
 
     void restoreItems(Map<String,Item> objects, Bundle items,long ceiling,HashSet<Long> ids) {
