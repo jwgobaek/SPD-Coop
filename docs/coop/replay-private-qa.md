@@ -4,7 +4,12 @@
 
 `scripts/archive-qa-evidence.py verify`로 ZIP을 검사한다. 압축을 푼 비공개 디렉터리를 TRIAL로,
 비어 있는 출력 디렉터리를 RESULT_DIR로 지정한다. 기존 방장이나 손님의 자격 파일은 사용하지 않는다.
-게임 빌드는 `9f8a70f53acab436b62bc2f70d4be094c633c27a`, 앞선 실패 빌드는 `7840f0f`다.
+아래 별도 엔진 시험에는 `9f8a70f53acab436b62bc2f70d4be094c633c27a`를 사용했다.
+앞선 실패 빌드는 `7840f0f`다. 계단 표시 수정과 최종 APK는
+`79d8e769b19b53360c11de305b2461cfb9f758de`에 대응한다. 보존한 `game-junit`과
+`hud-junit`은 각각 두 성공 빌드의 결과다. `build/screen-hud56.sh`는 실행 당시의
+경로와 전용 시험 환경을 전제로 한다. 두 Desktop 실행의 판정과 게임 화면 목록은
+`python3 "$TRIAL/checks/ui-matrix.py" "$TRIAL"`로 대조한다.
 각 커밋을 서로 다른 디렉터리에서 새로 컴파일한다. `cp_game`과 `cp55`는 각각 게임과
 기준 `9d5cdac`의 core 시험 런타임 전체 경로다. 기준 회귀와 새 회귀는 모두
 `-XX:ActiveProcessorCount=2 -XX:TieredStopAtLevel=1` 및 단일 Gradle worker를 썼다.

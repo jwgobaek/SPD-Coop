@@ -1,5 +1,29 @@
 # 최종 검증판 발행
 
+## SYNC56 Cloud 보존
+
+[실행 결과](docs/coop/passage-results.md)와 [재현 절차](docs/coop/replay-private-qa.md)를 함께 확인한다.
+Cloud 작업 경로는 `/workspace/shared/downloads/SPD-Coop-passage/`다.
+
+| 파일 | 바이트 | SHA-256 |
+| --- | ---: | --- |
+| `SPD-Coop-79d8e76-passage-unsigned.apk` | 35,394,550 | `d4a1c1bca63e345f659ab37385896be1dbd950b37c7b8d02490f7c749763214e` |
+| `SYNC56-QA-private.zip` | 5,191,986 | `af1ffb575b4b187e8184f18c2eacad995d855ebb48148e98a867f997c351b3e3` |
+
+APK의 소스는 `79d8e769b19b53360c11de305b2461cfb9f758de`다. 버전은
+`4.0.2-INDEV-passage`, 패키지 `org.spdcoop.dungeon.indev`, versionCode 922다.
+압축과 DEX 5개, SYNC56 및 빌드 식별자를 확인했다. 미서명으로 서명 검사는 통과하지 않는다.
+서명과 Android 실기 검증은 BLOCKED이다. 신규 실기 시험은 NOT RUN이다.
+Drive의 APK와 ZIP은 갱신하지 않았고 신규 파일을 만들지 않았다.
+
+기존 SYNC55 비공개 QA의 467개 항목과 전체 해시를 재확인했다. SYNC56은
+`scripts/archive-qa-evidence.py verify`로 체크섬 색인과 증거 761개를 검증하고
+별도 Cloud 디렉터리에 풀어 각 파일을 원본과 바이트 단위로 대조했다. 빌드별 XML,
+초기 실패, 두 빌드의 인게임 캡처 56개, 이행 표본, 장애 복구 결과, 캠페인 부모와
+입력·영수증, 실제 및 정규화 파일 해시를 보존한다. APK는 QA에 넣지 않았다.
+승인된 외부 비공개 영속 저장소는 확인되지 않아 인스턴스 교체 후 복구는 BLOCKED다.
+과거 SYNC49·50·51·53·54의 QA와 6층 저장은 이 인스턴스에 없었다.
+
 ## SYNC55 Cloud 보존
 
 [상세 결과](docs/coop/uncurse-results.md)와 [복원 명령](docs/coop/replay-private-qa.md)을 함께 사용한다. Cloud 경로는 `/workspace/shared/downloads/SPD-Coop-uncurse/`다. 아래 표는 실제 파일을 대상으로 SHA-256을 대조했다.
