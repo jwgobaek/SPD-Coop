@@ -2,7 +2,27 @@
 
 게임과 전체 JUnit의 커밋은 `b410a57a5f1f45ee1a2fa0b0372777082074dcb6`이다.
 원격 기준은 SYNC57 `cfd4ec8fc11c027ad6defd7171260ca72bdaf3e4`였다.
-[검증 재현](replay-private-qa.md) · [저장](save-format.md) · [공개 필드](state-sync.md)
+[검증 재현](replay-private-qa.md) · [이전 저장 규격](save-format.md) · [기존 공개 필드](state-sync.md)
+
+## SYNC58 저장과 전송 규격
+
+기폭 시계를 기록하는 방은 저장 번호 31을 사용한다. 이전 1–30의 실제 번호를
+`fuse_schema`에 둔다. 기존 귀환과 읽기 단계의 내부 형식을 유지했다.
+`fuse_trial`은 격리 방 표시다. `floor_schema` 1–15 및 LAN v1도 유지한다.
+
+- 물품에 저장된 원본 `fuse`가 실제 시계다. `coop_caster`는 실제 투척자의 Actor ID이며
+  환경은 0이다. `items.f<칸>_<순번>.armed`에는 `actor`, `item`, `owner`, `caster`,
+  `path`, `depth`, `branch`, `time`을 둔다. 원본 물품 및 스케줄과 교차 검사한다.
+  협동에서는 단일 물품을 읽는 도중 시계를 등록하지 않는다. 현재층만 장부 대조 후 등록한다.
+  Noisemaker의 `triggered`와 `left`, ArcaneBomb의 별도 Fuse 클래스를 구분한다.
+- 개인 스냅샷의 `DART` 스택 `family`에 `rotdart`, `healingdart`, `adrenalinedart`,
+  `cleansingdart`, `holydart` 접두어를 추가했다. 기존 32자리 참조는 그대로 쓴다.
+  `TIP_DART`, `TIP_ALL`의 순번은 해당 좌석의 같은 버전 소지품에서만 해석한다.
+  자기 칸의 `WEAPON_ABILITY`로 SwordDance와 Guard를 사용한다.
+- 자기 일반 폭탄의 `trialthrow<공개 ID>=1`은 격리 메뉴의 `THROW` 표시다.
+  내부 물리 ID, 시계 원장과 휴면층은 사용자 요청에 담지 않는다. 대상, 소유권과
+  활성 상태는 호스트가 다시 확인한다. 세대 4 MiB, 휴면층당 1,500,000 UTF-8바이트
+  상한을 유지했다.
 
 ## 바닥의 실제 물품과 시계
 
@@ -106,6 +126,44 @@ SHARED_ENCHANTMENT 3의 영혼의 활 Blocking을 별도 표본으로 발동했�
   장미 ID와 소환자 ID가 남은 휴면 레코드의 거부를 검사했다. 정상 이동 시
   유령을 동반하므로 잔류 레코드는 실제 유령 번들로 구성한 격리 경계다.
   자연 캠페인에서 유령을 남긴 사례로 세지 않는다.
+
+## 콘텐츠 장부
+
+[기존 원본 장부](stasis-warp-content.tsv)는 그대로 유지했다. 기존 `native_use` 164행과
+이번에 처음 확인한 아래 26종의 합집합은 190/399행이다. 아래 표는 새 사용 근거만 기록하며
+과거 항목의 판정을 변경하지 않는다.
+새 다트 7, 강화 폭탄 10, 상위 근접 무기 9행을 더했다. 격리 사용과 일반 적 대상 사용을
+구분하며 기존 VERIFIED/PARTIAL 95행과 합산하지 않는다. 기존 Android 열은 유지했다.
+유물 장착 가능성이나 상위 투척물의 변환만 확인한 경우 새 사용으로 세지 않았다.
+
+| 새 원본 클래스 | 확인한 사용 경로 |
+|---|---|
+| `ArcaneBomb` | ISOLATED_RECIPE+FUSE+DETONATE |
+| `Firebomb` | ISOLATED_RECIPE+FUSE+DETONATE |
+| `FlashBangBomb` | ISOLATED_RECIPE+FUSE+DETONATE |
+| `FrostBomb` | ISOLATED_RECIPE+FUSE+DETONATE |
+| `HolyBomb` | ISOLATED_RECIPE+FUSE+DETONATE |
+| `Noisemaker` | ISOLATED_RECIPE+FUSE+DETONATE |
+| `RegrowthBomb` | ISOLATED_RECIPE+FUSE+DETONATE |
+| `ShrapnelBomb` | ISOLATED_RECIPE+FUSE+DETONATE |
+| `SmokeBomb` | ISOLATED_RECIPE+FUSE+DETONATE |
+| `WoollyBomb` | ISOLATED_RECIPE+FUSE+DETONATE |
+| `Flail` | MELEE+TRANSMUTED |
+| `Gauntlet` | MELEE+TRANSMUTED |
+| `Greataxe` | MELEE+TRANSMUTED |
+| `Greatshield` | MELEE+GUARD |
+| `Katana` | MELEE+TRANSMUTED |
+| `RunicBlade` | MELEE+TRANSMUTED |
+| `Sai` | MELEE+TRANSMUTED |
+| `Scimitar` | MELEE+SWORD_DANCE |
+| `Whip` | MELEE+TRANSMUTED |
+| `AdrenalineDart` | TIP+CRIPPLE+WEAR |
+| `CleansingDart` | TIP+DISPEL+WEAR |
+| `DisplacingDart` | ISOLATED_TIP+DISPLACE |
+| `HealingDart` | TIP+CURE_HEAL+WEAR |
+| `HolyDart` | TIP+BLESS+WEAR |
+| `IncendiaryDart` | ISOLATED_TIP+BURN |
+| `RotDart` | TIP+CORROSION+WEAR |
 
 ## 운영 범위
 
@@ -221,8 +279,21 @@ Desktop 시험 진입점은 `4ede59a8843c3f175a69fd8929f27af42aac8a10`에 정리
 길이·클래스와 모든 셀을 대조했고 이동, 저장, 재개와 다음 입력까지 통과했다.
 게임과 APK의 클래스는 바꾸지 않았다.
 
-최종 화면 집계와 QA 및 미서명 빌드는 후속 검증 기록을
-참조한다. 신규 Android 실기는 NOT RUN이며, 별도 승인이 있기 전까지 PC와 Android
+Desktop에서 한국어와 영어 각각 방장·게스트 20건씩 **80/80**을 확인했다.
+기존 52건과 신규 28건의 통과 화면 192장을 초기 실패 자료와 구분해 보존했다.
+
+### Cloud 산출물
+
+- 미서명 APK는 `4.0.2-INDEV-fuse`, 패키지 `org.spdcoop.dungeon.indev`,
+  versionCode 922, 35,403,450바이트다. DEX 5개와 빌드 식별자 및 SYNC58을 확인했다.
+  SHA-256은 `c6084e90db7c682a3fdf2dd2acb7dbb883d7fdb1627725279b60652f513bbc81`이다.
+- `SYNC58-QA-private.zip`은 13,328,493바이트다. 다시 열어 687개 증거의
+  체크섬을 검증했다. SHA-256은
+  `5f4caa1887f14c8b1900c6ef26298252cdb979b15e9ec089073dce59088c4ca7`이다.
+  기존 SYNC55–57의 467개, 761개, 578개도 검증했다.
+- 기존 개발 서명과 별도 영속 저장은 BLOCKED다. 원시 증거는 이 Cloud 작업 공간에만 보관했다.
+
+신규 Android 실기는 NOT RUN이며, 별도 승인이 있기 전까지 PC와 Android
 원격 작업은 보류한다. SYNC42의 새 부팅 6/160과 이전 부팅의 93건을 합산하지 않는다.
 
 ## 이어서 확인할 항목
