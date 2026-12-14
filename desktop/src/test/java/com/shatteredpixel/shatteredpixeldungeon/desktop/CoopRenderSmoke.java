@@ -38,7 +38,7 @@ public final class CoopRenderSmoke {
             return;
         }
         if(args[0].equals("guest")) { guest(new File(args[1]),args.length>2); return; }
-        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|swordcleave(regular|long|great)?-input|hornsnack-input|bookadd-input|hourstasis-input|physical(rage|dread)-input|reading(begin|morphstart|morphtier|passoffer|blocked|bookdraw|mirror|siren)-input|prisonitem(dagger|assassin|scythe|steal|dart[a-z]+|blow[a-z]+|reach[a-z]+)-input|rose(summon|direct|outfit)-input|prisonitem(chain|blind|dirk|sickle|stamina)-input|hornstore-input|sandalsfeed-input|scry-input|shielddrink-input|prick-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
+        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|swordcleave(regular|long|great)?-input|hornsnack-input|bookadd-input|hourstasis-input|physical(rage|dread)-input|reading(begin|morphstart|morphtier|passoffer|blocked|bookdraw|mirror|siren)-input|prisonitem(dagger|assassin|scythe|steal|stance(dance|guard)|dart[a-z]+|blow[a-z]+|reach[a-z]+)-input|rose(summon|direct|outfit)-input|prisonitem(chain|blind|dirk|sickle|stamina)-input|hornstore-input|sandalsfeed-input|scry-input|shielddrink-input|prick-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
         knife=args.length>1 && args[1].equals("knife");
         scribe=knife || args.length>1 && args[1].equals("scrolls");
         market=args.length>1 && args[1].equals("market");
@@ -475,11 +475,14 @@ public final class CoopRenderSmoke {
         Tilemap[] actual=(Tilemap[])field.get(board);
         Tilemap[] expected={new DungeonTerrainTilemap(map),map.nestLayer(),new WallOcclusionTilemap(map),
                 new TerrainFeaturesTilemap(map),new RaisedTerrainTilemap(map),new DungeonWallsTilemap(map),
-                new WallBlockingTilemap(map)};
+                map.exitWallsLayer(),new WallBlockingTilemap(map)};
         field=Tilemap.class.getDeclaredField("data"); field.setAccessible(true);
         try {
+            if (actual.length!=expected.length)
+                throw new AssertionError("Incremental layer count "+actual.length+" expected "+expected.length);
             for (int i=0;i<actual.length;i++) {
-                if (!Arrays.equals((int[])field.get(actual[i]),(int[])field.get(expected[i])))
+                if (actual[i].getClass()!=expected[i].getClass()
+                        || !Arrays.equals((int[])field.get(actual[i]),(int[])field.get(expected[i])))
                     throw new AssertionError("Incremental layer differs from full rebuild: "+actual[i].getClass().getSimpleName());
             }
         } finally {for (Tilemap layer:expected) layer.destroy();}
@@ -1560,7 +1563,7 @@ public final class CoopRenderSmoke {
                     break;
                 }
             }
-        } else click(regionShot.equals("cache-input")?"rogueClass":(regionShot.equals("lunge-input") || regionShot.startsWith("swordcleave") || regionShot.matches("prisonitem(dirk|sickle|dagger|assassin|scythe|blow[a-z]+|reach[a-z]+)-input"))?"duelistClass":(regionShot.matches("(stasis|earthhold|wardhold)-input") || regionShot.equals("tome-input") || regionShot.equals("recharging-input") || regionShot.equals("lullaby-input") || regionShot.startsWith("selector-") || regionShot.equals("intuition-input") || regionShot.equals("sunray-input"))?"clericClass":kit || regionShot.equals("scroll-enchant-input") || regionShot.equals("eagle-input") || regionShot.equals("bow-enchant-input") || regionShot.equals("hawk-input")?"huntressClass":mage?"mageClass":"warriorClass");
+        } else click(regionShot.equals("cache-input")?"rogueClass":(regionShot.equals("lunge-input") || regionShot.startsWith("swordcleave") || regionShot.matches("prisonitem(dirk|sickle|dagger|assassin|scythe|stance(dance|guard)|blow[a-z]+|reach[a-z]+)-input"))?"duelistClass":(regionShot.matches("(stasis|earthhold|wardhold)-input") || regionShot.equals("tome-input") || regionShot.equals("recharging-input") || regionShot.equals("lullaby-input") || regionShot.startsWith("selector-") || regionShot.equals("intuition-input") || regionShot.equals("sunray-input"))?"clericClass":kit || regionShot.equals("scroll-enchant-input") || regionShot.equals("eagle-input") || regionShot.equals("bow-enchant-input") || regionShot.equals("hawk-input")?"huntressClass":mage?"mageClass":"warriorClass");
         if(mage) shot("mage-selected");
         File root=java.nio.file.Files.createTempDirectory("spd-render-seat").toFile();
         java.nio.file.Files.writeString(new File(root,"port").toPath(),Integer.toString(testPort));
