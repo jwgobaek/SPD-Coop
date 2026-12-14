@@ -183,6 +183,28 @@ public class UpperThrowTest extends HeadlessDungeon {
         }
     }
 
+    @Test public void aFlightRequiresTheOriginalItemPathAndAnActualReturnFloor() {
+        for (int seat=0;seat<2;seat++) for (String field:new String[]{"id","return_depth","return_pos"}) {
+            Bundle state;
+            try (var g=room()) {
+                var action=stage(g,seat,"return");
+                assertTrue(step(g,THROW,action.cell,g.hero(seat).belongings.getItem(HeavyBoomerang.class)));
+                SewerBeeTest.cross(g,Dungeon.level.exit());
+                state=g.checkpoint();
+            }
+            var hero=seat==0 ? state.getBundle("world").getBundle("hero") : state.getBundle("guest");
+            int changed=0;
+            for (var buff:hero.getBundleArray("buffs")) if (buff.contains("coop_left")) {
+                buff.put(field,field.equals("id") ? hero.getInt("id") : field.equals("return_depth") ? 25 : 99999);
+                changed++;
+            }
+            assertEquals(1,changed);
+            assertThrows(field,IllegalArgumentException.class,()->{
+                try (var ignored=CoopSession.restore(state)) { fail("Invalid return binding"); }
+            });
+        }
+    }
+
     @Test public void cubeRejectsPeerAndSniperKeepsPrimary() throws Exception {
         for(int seat=0;seat<2;seat++) try(var g=room()){
             var input=stage(g,seat,"cube");

@@ -3,6 +3,7 @@ package com.shatteredpixel.shatteredpixeldungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.DirectableAlly;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfLivingEarth.EarthGuardian;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.HeavyBoomerang.CircleBack;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.Stasis;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.cleric.PowerOfMany;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
@@ -774,7 +775,28 @@ public final class CoopFloors {
         return Dungeon.depth>2 || Dungeon.levelHasBeenGenerated(3,0) ? 3 : 2;
     }
 
+    // Flight clocks stay attached to the hero. Check the destination against
+    // its own floor after all dormant records are available, without waking it.
+    private void validateParkedFlights() {
+        for (int seat=0;seat<2;seat++) {
+            for (CircleBack flight:game.hero(seat).buffs(CircleBack.class)) {
+                if (flight.onCurrentFloor()) continue;
+                int depth=flight.activeDepth(), branch=flight.activeBranch();
+                Bundle record=dormant.get(floorKey(depth,branch));
+                if (record==null || record.getInt("depth")!=depth || record.getInt("branch")!=branch)
+                    throw new IllegalArgumentException("Missing boomerang floor");
+                Bundle level=record.getBundle("level");
+                int width=level.getInt("width"), height=level.getInt("height");
+                for (int cell:new int[]{flight.origin(),flight.returnPos()}) {
+                    if (cell<width || cell>=width*(height-1) || cell%width==0 || cell%width==width-1)
+                        throw new IllegalArgumentException("Invalid parked boomerang cell");
+                }
+            }
+        }
+    }
+
     void save(Bundle state) {
+        validateParkedFlights();
         if (dormant.isEmpty()) return;
         if (schema()==2) state.put("parked",dormant.values().iterator().next());
         else {
@@ -838,6 +860,7 @@ public final class CoopFloors {
             dormant.put(key,record);
         }
         if (multi && records.getKeys().size()!=dormant.size()) throw new IllegalArgumentException("Unknown dormant depth");
+        validateParkedFlights();
     }
 
     private static void inspectDownedGhouls(Bundle floor,HashSet<Integer> actors,int nextId,boolean active) {

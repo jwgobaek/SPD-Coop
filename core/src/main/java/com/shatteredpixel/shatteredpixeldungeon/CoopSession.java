@@ -2906,6 +2906,16 @@ public final class CoopSession implements AutoCloseable {
         if (growthSchema(b)==18 && heroes[0].heroClass!=HeroClass.ROGUE && heroes[1].heroClass!=HeroClass.ROGUE)
             throw new IllegalArgumentException("Missing Rogue in roster");
         if (heroes[0].pos==heroes[1].pos) throw new IllegalArgumentException("Overlapping heroes");
+        // Mob.restoreEnemy resolves character IDs during Actor.init. A forged
+        // flight ID must not shadow a hero before the item table is restored.
+        for (int seat=0;seat<2;seat++) {
+            for (CircleBack flight:heroes[seat].buffs(CircleBack.class)) {
+                int id=flight.id();
+                if (id==heroes[0].id() || id==heroes[1].id() || !flight.matches(heroes[seat])
+                        || !b.getBundle("items").contains("s"+seat+"_flight"+id))
+                    throw new IllegalArgumentException("Invalid flight actor binding");
+            }
+        }
         Actor.add(heroes[1]);
         Actor.init();
         level.addRespawner();
@@ -3017,6 +3027,7 @@ public final class CoopSession implements AutoCloseable {
         if (objects.size()>8192 || objects.size()!=items.getKeys().size()) throw new IllegalArgumentException("Item count");
         for (Map.Entry<String,Item> e : objects.entrySet()) {
             Bundle entry=items.getBundle(e.getKey());
+            if (entry.isNull()) throw new IllegalArgumentException("Missing physical item path");
             Item item=e.getValue();
             long id=entry.getLong("id"), owner=entry.getLong("owner");
             if (!ids.add(id) || !entry.getString("type").equals(item.getClass().getName()) ||
