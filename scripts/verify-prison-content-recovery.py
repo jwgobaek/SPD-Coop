@@ -32,6 +32,7 @@ def main():
     parser.add_argument('--extra-swords', action='store_true', help='Exercise the three additional native Cleave weapons.')
     parser.add_argument('--fuse', action='store_true', help='Armed heap items, chain, pickup and dormant floor recovery.')
     parser.add_argument('--darts', action='store_true')
+    parser.add_argument('--key', action='store_true', help='Key, upper missiles and alchemy transactions.')
     parser.add_argument('--armband', action='store_true', help='Enemy theft and two native Duelist weapon families.')
     parser.add_argument('--passage', action='store_true', help='Trial Passage proposals, votes and failed readings.')
     parser.add_argument('--transmutation', action='store_true', help='Recover both physical transmutation stages on both seats.')
@@ -72,6 +73,9 @@ def main():
         features = tuple('prisonitemfuse'+name for name in ('ignite','wait','pickup','blast','away','return'))
     if args.darts:
         features = tuple('prisonitemdart'+name for name in ('craftcold','cold','stun','shock','blind','poison'))
+    if args.key:
+        features = tuple('prisonitem'+name for name in ('insert','shotstar','shotback','shotcube',
+                                                       'makebomb','kitbomb','kitbombfull','fusion','fusioncast'))
     if args.armband:
         features = ('prisonitemsteal', 'prisonitemblowcudgel', 'prisonitemblowaxe', 'prisonitemblowmace', 'prisonitemblowbattle', 'prisonitemblowhammer', 'prisonitemreachspear', 'prisonitemreachglaive', 'prisonitemstealfull', 'readingmorphtwo')
     if args.passage:

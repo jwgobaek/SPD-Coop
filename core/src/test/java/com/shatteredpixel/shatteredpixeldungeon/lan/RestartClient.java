@@ -623,6 +623,8 @@ public final class RestartClient {
                     handle=item(seat,"BAG","THROW_STONE");
                 else if (verb.equals("THROW") && boundary.startsWith("growth-prisonitemfuse"))
                     handle=view.belongings.stream().filter(it -> view.source.rows.containsKey("trialthrow"+it.id) && view.actions(it).contains("THROW")).findFirst().orElseThrow().id;
+                else if (verb.equals("THROW") && boundary.startsWith("growth-prisonitemshot"))
+                    handle=item(seat,"BAG","MISSILE");
                 else if (growth && verb.equals("THROW")) handle=boundary.contains("rationthrow")
                         ? view.belongings.stream().filter(it -> it.kind.equals("FOOD") && view.actions(it).contains("THROW")).findFirst().get().id
                         : item(seat,"BAG",boundary.contains("bowthrow") ? "STONE" : (boundary.contains("poisontip") || boundary.contains("prisonitemdart")) ? "DART" : "SPIKE");
@@ -630,7 +632,7 @@ public final class RestartClient {
                     String selected=verb.equals("DETACH_SEAL") ? verb : "AFFIX_SEAL";
                     handle=view.belongings.stream().filter(it -> view.actions(it).contains(selected)).findFirst().get().id;
                 }
-                if (growth && (verb.equals("TIME_STASIS") || verb.equals("BOOK_ADD") || verb.startsWith("ROSE_") || verb.equals("TIP_DART") || verb.equals("STEAL") || verb.equals("CHAIN_CAST") || verb.equals("ROOT_AIM") || verb.equals("WEAPON_ABILITY") || verb.equals("FEED_SEED") || verb.equals("ROOT_SELF") || verb.equals("STORE_FOOD") || verb.equals("SCRY") || verb.equals("PRICK") || verb.equals("SNACK"))) {
+                if (growth && (verb.equals("INSERT") || verb.equals("INFUSE") || verb.equals("TIME_STASIS") || verb.equals("BOOK_ADD") || verb.startsWith("ROSE_") || verb.equals("TIP_DART") || verb.equals("STEAL") || verb.equals("CHAIN_CAST") || verb.equals("ROOT_AIM") || verb.equals("WEAPON_ABILITY") || verb.equals("FEED_SEED") || verb.equals("ROOT_SELF") || verb.equals("STORE_FOOD") || verb.equals("SCRY") || verb.equals("PRICK") || verb.equals("SNACK"))) {
                     String itemAction = verb;
                     handle=view.belongings.stream().filter(it -> view.actions(it).contains(itemAction))
                             .findFirst().orElseThrow(AssertionError::new).id;
@@ -657,7 +659,15 @@ public final class RestartClient {
                     String index=RestartHost.read(path,"mine-index")+",";
                     handle=view.belongings.stream().filter(item->view.source.rows.getOrDefault("forge"+item.id,"").startsWith(index)).findFirst().get().id;
                 }
-                SeatActions.Pending p=travel ? (boundary.equals("elemental-escape") ? consentAndCross(true,true) : consentAndCross(boundary.equals("vault-pick") || boundary.equals("vault-full"))) : verb.equals("BREW_SEEDS") ? actions[seat].prepare(state(seat),verb,cell,handle+"_"+handle+"_"+handle) : actions[seat].prepare(state(seat),verb,verb.equals("WAIT") ? 0 : cell,handle);
+                String pair = null;
+                if (verb.equals("BREW_BOMB")) {
+                    long bomb = view.belongings.stream().filter(it -> view.source.rows.containsKey("basebomb"+it.id)).findFirst().orElseThrow().id;
+                    long reagent = view.belongings.stream().filter(it -> view.source.rows.containsKey("enhance"+it.id)).findFirst().orElseThrow().id;
+                    pair = bomb+"_"+reagent;
+                } else if (verb.equals("BREW_INFUSION")) {
+                    handle = view.belongings.stream().filter(it -> view.source.rows.containsKey("infusion"+it.id)).findFirst().orElseThrow().id;
+                }
+                SeatActions.Pending p=pair!=null ? actions[seat].prepare(state(seat),verb,cell,pair) : travel ? (boundary.equals("elemental-escape") ? consentAndCross(true,true) : consentAndCross(boundary.equals("vault-pick") || boundary.equals("vault-full"))) : verb.equals("BREW_SEEDS") ? actions[seat].prepare(state(seat),verb,cell,handle+"_"+handle+"_"+handle) : actions[seat].prepare(state(seat),verb,verb.equals("WAIT") ? 0 : cell,handle);
                 if (yog) System.out.println("native_fixture "+boundary+" verb="+verb+" input="+cell+" seat="+seat+" depth="+view.depth+" visible="+view.visible(cell)+" actor="+state(seat).rows.get("self"));
                 if (boundary.startsWith("growth-deathless")) {
                     assertEquals("first native input must reach the publication boundary",0,i);

@@ -44,7 +44,7 @@ public final class UpperMissileComparison extends HeadlessDungeon {
                 durability=weapon.durabilityLeft();
                 physical=game.ownership.identity(weapon);
                 oldSet=weapon.setID;
-                assertFalse(CoopTransmutation.accepts(hero,weapon,false));
+                assertTrue(CoopTransmutation.accepts(hero,weapon,false));
                 MissileWeapon result;
                 Random.pushGenerator(1000+attempts);
                 try {result=(MissileWeapon)ScrollOfTransmutation.changeItem(weapon);}
@@ -87,7 +87,7 @@ public final class UpperMissileComparison extends HeadlessDungeon {
             }
         }
         assertEquals(expected,seen);
-        System.out.printf("NATIVE_SET seat=%d tier=%d samples=%d results=%s lobby=false%n",seat,tier,attempts,seen);
+        System.out.printf("NATIVE_SET seat=%d tier=%d samples=%d results=%s eligible=true%n",seat,tier,attempts,seen);
     }
 
     public static void main(String[] args) throws Exception {

@@ -41,6 +41,18 @@ import java.util.Collections;
 import java.util.Comparator;
 
 public class ForceCube extends MissileWeapon {
+
+	// Pressing all nine cells can affect actors and terrain outside the aimed tile.
+	// Only a wholly visible, supported footprint is eligible in a cooperative room.
+	static boolean allowed(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero user, int cell) {
+		for (int offset : PathFinder.NEIGHBOURS9) {
+			int pos = cell + offset;
+			if (!Dungeon.coop.missileLandingAllowed(user,pos)
+					|| Dungeon.level.traps.get(pos) != null || Dungeon.level.plants.get(pos) != null
+					|| Dungeon.level.heaps.get(pos) != null) return false;
+		}
+		return true;
+	}
 	
 	{
 		image = ItemSpriteSheet.FORCE_CUBE;
@@ -73,9 +85,9 @@ public class ForceCube extends MissileWeapon {
 	}
 
 	@Override
-	protected void onThrow(int cell) {
+	protected void resolveThrow(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero curUser, int cell) {
 		if ((Dungeon.level.pit[cell] && Actor.findChar(cell) == null)){
-			super.onThrow(cell);
+			super.resolveThrow(curUser,cell);
 			return;
 		}
 
@@ -109,7 +121,7 @@ public class ForceCube extends MissileWeapon {
 		
 		for (Char target : targets){
 			curUser.shoot(target, this);
-			if (target == Dungeon.hero && !target.isAlive()){
+			if (Dungeon.coop == null && target == Dungeon.hero && !target.isAlive()){
 				Badges.validateDeathFromFriendlyMagic();
 				Dungeon.fail(this);
 				GLog.n(Messages.get(this, "ondeath"));
@@ -126,7 +138,7 @@ public class ForceCube extends MissileWeapon {
 
 				@Override
 				protected boolean act() {
-					SnipersMark mark = Dungeon.hero.buff(SnipersMark.class);
+					SnipersMark mark = curUser.buff(SnipersMark.class);
 					if (mark != null && primaryTarget.isActive()){
 						mark.object = primaryTarget.id();
 					}
@@ -136,7 +148,7 @@ public class ForceCube extends MissileWeapon {
 			});
 		}
 		
-		WandOfBlastWave.BlastWave.blast(cell);
+		if (Dungeon.coop == null) WandOfBlastWave.BlastWave.blast(cell);
 		Sample.INSTANCE.play( Assets.Sounds.BLAST );
 	}
 }

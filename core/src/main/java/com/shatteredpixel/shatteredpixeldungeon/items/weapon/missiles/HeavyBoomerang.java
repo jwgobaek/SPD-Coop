@@ -71,14 +71,14 @@ public class HeavyBoomerang extends MissileWeapon {
 	protected void rangedHit(Char enemy, int cell) {
 		decrementDurability();
 		if (durability > 0){
-			Buff.append(Dungeon.hero, CircleBack.class).setup(this, cell, Dungeon.hero.pos, Dungeon.depth, Dungeon.branch);
+			Buff.append(missileUser(), CircleBack.class).setup(this, cell, missileUser().pos, Dungeon.depth, Dungeon.branch);
 		}
 	}
 	
 	@Override
 	protected void rangedMiss(int cell) {
 		parent = null;
-		Buff.append(Dungeon.hero, CircleBack.class).setup(this, cell, Dungeon.hero.pos, Dungeon.depth, Dungeon.branch);
+		Buff.append(missileUser(), CircleBack.class).setup(this, cell, missileUser().pos, Dungeon.depth, Dungeon.branch);
 	}
 	
 	public static class CircleBack extends Buff {
@@ -94,6 +94,8 @@ public class HeavyBoomerang extends MissileWeapon {
 		private int returnBranch;
 		
 		private int left;
+		private int restoredOwner;
+		public boolean matches(Hero hero) { return target == hero && (restoredOwner == 0 || restoredOwner == hero.id()); }
 		
 		public void setup( HeavyBoomerang boomerang, int thrownPos, int returnPos, int returnDepth, int returnBranch){
 			this.boomerang = boomerang;
@@ -104,6 +106,38 @@ public class HeavyBoomerang extends MissileWeapon {
 			left = 5;
 		}
 		
+		public int turnsLeft() { return left; }
+		public int origin() { return thrownPos; }
+		public int activeBranch() { return returnBranch; }
+		public HeavyBoomerang projectile() { return boomerang; }
+
+		public boolean onCurrentFloor() {
+			return returnDepth == Dungeon.depth && returnBranch == Dungeon.branch;
+		}
+
+		private void complete(Char target, Char returnTarget) {
+			detach();
+			boomerang.circlingBack = true;
+			if (returnTarget == target){
+				if (!boomerang.spawnedForEffect) {
+					if (!(target instanceof Hero) || !boomerang.doPickUp((Hero) target)) {
+						Dungeon.level.drop(boomerang, returnPos).animateDrop();
+					}
+				}
+			} else if (returnTarget != null && (Dungeon.coop == null ||
+					(returnTarget.alignment == Char.Alignment.ENEMY && returnTarget.isAlive()
+						&& com.shatteredpixel.shatteredpixeldungeon.CoopSession.basicMob(returnTarget)
+						&& !target.isCharmedBy(returnTarget)))){
+				boomerang.returningHit((Hero)target, returnTarget);
+				if (!boomerang.spawnedForEffect && boomerang.durability > 0) {
+					Dungeon.level.drop(boomerang, returnPos).animateDrop();
+				}
+			} else if (!boomerang.spawnedForEffect) {
+				Dungeon.level.drop(boomerang, returnPos).animateDrop();
+			}
+			boomerang.circlingBack = false;
+		}
+
 		public int returnPos(){
 			return returnPos;
 		}
@@ -124,6 +158,10 @@ public class HeavyBoomerang extends MissileWeapon {
 				if (left <= 0){
 					final Char returnTarget = Actor.findChar(returnPos);
 					final Char target = this.target;
+					if (Dungeon.coop != null) {
+						complete(target, returnTarget);
+						return true;
+					}
 					MissileSprite visual = ((MissileSprite) Dungeon.hero.sprite.parent.recycle(MissileSprite.class));
 					visual.reset( thrownPos,
 									returnPos,
@@ -131,27 +169,7 @@ public class HeavyBoomerang extends MissileWeapon {
 									new Callback() {
 										@Override
 										public void call() {
-											detach();
-											boomerang.circlingBack = true;
-											if (returnTarget == target){
-												if (!boomerang.spawnedForEffect) {
-													if (!(target instanceof Hero) || !boomerang.doPickUp((Hero) target)) {
-														Dungeon.level.drop(boomerang, returnPos).sprite.drop();
-													}
-												}
-												
-											} else if (returnTarget != null){
-												if (((Hero)target).shoot( returnTarget, boomerang )) {
-													boomerang.decrementDurability();
-												}
-												if (!boomerang.spawnedForEffect && boomerang.durability > 0) {
-													Dungeon.level.drop(boomerang, returnPos).sprite.drop();
-												}
-												
-											} else if (!boomerang.spawnedForEffect) {
-												Dungeon.level.drop(boomerang, returnPos).sprite.drop();
-											}
-											boomerang.circlingBack = false;
+											complete(target, returnTarget);
 											CircleBack.this.next();
 										}
 									});
@@ -175,6 +193,10 @@ public class HeavyBoomerang extends MissileWeapon {
 		public void storeInBundle(Bundle bundle) {
 			super.storeInBundle(bundle);
 			bundle.put(BOOMERANG, boomerang);
+			if (Dungeon.coop != null) {
+				bundle.put("coop_left", left);
+				bundle.put("coop_thrower", target.id());
+			}
 			bundle.put(THROWN_POS, thrownPos);
 			bundle.put(RETURN_POS, returnPos);
 			bundle.put(RETURN_DEPTH, returnDepth);
@@ -185,6 +207,11 @@ public class HeavyBoomerang extends MissileWeapon {
 		public void restoreFromBundle(Bundle bundle) {
 			super.restoreFromBundle(bundle);
 			boomerang = (HeavyBoomerang) bundle.get(BOOMERANG);
+			if (Dungeon.coop != null) {
+				left = bundle.getInt("coop_left");
+				restoredOwner = bundle.getInt("coop_thrower");
+				if (left < 1 || left > 5 || restoredOwner <= 0) throw new IllegalArgumentException("Boomerang clock");
+			}
 			thrownPos = bundle.getInt(THROWN_POS);
 			returnPos = bundle.getInt(RETURN_POS);
 			returnDepth = bundle.getInt(RETURN_DEPTH);

@@ -176,13 +176,14 @@ public class ScrollOfTransmutation extends InventoryScroll {
 			return changeStone((Runestone) item);
 		} else if (item instanceof Artifact) {
 			// The fallback ring also consumes the rose. Never abandon the nested gear.
-			if (Dungeon.coop != null && item instanceof DriedRose
-					&& !((DriedRose)item).releaseForTransmutation()) return null;
+			DriedRose rose = Dungeon.coop != null && item instanceof DriedRose ? (DriedRose)item : null;
+			if (rose != null && !rose.readyForTransmutation()) return null;
 			Artifact a = changeArtifact( (Artifact)item );
 			if (a == null){
 				//if no artifacts are left, generate a random ring with shared ID/curse state
 				//artifact and ring levels are not exactly equivalent, give the ring up to +2
 				Item result = Generator.randomUsingDefaults(Generator.Category.RING);
+				if (result == null) return null;
 				result.levelKnown = item.levelKnown;
 				result.cursed = item.cursed;
 				result.cursedKnown = item.cursedKnown;
@@ -193,8 +194,10 @@ public class ScrollOfTransmutation extends InventoryScroll {
 				} else {
 					result.level(0);
 				}
+				if (rose != null) rose.releaseForTransmutation();
 				return result;
 			} else {
+				if (rose != null) rose.releaseForTransmutation();
 				return a;
 			}
 		} else if (item instanceof Trinket) {

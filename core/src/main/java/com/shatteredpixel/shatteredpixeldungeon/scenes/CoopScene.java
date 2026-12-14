@@ -89,7 +89,7 @@ public class CoopScene extends PixelScene {
                     }
                 }));
                 break;
-            case "STEAL": case "CHAIN_CAST": case "ROOT_AIM": case "ROSE_DIRECT": case "SCRY":
+            case "INSERT": case "STEAL": case "CHAIN_CAST": case "ROOT_AIM": case "ROSE_DIRECT": case "SCRY":
                 targetView=view; targetMove=action; targetStaff=item; renderFrame();
                 break;
             case "ROOT_SELF":
@@ -193,7 +193,7 @@ public class CoopScene extends PixelScene {
             case "AUGMENT_GEAR":
                 chooseAugment(view,item);
                 break;
-            case "ENCHANT_BOW": case "UPGRADE": case "IDENTIFY":
+            case "INFUSE": case "ENCHANT_BOW": case "UPGRADE": case "IDENTIFY":
                 add(WndSeatInventory.chooseEquipment(view,controller,item));
                 break;
             default:
@@ -445,14 +445,41 @@ public class CoopScene extends PixelScene {
         if ("SCROLL_AIM".equals(targetMove) && targetView != null) submitEnchant(targetView,"SCROLL_CANCEL",0,0);
         targetView=null; targetStaff=null; targetMove=null; renderFrame();
     }
+    private void chooseReagent(PublicDungeon view,int cell,PublicDungeon.Loot bomb) {
+        add(WndSeatInventory.select(view,controller,new WndSeatInventory.Selection() {
+            public boolean accepts(PublicDungeon.Loot item) {
+                return view.source.rows.containsKey("enhance"+item.id);
+            }
+            public void select(PublicDungeon.Loot reagent) {
+                if (!accepts(reagent) || controller.frame().image!=view.source) return;
+                String[] preview=view.source.rows.get("enhance"+reagent.id).split(",");
+                String text=Messages.titleCase(Messages.get(preview[0]+".name"))+" ×1\n"
+                        +Messages.get(AlchemyScene.class,"energy")+" "+preview[2];
+                CoopScene.this.add(new WndOptions(new com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite(
+                        Integer.parseInt(preview[1])),Messages.get(AlchemyScene.class,"title"),text,
+                        Messages.get(AlchemyScene.class,"craft"),Messages.get(AlchemyScene.class,"cancel")) {
+                    @Override protected void onSelect(int index) {
+                        if (index==0 && controller.frame().image==view.source)
+                            controller.brewBomb(view.source,cell,bomb.id,reagent.id);
+                    }
+                });
+            }
+        }));
+    }
+
     private void openCauldron(PublicDungeon view, int cell) {
         add(WndSeatInventory.select(view, controller, new WndSeatInventory.Selection() {
             public boolean accepts(PublicDungeon.Loot item) {
-                return view.source.rows.containsKey("brew" + item.id) || view.source.rows.containsKey("brewseed" + item.id)
+                return view.source.rows.containsKey("basebomb"+item.id) && view.source.rows.keySet().stream().anyMatch(k->k.startsWith("enhance"))
+                        || view.source.rows.containsKey("brew" + item.id) || view.source.rows.containsKey("brewseed" + item.id)
                         || view.source.rows.containsKey("exoticrecipe" + item.id);
             }
             public void select(PublicDungeon.Loot item) {
                 if (controller.frame().image != view.source || !accepts(item)) return;
+                if (view.source.rows.containsKey("basebomb"+item.id)) {
+                    chooseReagent(view,cell,item);
+                    return;
+                }
                 if (view.source.rows.containsKey("brewseed" + item.id)) {
                     CoopScene.this.add(new com.shatteredpixel.shatteredpixeldungeon.windows.WndSeedAlchemy(
                             CoopScene.this, view, controller, cell, item));
@@ -471,13 +498,17 @@ public class CoopScene extends PixelScene {
                 String text = result + " ×" + (stones == null ? "1" : preview[2]) + "\n"
                         + energy + " " + (stones == null ? preview[2] : preview[3]);
                 boolean alternatives = stones != null && mixture != null;
-                String[] options = alternatives ? new String[]{craft, exoticName + " (" + energy + " " + mixture[2] + ")", cancel}
+                String infusion=view.source.rows.get("infusion"+item.id);
+                String[] options = infusion!=null && alternatives ? new String[]{craft,exoticName+" ("+energy+" "+mixture[2]+")",
+                        Messages.titleCase(Messages.get("items.spells.magicalinfusion.name"))+" ("+energy+" "+infusion+")",cancel}
+                        : alternatives ? new String[]{craft, exoticName + " (" + energy + " " + mixture[2] + ")", cancel}
                         : new String[]{craft, cancel};
                 CoopScene.this.add(new WndOptions(new com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite(
                         Integer.parseInt(preview[1])), Messages.get(AlchemyScene.class, "title"), text, options) {
                     @Override protected void onSelect(int index) {
                         if (controller.frame().image != view.source) return;
-                        if (index == 0 && stones != null) controller.act(view.source, "BREW_RUNESTONES", cell, item.id);
+                        if (index==2 && infusion!=null && alternatives) controller.act(view.source,"BREW_INFUSION",cell,item.id);
+                        else if (index == 0 && stones != null) controller.act(view.source, "BREW_RUNESTONES", cell, item.id);
                         else if (index == 0 || index == 1 && alternatives)
                             controller.act(view.source, view.source.rows.containsKey("brewexotic" + item.id)
                                     ? "BREW_ENCHANTMENT" : "BREW_EXOTIC", cell, item.id);
@@ -549,6 +580,11 @@ public class CoopScene extends PixelScene {
         }
         if (targetMove != null) {
             boolean armor = "BEAMING_RAY".equals(targetMove) || "FLASH".equals(targetMove) || "HALLOWED_GROUND".equals(targetMove) || "WALL_OF_LIGHT".equals(targetMove) || "MNEMONIC_PRAYER".equals(targetMove) || "LAY_ON_HANDS".equals(targetMove) || "HOLY_LANCE".equals(targetMove) || "TRINITY_MIND".equals(targetMove) || "BLESS".equals(targetMove) || "ARMOR_ABILITY".equals(targetMove) || "GUIDING_LIGHT".equals(targetMove) || "SHIELD_OF_LIGHT".equals(targetMove) || "SMITE".equals(targetMove) || "SUNRAY".equals(targetMove);
+            if ("INSERT".equals(targetMove)) {
+                if (targetView == view && view.terrain(cell) >= 0
+                        && controller.act(view.source, targetMove, cell, targetStaff.id)) cancelAim();
+                return;
+            }
             if ("STEAL".equals(targetMove)) {
                 if (targetView == view && view.visible(cell) && (view.monsters.containsKey(cell) || view.chest(cell))
                         && controller.act(view.source, targetMove, cell, targetStaff.id)) cancelAim();

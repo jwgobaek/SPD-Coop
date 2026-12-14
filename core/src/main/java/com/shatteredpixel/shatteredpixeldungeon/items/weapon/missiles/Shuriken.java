@@ -46,8 +46,8 @@ public class Shuriken extends MissileWeapon {
 	}
 
 	@Override
-	protected void onThrow(int cell) {
-		super.onThrow(cell);
+	protected void resolveThrow(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero curUser, int cell) {
+		super.resolveThrow(curUser, cell);
 		if (curUser.buff(ShurikenInstantTracker.class) == null) {
 			//1 less turn as the attack will be instant
 			FlavourBuff.affect(curUser, ShurikenInstantTracker.class, ShurikenInstantTracker.DURATION-1);

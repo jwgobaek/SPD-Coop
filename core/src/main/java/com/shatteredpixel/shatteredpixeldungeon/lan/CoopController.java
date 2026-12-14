@@ -307,6 +307,10 @@ public final class CoopController {
         return submitAction(offered, verb, cell, Long.toString(item));
     }
 
+    public boolean brewBomb(StateImage offered, int cell, long bomb, long reagent) {
+        return submitAction(offered, "BREW_BOMB", cell, bomb+"_"+reagent);
+    }
+
     public boolean brewSeeds(StateImage offered, int cell, long first, long second, long third) {
         return submitAction(offered, "BREW_SEEDS", cell, first + "_" + second + "_" + third);
     }

@@ -47,9 +47,8 @@ public class ArtifactEquipComparison extends HeadlessDungeon {
             boolean worn=step(game,EQUIP,0,item);
             System.out.printf("OUTPUT seat=%d id=%d type=%s kind=%s menu=%s equip=%s%n",
                     seat,id,type.getSimpleName(),row.kind,menu,worn);
-            assertEquals(type.getSimpleName(),type!=SkeletonKey.class,worn);
+            assertTrue(type.getSimpleName(),worn);
             assertEquals(type.getSimpleName(),worn,menu);
-            if (!worn) return;
             assertSame(hero.belongings.artifact,item);
             assertNull(game.hero(1-seat).belongings.artifact);
             equipped=game.checkpoint();

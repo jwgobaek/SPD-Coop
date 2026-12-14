@@ -2417,7 +2417,7 @@ public class Hero extends Char {
 			int door = Dungeon.level.map[doorCell];
 
 			SkeletonKey.keyRecharge skele = buff(SkeletonKey.keyRecharge.class);
-			SkeletonKey.KeyReplacementTracker keyUseTrack = buff(SkeletonKey.KeyReplacementTracker.class);
+			SkeletonKey.KeyReplacementTracker keyUseTrack = SkeletonKey.KeyReplacementTracker.forLocks(this);
 
 			if (skele != null && skele.isCursed() && Random.Int(6) != 0){
 				GLog.n(Messages.get(this, "key_distracted"));
@@ -2467,7 +2467,7 @@ public class Hero extends Char {
 			
 			Heap heap = Dungeon.level.heaps.get( ((HeroAction.OpenChest)curAction).dst );
 			SkeletonKey.keyRecharge skele = buff(SkeletonKey.keyRecharge.class);
-			SkeletonKey.KeyReplacementTracker keyUseTrack = buff(SkeletonKey.KeyReplacementTracker.class);
+			SkeletonKey.KeyReplacementTracker keyUseTrack = SkeletonKey.KeyReplacementTracker.forLocks(this);
 
 			if (skele != null && skele.isCursed()
 					&& (heap.type == Type.LOCKED_CHEST || heap.type == Type.CRYSTAL_CHEST)

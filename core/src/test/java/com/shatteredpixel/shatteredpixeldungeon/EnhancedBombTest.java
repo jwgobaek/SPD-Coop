@@ -13,7 +13,7 @@ import java.util.List;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
-/** Isolated native Recipe and scheduler. No public brew/throw permission. */
+/** Isolated native Recipe and scheduler. This probe bypasses the UI. Throwing stays isolated. */
 public class EnhancedBombTest extends HeadlessDungeon {
     @Test public void enhancementsKeepTheirNativeClockAndPayload() throws Exception {
         for(int seat=0;seat<2;seat++) {

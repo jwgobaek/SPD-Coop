@@ -54,7 +54,10 @@ public final class TrinityDiscoveries {
         REGROWTH(-122, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfRegrowth.class),
         WARDING(-123, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfWarding.class),
         ARCANA(-124, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfArcana.class),
-        ELEMENTS(-125, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfElements.class);
+        ELEMENTS(-125, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfElements.class),
+        FORCE(-126, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfForce.class),
+        SHARPSHOOTING(-127, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfSharpshooting.class),
+        WEALTH(-128, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfWealth.class);
 
         public final int target;
         public final Talent form;

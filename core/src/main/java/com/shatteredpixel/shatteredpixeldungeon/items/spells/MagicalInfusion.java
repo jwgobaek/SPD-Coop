@@ -88,8 +88,30 @@ public class MagicalInfusion extends InventorySpell {
 		}
 	}
 
+	public static boolean supported(Item item) {
+		return item.isUpgradable() && com.shatteredpixel.shatteredpixeldungeon.CoopSession.equipmentForScroll(item)
+				&& !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon);
+	}
+
+	public boolean useFor(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero reader, Item item) {
+		if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.coop==null || !supported(item)
+				|| reader.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune.class)!=null) return false;
+		reader.spend(1f);
+		reader.busy();
+		Invisibility.dispel(reader);
+		if (Random.Float()<talentChance) Talent.onScrollUsed(reader,reader.pos,talentFactor,getClass());
+		upgradeFor(reader,item);
+		if (detach(reader.belongings.backpack)==null) throw new IllegalStateException("Missing infusion");
+		reader.next();
+		return true;
+	}
+
 	public Item upgradeItem( Item item ){
-		ScrollOfUpgrade.upgrade(curUser);
+		return upgradeFor(curUser,item);
+	}
+
+	private Item upgradeFor(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero curUser, Item item) {
+		if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.coop==null) ScrollOfUpgrade.upgrade(curUser);
 
 		Degrade.detach( curUser, Degrade.class );
 
@@ -106,9 +128,10 @@ public class MagicalInfusion extends InventorySpell {
 		}
 
 		GLog.p( Messages.get(this, "infuse") );
-		Badges.validateItemLevelAquired(item);
-
-		Catalog.countUse(item.getClass());
+		if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.coop==null) {
+			Badges.validateItemLevelAquired(item);
+			Catalog.countUse(item.getClass());
+		}
 
 		Statistics.upgradesUsed++;
 

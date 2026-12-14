@@ -31,6 +31,10 @@ import com.shatteredpixel.shatteredpixeldungeon.items.weapon.SpiritBow;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.UnstableSpellbook;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
+import com.shatteredpixel.shatteredpixeldungeon.items.spells.MagicalInfusion;
+import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
+import com.shatteredpixel.shatteredpixeldungeon.CoopAlchemy;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SkeletonKey;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.MasterThievesArmband;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.EtherealChains;
 import java.util.*;
@@ -323,6 +327,8 @@ final class SeatProjection {
                 }
                 if (com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob.volumeAt(cell,com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.WallOfLight.LightWall.class)>0
                         || com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob.volumeAt(cell,com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.WallOfLight.GuestLightWall.class)>0) rows.put("lightwall"+cell,"1");
+                if (com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob.volumeAt(cell, SkeletonKey.KeyWall.class)>0)
+                    rows.put("keywall"+cell,"1");
                 if (stench != null && stench.volume>0 && stench.cur[cell]>0) rows.put("stench"+cell,"1");
                 com.shatteredpixel.shatteredpixeldungeon.levels.traps.Trap trap = level.traps.get(cell);
                 Plant plant = level.plants.get(cell);
@@ -538,6 +544,9 @@ final class SeatProjection {
                         String type=com.shatteredpixel.shatteredpixeldungeon.CoopDarts.preview(item);
                         if (type!=null) rows.put("tipseed"+ids.get(item),selection+","+type);
                     }
+                    if (MagicalInfusion.supported(item)) rows.put("infusegear"+ids.get(item), Integer.toString(selection));
+                    if (item instanceof SkeletonKey && ((SkeletonKey)item).canInsert(hero))
+                        rows.put("insert"+ids.get(item), "1");
                     if (item instanceof MasterThievesArmband && ((MasterThievesArmband)item).canSteal(hero))
                         rows.put("steal"+ids.get(item), "1");
                     if (item instanceof EtherealChains && item.actions(hero).contains(EtherealChains.AC_CAST))
@@ -586,7 +595,12 @@ final class SeatProjection {
                         rows.put("sandalsseed"+ids.get(item), Integer.toString(selection));
                     if (item == portable) rows.put("kitenergy"+ids.get(item), Integer.toString(portable.availableEnergy()));
                     if ((atCauldron || portable != null) && hero.belongings.backpack.contains(item)) {
-                        String preview = com.shatteredpixel.shatteredpixeldungeon.CoopAlchemy.preview(item);
+                        if (CoopAlchemy.baseBomb(item)) rows.put("basebomb"+ids.get(item),"1");
+                        String bomb=CoopAlchemy.bombPreview(item);
+                        if (bomb!=null) rows.put("enhance"+ids.get(item),bomb);
+                        if (CoopAlchemy.canBrewEnchantment(item))
+                            rows.put("infusion"+ids.get(item),Integer.toString(new MagicalInfusion.Recipe().cost(null)));
+                        String preview = CoopAlchemy.preview(item);
                         if (com.shatteredpixel.shatteredpixeldungeon.CoopAlchemy.isSeed(item)) rows.put("brewseed" + ids.get(item), "1");
                         if (com.shatteredpixel.shatteredpixeldungeon.CoopAlchemy.canBrewEnchantment(item))
                             rows.put("brewexotic" + ids.get(item), Integer.toString(new com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ExoticScroll.ScrollToExotic().cost(null)));
@@ -664,8 +678,9 @@ final class SeatProjection {
                     if (rows.containsKey("vaultscore") && com.shatteredpixel.shatteredpixeldungeon.items.quest.EscapeCrystal.rewardAllowed(item,Integer.parseInt(rows.get("vaultscore")))) rows.put("vaultpick"+ids.get(item),"1");
                     if (shop!=null && com.shatteredpixel.shatteredpixeldungeon.CoopTrade.maySell(hero,item))
                         rows.put("sell"+ids.get(item),item.value()+","+(com.shatteredpixel.shatteredpixeldungeon.CoopTrade.sellOne(item) ? 1 : 0));
-                    if (CoopSession.basicMissile(item) && item.isIdentified()) {
-                        String family=item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.TippedDart
+                    if (CoopSession.basicMissile(item) && (item.isIdentified() || CoopSession.upperMissile(item))) {
+                        String family=CoopSession.upperMissile(item) ? item.getClass().getSimpleName().toLowerCase(Locale.ROOT) :
+                                item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.TippedDart
                                 ? item.getClass().getSimpleName().toLowerCase(java.util.Locale.ROOT) :
                                 item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingSpike ? "spike" : item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingKnife ? "knife" :
                         item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.Dart ? "dart" : "stone";
@@ -800,8 +815,8 @@ final class SeatProjection {
             kind=item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRecharging ? "RECHARGING_SCROLL"
                     : item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfLullaby ? "LULLABY_SCROLL"
                     : item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade ? "UPGRADE" : "IDENTIFY";
-        if (!slot.startsWith("F") && CoopSession.basicMissile(item) && item.isIdentified())
-            kind=item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingSpike ? "SPIKE" : item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingKnife ? "KNIFE" :
+        if (!slot.startsWith("F") && CoopSession.basicMissile(item) && (item.isIdentified() || CoopSession.upperMissile(item)))
+            kind=CoopSession.upperMissile(item) ? "MISSILE" : item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingSpike ? "SPIKE" : item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingKnife ? "KNIFE" :
                         item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.Dart ? "DART" : "STONE";
         if (!slot.startsWith("F") && item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll
                 && (!((com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll)item).isKnown()
@@ -819,6 +834,13 @@ final class SeatProjection {
             kind = "SPELLBOOK";
             UnstableSpellbook book = (UnstableSpellbook)item;
             charges = ","+book.charges()+","+book.capacity();
+        }
+        if (!slot.startsWith("F") && item instanceof Bomb) kind="BOMB";
+        if (!slot.startsWith("F") && item instanceof MagicalInfusion) kind="INFUSE";
+        if (!slot.startsWith("F") && item instanceof SkeletonKey) {
+            kind = "SKELETON_KEY";
+            SkeletonKey key = (SkeletonKey)item;
+            charges = ","+key.charges()+","+key.capacity();
         }
         if (!slot.startsWith("F") && item instanceof MasterThievesArmband) {
             kind = "ARMBAND";

@@ -174,6 +174,10 @@ public class PlayerGrowthTest extends HeadlessDungeon {
         if (stage.startsWith("swordcleave")) return SwordCleaveTest.prepare(g, seat, stage);
         if (stage.startsWith("prisonitemfuse")) return FuseTest.stage(g,seat,stage);
         if (stage.startsWith("prisonitemdart")) return TippedDartUseTest.stage(g,seat,stage);
+        if (stage.startsWith("prisoniteminsert")) return SkeletonInsertTest.stage(g,seat);
+        if (stage.startsWith("prisonitemshot")) return UpperThrowTest.stage(g,seat,stage);
+        if (stage.startsWith("prisonitemmakebomb") || stage.startsWith("prisonitemkitbomb") || stage.startsWith("prisonitemfusion"))
+            return KeyAlchemyTest.stage(g,seat,stage);
         if (stage.startsWith("prisonitemsteal")) return EnemyStealTest.stage(g,seat,stage.startsWith("prisonitemstealfull"));
         if (stage.startsWith("prisonitemstance") || stage.startsWith("prisonitemblow") || stage.startsWith("prisonitemreach")) return WeaponFamilyTest.stage(g,seat,stage);
         if (stage.startsWith("prisonitem")) return PrisonEquipmentTest.prepare(g,seat,stage);
@@ -225,6 +229,10 @@ public class PlayerGrowthTest extends HeadlessDungeon {
         if (stage.startsWith("swordcleave")) return g.hero(seat).buff(com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sword.CleaveTracker.class) != null;
         if (stage.startsWith("prisonitemfuse")) return FuseTest.published(g,seat,stage);
         if (stage.startsWith("prisonitemdart")) return TippedDartUseTest.published(g,seat,stage);
+        if (stage.startsWith("prisoniteminsert")) return SkeletonInsertTest.published(g,seat);
+        if (stage.startsWith("prisonitemshot")) return UpperThrowTest.published(g,seat,stage);
+        if (stage.startsWith("prisonitemmakebomb") || stage.startsWith("prisonitemkitbomb") || stage.startsWith("prisonitemfusion"))
+            return KeyAlchemyTest.published(g,seat,stage);
         if (stage.startsWith("prisonitemsteal")) return EnemyStealTest.published(g,seat,stage.startsWith("prisonitemstealfull"));
         if (stage.startsWith("prisonitemstance") || stage.startsWith("prisonitemblow") || stage.startsWith("prisonitemreach")) return WeaponFamilyTest.published(g,seat,stage);
         if (stage.startsWith("prisonitem")) return PrisonEquipmentTest.published(g,seat,stage);
@@ -272,6 +280,10 @@ public class PlayerGrowthTest extends HeadlessDungeon {
     public static String signature(CoopSession g, String stage) {
         if (stage.startsWith("prisonitemfuse")) return FuseTest.signature(g,stage.endsWith("1")?1:0);
         if (stage.startsWith("prisonitemdart")) return TippedDartUseTest.signature(g,stage.endsWith("1")?1:0);
+        if (stage.startsWith("prisoniteminsert")) return SkeletonInsertTest.signature(g,stage.endsWith("1")?1:0);
+        if (stage.startsWith("prisonitemshot")) return UpperThrowTest.signature(g,stage.endsWith("1")?1:0);
+        if (stage.startsWith("prisonitemmakebomb") || stage.startsWith("prisonitemkitbomb") || stage.startsWith("prisonitemfusion"))
+            return KeyAlchemyTest.signature(g,stage.endsWith("1")?1:0,stage);
         if (stage.startsWith("prisonitemsteal")) return EnemyStealTest.signature(g,stage.endsWith("1")?1:0);
         if (stage.startsWith("prisonitemstance") || stage.startsWith("prisonitemblow") || stage.startsWith("prisonitemreach"))
             return WeaponFamilyTest.signature(g,stage.endsWith("1")?1:0);

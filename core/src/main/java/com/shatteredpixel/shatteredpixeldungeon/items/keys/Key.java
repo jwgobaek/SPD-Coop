@@ -61,8 +61,9 @@ public abstract class Key extends Item {
 		hero.spendAndNext( pickupDelay() );
 		GameScene.updateKeyDisplay();
 
-		if (hero.buff(SkeletonKey.KeyReplacementTracker.class) != null){
-			hero.buff(SkeletonKey.KeyReplacementTracker.class).processExcessKeys();
+		SkeletonKey.KeyReplacementTracker tracker = SkeletonKey.KeyReplacementTracker.forLocks(hero);
+		if (tracker != null){
+			tracker.processExcessKeys();
 		}
 
 		return true;

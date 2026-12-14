@@ -348,10 +348,13 @@ public class PrisonBossLevel extends Level {
 			}
 		}
 		
-		for (HeavyBoomerang.CircleBack b : Dungeon.hero.buffs(HeavyBoomerang.CircleBack.class)){
-			if (b.activeDepth() == Dungeon.depth
-					&& (safeArea == null || !safeArea.inside(cellToPoint(b.returnPos())))){
-				storedItems.add(b.cancel());
+		for (int seat=0; seat < (Dungeon.coop == null ? 1 : 2); seat++) {
+			var owner = Dungeon.coop == null ? Dungeon.hero : Dungeon.coop.hero(seat);
+			for (HeavyBoomerang.CircleBack b : owner.buffs(HeavyBoomerang.CircleBack.class)){
+				if ((Dungeon.coop == null ? b.activeDepth() == Dungeon.depth : b.onCurrentFloor())
+						&& (safeArea == null || !safeArea.inside(cellToPoint(b.returnPos())))){
+					storedItems.add(b.cancel());
+				}
 			}
 		}
 		

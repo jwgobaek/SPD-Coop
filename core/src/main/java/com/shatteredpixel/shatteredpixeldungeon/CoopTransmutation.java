@@ -30,7 +30,7 @@ final class CoopTransmutation {
                     && (!item.isEquipped(hero) || item.cursedKnown);
         }
         if (item instanceof MissileWeapon)
-            return !(item instanceof Dart) && ((MissileWeapon)item).tier==1 && CoopSession.basicMissile(item);
+            return !(item instanceof Dart) && ((MissileWeapon)item).tier>=1 && ((MissileWeapon)item).tier<=5 && CoopSession.basicMissile(item);
         if (item.quantity()>1) {
             // A split stack may need a real owner-bound floor drop.
             Heap heap=Dungeon.level.heaps.get(hero.pos);
@@ -46,6 +46,7 @@ final class CoopTransmutation {
         Item result=ScrollOfTransmutation.changeItem(item);
         if (result==null) {
             // InventoryScroll still applies the read animation and time on a failed conversion.
+            game.ownership.claim(page,game.playerOf(hero));
             if (!page.collect(hero.belongings.backpack)) Dungeon.level.drop(page,hero.pos);
         } else if (result!=item) {
             if (item.isEquipped(hero)) {

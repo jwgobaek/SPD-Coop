@@ -86,6 +86,18 @@ abstract public class MissileWeapon extends Weapon {
 	protected float durability = MAX_DURABILITY;
 	// Bound only while the engine resolves a detached coop projectile, including its durability roll.
 	private transient Hero coopThrower;
+
+    protected final boolean returningHit(Hero user, Char target) {
+        Hero previous = coopThrower;
+        coopThrower = user;
+        try {
+            boolean hit = user.shoot(target, this);
+            if (hit) decrementDurability();
+            return hit;
+        } finally {
+            coopThrower = previous;
+        }
+    }
 	protected final Hero missileUser() { return coopThrower==null ? Dungeon.hero : coopThrower; }
 
 	protected float baseUses = 8;
@@ -309,6 +321,9 @@ abstract public class MissileWeapon extends Weapon {
                 || !Dungeon.coop.missileLandingAllowed(user,ordinary))) return -1;
         if (share && (!bow.safeCoopImpact(user,this,Actor.findChar(ordinary))
                 || ordinary != target && !bow.safeCoopImpact(user,this,Actor.findChar(target)))) return -1;
+        if (this instanceof ForceCube && (!ForceCube.allowed(user,target)
+                || ordinary!=target && !ForceCube.allowed(user,ordinary))) return -1;
+        if (this instanceof HeavyBoomerang && !com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(user.pos)) return -1;
         // Validate both possible impact cells before the native trajectory roll consumes any RNG.
         return resolveCoopImpact(user,throwPos(user,target));
     }

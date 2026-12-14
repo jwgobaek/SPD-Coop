@@ -271,18 +271,23 @@ public class DriedRose extends Artifact {
 	}
 
 	/** Cooperative conversion may only retire an idle rose held by the physical owner. */
-	public boolean releaseForTransmutation() {
+	public boolean readyForTransmutation() {
 		if (Dungeon.coop == null || ghostID != 0 || ghost != null) return false;
 		Hero owner = Dungeon.coop.carrierOf(this);
 		if (owner == null || !owner.belongings.backpack.contains(this)
 				|| Dungeon.coop.stairs.hasParkedGhost(owner,Dungeon.coop.ownership.identity(this))
 				|| !com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(owner.pos)
 				|| Dungeon.level.heaps.get(owner.pos) != null) return false;
+		return true;
+	}
+
+	public void releaseForTransmutation() {
+		if (!readyForTransmutation()) throw new IllegalStateException("Rose binding changed");
+		Hero owner = Dungeon.coop.carrierOf(this);
 		if (weapon != null) Dungeon.level.drop(weapon, owner.pos);
 		if (armor != null) Dungeon.level.drop(armor, owner.pos);
 		weapon = null;
 		armor = null;
-		return true;
 	}
 
 	public boolean canOutfit() {
