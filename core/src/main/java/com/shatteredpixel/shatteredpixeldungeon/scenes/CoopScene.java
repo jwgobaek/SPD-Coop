@@ -1300,7 +1300,10 @@ public class CoopScene extends PixelScene {
                     Messages.get(source,warning)));
         }
         lastVaultWarning=warning;
-        String aim="SCROLL_AIM".equals(targetMove) ? Messages.get(v.source.rows.get("scrollkey")+".prompt") : msg("aim");
+        String aim;
+        if ("SCROLL_AIM".equals(targetMove)) aim=Messages.get(v.source.rows.get("scrollkey")+".prompt");
+        else if ("INSERT".equals(targetMove)) aim=Messages.get("items.artifacts.skeletonkey.prompt");
+        else aim=msg("aim");
         hud.apply(v,f.pending==0,targetView!=null ? aim : line,targetView!=null);
     }
 }

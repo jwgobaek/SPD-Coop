@@ -676,6 +676,15 @@ public final class CoopRenderSmoke {
         } else if (insert || dart || missile) {
             if (insert) {
                 waitForButton("cancel");
+                render(()->{
+                    Gizmo hud=find(Game.scene(),g->g.getClass().getSimpleName().equals("CoopHud"));
+                    Field line=hud.getClass().getDeclaredField("lastLine");
+                    line.setAccessible(true);
+                    String prompt=Messages.get(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.SkeletonKey.class,"prompt");
+                    if (!prompt.equals(line.get(hud))) throw new AssertionError("Wrong key aim prompt");
+                    System.out.println("PASS key prompt "+prompt);
+                    return null;
+                });
                 click("cancel");
                 if (frame().image!=before.source || frame().lastAction!=seq) throw new AssertionError("Cancelled key cost");
                 click("bag");
