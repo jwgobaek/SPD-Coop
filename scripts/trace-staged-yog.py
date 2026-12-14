@@ -22,9 +22,15 @@ def main():
         raise RuntimeError("Review damage boundary before instrumenting this revision")
     trace = """if (Dungeon.coop != null && this instanceof Hero && Dungeon.depth == 25 && HP != beforeHit) {
             int seat = this == Dungeon.coop.hero(0) ? 0 : 1;
-            System.out.printf("YOG_HP seed=%d seat=%d active=%d turn=%d time=%s pos=%d before=%d after=%d source=%s%n",
+            // id() can allocate an ID. Only query actors already registered on this floor.
+            int sourceActor = src instanceof Actor && Actor.all().contains(src) ? ((Actor)src).id() : -1;
+            String sourceKind = src instanceof Class ? ((Class<?>)src).getName()
+                    : src == null ? "null" : src.getClass().getName();
+            String effects = buffs().stream().map(b -> b.getClass().getSimpleName()).sorted()
+                    .collect(java.util.stream.Collectors.joining(","));
+            System.out.printf("YOG_HP seed=%d seat=%d active=%d turn=%d time=%s pos=%d before=%d after=%d source=%s actor=%d victim=%d buffs=%s%n",
                     Dungeon.seed,seat,Dungeon.coop.activeSeat(),Dungeon.coop.turn(),Actor.now(),pos,
-                    beforeHit,HP,src == null ? "null" : src.getClass().getName());
+                    beforeHit,HP,sourceKind,sourceActor,id(),effects);
         }
         """
     with tempfile.TemporaryDirectory(prefix="spd-yog-diagnostic-") as folder:

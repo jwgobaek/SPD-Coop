@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.levels.rooms.secret;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Alchemy;
 import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
 import com.shatteredpixel.shatteredpixeldungeon.items.EnergyCrystal;
@@ -46,11 +47,15 @@ import com.watabou.utils.Random;
 import com.watabou.utils.Reflection;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 
 public class SecretLaboratoryRoom extends SecretRoom {
 	
-	private static HashMap<Class<? extends Potion>, Float> potionChances = new HashMap<>();
-	static{
+	private static final HashMap<Class<? extends Potion>, Float> potionChances = weights(false);
+
+	// Random.chances walks the keys. Class hashes vary by VM, even for the same saved stream.
+	static HashMap<Class<? extends Potion>, Float> weights(boolean ordered) {
+		HashMap<Class<? extends Potion>, Float> potionChances = ordered ? new LinkedHashMap<>() : new HashMap<>();
 		potionChances.put(PotionOfHealing.class,        1f);
 		potionChances.put(PotionOfMindVision.class,     2f);
 		potionChances.put(PotionOfFrost.class,          3f);
@@ -62,6 +67,7 @@ public class SecretLaboratoryRoom extends SecretRoom {
 		potionChances.put(PotionOfParalyticGas.class,   4f);
 		potionChances.put(PotionOfPurity.class,         4f);
 		potionChances.put(PotionOfExperience.class,     6f);
+		return potionChances;
 	}
 	
 	public void paint( Level level ) {
@@ -88,7 +94,7 @@ public class SecretLaboratoryRoom extends SecretRoom {
 		level.drop( new EnergyCrystal().quantity(Random.IntRange(3, 5)), pos );
 
 		int n = Random.IntRange( 2, 3 );
-		HashMap<Class<? extends Potion>, Float> chances = new HashMap<>(potionChances);
+		HashMap<Class<? extends Potion>, Float> chances = Dungeon.coop == null ? new HashMap<>(potionChances) : weights(true);
 		for (int i=0; i < n; i++) {
 			do {
 				pos = level.pointToCell(random());

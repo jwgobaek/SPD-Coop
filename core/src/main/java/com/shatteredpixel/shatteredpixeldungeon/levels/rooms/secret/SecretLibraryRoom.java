@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.levels.rooms.secret;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfLullaby;
@@ -42,6 +43,7 @@ import com.watabou.utils.Random;
 import com.watabou.utils.Reflection;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 
 public class SecretLibraryRoom extends SecretRoom {
 	
@@ -55,8 +57,11 @@ public class SecretLibraryRoom extends SecretRoom {
 		return Math.max(7, super.minHeight());
 	}
 	
-	private static HashMap<Class<? extends Scroll>, Float> scrollChances = new HashMap<>();
-	static{
+	private static final HashMap<Class<? extends Scroll>, Float> scrollChances = weights(false);
+
+	// Random.chances walks the keys. Class hashes vary by VM, even for the same saved stream.
+	static HashMap<Class<? extends Scroll>, Float> weights(boolean ordered) {
+		HashMap<Class<? extends Scroll>, Float> scrollChances = ordered ? new LinkedHashMap<>() : new HashMap<>();
 		scrollChances.put( ScrollOfIdentify.class,      1f );
 		scrollChances.put( ScrollOfRemoveCurse.class,   2f );
 		scrollChances.put( ScrollOfMirrorImage.class,   3f );
@@ -68,6 +73,7 @@ public class SecretLibraryRoom extends SecretRoom {
 		scrollChances.put( ScrollOfRetribution.class,   4f );
 		scrollChances.put( ScrollOfTerror.class,        4f );
 		scrollChances.put( ScrollOfTransmutation.class, 6f );
+		return scrollChances;
 	}
 	
 	public void paint( Level level ) {
@@ -86,7 +92,7 @@ public class SecretLibraryRoom extends SecretRoom {
 		entrance.set( Door.Type.HIDDEN );
 		
 		int n = Random.IntRange( 2, 3 );
-		HashMap<Class<? extends Scroll>, Float> chances = new HashMap<>(scrollChances);
+		HashMap<Class<? extends Scroll>, Float> chances = Dungeon.coop == null ? new HashMap<>(scrollChances) : weights(true);
 		for (int i=0; i < n; i++) {
 			int pos;
 			do {

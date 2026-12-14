@@ -50,6 +50,8 @@ public class CavesTrapsTest extends HeadlessDungeon {
             Class<? extends Blob> type=n==0?Freezing.class:n==1?Electricity.class:CorrosiveGas.class;
             Bundle saved;int cell,id;
             try(CoopSession g=CavesInteriorTest.open(570)) {
+                // Recorded positive damage stream. A small hit can heal before observation five.
+                if(n==1) com.watabou.utils.Random.restoreWorld(new long[]{173619399075139L});
                 CavesInteriorTest.arrive(g,12);
                 CavesInteriorTest.stage(g,Spinner.class,seat);
                 while(g.activeSeat()!=seat) TenguArenaTest.waitOne(g);
@@ -71,8 +73,44 @@ public class CavesTrapsTest extends HeadlessDungeon {
                 assertFalse(Dungeon.level.traps.get(cell).active);
                 for(int i=0;i<5;i++) TenguArenaTest.waitOne(g);
                 Hero h=g.hero(seat);
+                if(n==1) {
+                    assertNotNull(h.buff(Paralysis.class));
+                    assertTrue(Blob.volumeAt(cell,type)>0);
+                    assertTrue(h.HP<h.HT);
+                }
                 assertTrue(h.HP<h.HT || h.buff(Chill.class)!=null || h.buff(Frost.class)!=null || h.buff(Corrosion.class)!=null);
             }
+        }
+    }
+
+    @Test public void shockDamageCanRegenerateBeforeFifthWait() {
+        Bundle saved;
+        int cell;
+        try(CoopSession g=CavesInteriorTest.open(570)) {
+            // Observed native rolls 0 and 1. Keep the real regeneration and trap schedule.
+            com.watabou.utils.Random.restoreWorld(new long[]{169132984724103L});
+            CavesInteriorTest.arrive(g,12);
+            CavesInteriorTest.stage(g,Spinner.class,0);
+            while(g.activeSeat()!=0) TenguArenaTest.waitOne(g);
+            cell=g.hero(0).pos+1;
+            StormTrap trap=new StormTrap();
+            Dungeon.level.setTrap(trap,cell);
+            Level.set(cell,Terrain.TRAP);
+            trap.reveal();
+            g.observe(0);
+            assertTrue(CoopFloorsTest.step(g,CoopSession.Action.MOVE,cell,null));
+            assertFalse(trap.active);
+            saved=g.checkpoint();
+        }
+        try(CoopSession g=CoopSession.restore(saved)) {
+            Hero h=g.hero(0);
+            assertEquals(500,h.HP);
+            for(int i=0;i<4;i++) TenguArenaTest.waitOne(g);
+            assertEquals(499,h.HP);
+            TenguArenaTest.waitOne(g);
+            assertEquals(500,h.HP);
+            assertEquals(15,Blob.volumeAt(cell,Electricity.class));
+            assertEquals(15f,h.buff(Paralysis.class).cooldown(),0f);
         }
     }
 }

@@ -467,6 +467,23 @@ public final class VaultPublicRoute {
             return saferStep(view, choice, true);
         }
 
+        // Optional guide comparison only. Never inspect another seat's inventory or invisible position.
+        Input yieldToSwarm(PublicDungeon v, Input choice) {
+            if (v.hp*3>v.maxHp || v.ally<0 || !v.visible(v.ally) || !"ALIVE".equals(v.source.rows.get("allylife"))
+                    || !choice.action.matches("ATTACK|MOVE|THROW")
+                    || !v.monsters.containsValue("Swarm") || dangerDistance(v,v.pos)>1) return choice;
+            int best=-1, score=Integer.MIN_VALUE;
+            for (int dy=-1;dy<=1;dy++) for (int dx=-1;dx<=1;dx++) {
+                int x=v.pos%v.width+dx, y=v.pos/v.width+dy;
+                if (x<0 || y<0 || x>=v.width || y>=v.height) continue;
+                int p=y*v.width+x;
+                if (p==v.pos || !openStep(v,p) || dangerDistance(v,p)<=1) continue;
+                int rank=-4*distance(p,v.ally,v.width)-swarmApproaches(v,p)-visits.getOrDefault(p,0);
+                if (rank>score) {score=rank; best=p;}
+            }
+            return best<0 ? choice : new Input("MOVE",best,0);
+        }
+
         private int swarmRetreats;
         Input avoidIsolatedSwarm(PublicDungeon view, Input choice) {
             boolean contact = view.monsters.entrySet().stream().anyMatch(e -> e.getValue().equals("Swarm")
