@@ -58,6 +58,7 @@ parser.add_argument('--guard-partner', action='store_true', help='Intercept an e
 parser.add_argument('--entrance-rally', action='store_true', help='Rally at the known prison entrance before first contact with a missing partner.')
 parser.add_argument('--withdraw-swarm', action='store_true', help='Use an owned cloak to disengage before the swarm surrounds a scout.')
 parser.add_argument('--avoid-isolated-swarm', action='store_true', help='Withdraw the isolated cleric on first adjacent swarm contact using only observed tiles.')
+parser.add_argument('--sewer-rally', choices=['meet','cover'], help='Return along known safe terrain to the fourth floor entrance until first contact. Cover then escorts a visible ally.')
 parser.add_argument('--stand-crab', action='store_true', help='Fight a single adjacent visible crab when moving away would leave the lone cleric within its reach.')
 parser.add_argument('--yield-swarm', action='store_true', help='Step out of reach at low health beside a visible partner.')
 args=parser.parse_args()
@@ -96,6 +97,8 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.entranceRally=true')
     if args.avoid_isolated_swarm:
         guide_options.append('-Dtrial.avoidIsolatedSwarm=true')
+    if args.sewer_rally:
+        guide_options.append('-Dtrial.sewerRally='+args.sewer_rally)
     if args.stand_crab:
         guide_options.append('-Dtrial.standCrab=true')
     if args.yield_swarm:

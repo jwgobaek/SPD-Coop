@@ -232,6 +232,13 @@ public final class ExperienceProgress {
                 if (Boolean.getBoolean("trial.avoidIsolatedSwarm")) input=guides[seat].avoidIsolatedSwarm(v,input);
                 if (Boolean.getBoolean("trial.withdrawSwarm")) input=guides[seat].withdrawFromSwarm(v,input);
                 if (Boolean.getBoolean("trial.withdrawInvisible")) input=guides[seat].withdrawWhileInvisible(v,input);
+                String rally=System.getProperty("trial.sewerRally");
+                if (rally!=null) {
+                    VaultPublicRoute.Input beforeRally=input;
+                    input=guides[seat].sewerRally(v,input,rally.equals("cover"));
+                    if (beforeRally!=input) System.out.printf("RALLY n=%d seat=%d pos=%d ally=%d original=%s/%d chosen=%s/%d%n",
+                            n,seat,v.pos,v.ally,beforeRally.action,beforeRally.cell,input.action,input.cell);
+                }
                 if (Boolean.getBoolean("trial.entranceRally")) input=guides[seat].rallyAtEntrance(v,input);
                 if (Boolean.getBoolean("trial.guardPartner")) input=guides[seat].guardVisiblePartner(v,input);
                 if (Boolean.getBoolean("trial.followPastShop")) input=guides[seat].followPastShop(v,input);

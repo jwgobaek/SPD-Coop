@@ -617,8 +617,23 @@ public final class VaultPublicRoute {
         private int rallyActions;
 
         Input rallyAtEntrance(PublicDungeon view, Input choice) {
-            if (!view.offered || view.depth != 6 || view.branch != 0 || lastAlly >= 0
-                    || view.ally >= 0 || rallyActions >= 24) return choice;
+            return rallyAtEntrance(view, choice, 6, 24);
+        }
+
+        private boolean reunited;
+        Input sewerRally(PublicDungeon view, Input choice, boolean cover) {
+            if (view.depth != 4 || view.branch != 0 || knownExit >= 0 || view.stair >= 0) return choice;
+            if (view.ally >= 0 && view.visible(view.ally)) reunited=true;
+            if (!reunited) return rallyAtEntrance(view, choice, 4, 36);
+            if (cover && view.ally >= 0 && view.visible(view.ally) && view.monsters.isEmpty()) {
+                return followVisiblePartner(view, choice);
+            }
+            return choice;
+        }
+
+        private Input rallyAtEntrance(PublicDungeon view, Input choice, int depth, int bound) {
+            if (!view.offered || view.depth != depth || view.branch != 0 || lastAlly >= 0
+                    || view.ally >= 0 || rallyActions >= bound) return choice;
             if (!choice.action.equals("MOVE") && !choice.action.equals("SEARCH") && !choice.action.equals("WAIT"))
                 return choice;
             boolean cloaked = view.belongings.stream().anyMatch(item -> view.source.rows.containsKey("cloaked"+item.id));
