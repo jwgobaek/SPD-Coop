@@ -1158,6 +1158,15 @@ public final class VaultPublicRoute {
             if (escort && escortFollower && v.ally>=0 && !returning && v.monsters.isEmpty() && v.floor.isEmpty())
                 return new Input("WAIT",0,0);
             if (returning && v.pos==meetingCell && v.monsters.isEmpty()) return new Input("WAIT",0,0);
+            boolean adjacentExit=Boolean.getBoolean("trial.adjacentExit") && campaignGuide && v.branch==0;
+            if (adjacentExit) {
+                for (int cell=0;cell<v.width*v.height;cell++) {
+                    if (v.visible(cell) && downstairs(v.terrain(cell))) {
+                        knownExit=cell;
+                        break;
+                    }
+                }
+            }
             boolean seekStairs=rendezvousAtStairs && campaignGuide && v.branch==0
                     && (waitAtVisibleExit ? v.monsters.values().stream().noneMatch(Guide::hostile) : v.monsters.isEmpty());
             boolean stayAtExit = meetOnStair && (!hungry || Boolean.getBoolean("trial.holdKnownExit"));
@@ -1202,6 +1211,7 @@ public final class VaultPublicRoute {
                     if (tile<0 || (Terrain.flags[tile]&Terrain.PASSABLE)==0 || v.source.rows.containsKey("aim"+c)
                             || v.source.rows.containsKey("trap"+c)) continue;
                     if (at==v.pos && !v.visible(c)) continue;
+                    if (adjacentExit && (downstairs(tile) || tile==Terrain.ENTRANCE)) continue;
                     dist[c]=dist[at]+1; first[c]=at==v.pos?c:first[at]; queue[tail++]=c;
                     int value=-3*dist[c] - 20*visits.getOrDefault(c,0) - 10*visits.getOrDefault(first[c],0);
                     if (Boolean.getBoolean("trial.shopSupplies") && dangerDistance(v,v.pos)>2) value+=supplyPricePriority(v,c);
@@ -1216,7 +1226,7 @@ public final class VaultPublicRoute {
                         }
                     }
                     boolean frontier=false;
-                    if (downstairs(tile)) knownExit=c;
+                    if (!adjacentExit && downstairs(tile)) knownExit=c;
                     for (int neighbor : new int[]{c-1,c+1,c-v.width,c+v.width}) {
                         if (neighbor>=0 && neighbor<n && v.terrain(neighbor)<0) { value+=8; frontier=true; }
                     }

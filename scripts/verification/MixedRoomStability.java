@@ -97,6 +97,11 @@ public final class MixedRoomStability {
             "wall0","wall1","warpwraith0","warpwraith1","hornhit0","hornhit1","cloakring0","cloakring1",
             "packedcloak0","packedcloak1","bookward0","bookward1","spark0","monkfocus1","poisontip0","elestrike1","food","dart","floor","mine"};
 
+    static final String[] FUSES = {"prisonitemfuseignite0","prisonitemfusewait1","prisonitemfuseblast0",
+            "prisonitemfusepickup1","prisonitemfuseaway0","prisonitemfusereturn1","prisonitemdartrot0",
+            "prisonitemdartclean1","prisonitemdartheal0","prisonitemdarthaste1","prisonitemdartholy0",
+            "prisonitemstancedance1","prisonitemstanceguard0","readingmorphupperthree1","readingmorphupperfour0",
+            "readingmorphupperfive1","readingmirror0","kitbrew1","rosesummon0","floor","mine"};
     static final String[] ARMBAND = {"prisonitemsteal0","prisonitemstealfull1","prisonitemblowcudgel0","prisonitemblowaxe1",
             "prisonitemblowmace0","prisonitemblowbattle1","prisonitemblowhammer0","prisonitemreachspear1",
             "prisonitemreachglaive0","prisonitemdartcraftcold0","prisonitemdartcold1","prisonitemdartshock0",
@@ -172,7 +177,7 @@ public final class MixedRoomStability {
         if (stage.startsWith("ninjalog")) return "ROGUE";
         if (stage.startsWith("cacheinvest")) return seat == stage.charAt(stage.length()-1)-'0' ? "ROGUE" : "MAGE";
         if (stage.matches("(remoteplace|rayblast|warpwraith|hornhit|spark|ice|iceimbue|iceblast|icevolley|imbue|volley)[01]")) return "MAGE";
-        if (stage.matches("prisonitem(dagger|assassin|scythe|dirk|sickle|blow[a-z]+|reach[a-z]+)[01]")) return "DUELIST";
+        if (stage.matches("prisonitem(dagger|assassin|scythe|dirk|sickle|stance[a-z]+|blow[a-z]+|reach[a-z]+)[01]")) return "DUELIST";
         if (stage.matches("(swordcleave|strikekinetic|strikebloom|strikeblock|strikeshock|strikevenom|heroicenergy|challenge|elestrike|feint|monkflurry|monkdash|monkdragonkick|monkmeditate|swap|monkfocus|stance|guardshield|lunge|spike|charged)[01]")) return "DUELIST";
         if (stage.matches("(beamingray|lifelink|divineshield|bookward|paladinheal|paladinaura|prayer|hallow|wall|holylance|cleanse|trinitymindmissilehistory|trinityblockhistory|readrecharge|recallrecharge|trinitybodyhistory|trinitymindhistory|trinityspirithistory|trinityfirehistory|trinity|trinityselect|trinitymind|trinitymindselect|trinityspirit|trinityspiritselect|lightally|lightorder|ascendform|intuition|bless|recallid|radiance|smite|divinesense|sunray|lightshield|light|ward|blessweapon)[01]")) return "CLERIC";
         if (stage.matches("(bowstone|bowrank|bowthrow|poisontip|scoutshot|hawk|direct)[01]") || stage.startsWith("blades")) return "HUNTRESS";
@@ -256,6 +261,15 @@ public final class MixedRoomStability {
 
     static VaultPublicRoute.Input fromView(PublicDungeon view,VaultPublicRoute.Input staged,String stage) {
         String verb=staged.action;
+        if (stage!=null && stage.startsWith("prisonitemfuse") && verb.equals("THROW")) {
+            long id=view.belongings.stream().filter(it->view.source.rows.containsKey("trialthrow"+it.id)
+                    && view.actions(it).contains(verb)).findFirst().orElseThrow().id;
+            return new VaultPublicRoute.Input(verb,staged.cell,id);
+        }
+        if (verb.equals("PICK_UP")) return new VaultPublicRoute.Input(verb,staged.cell,view.floor.get(staged.cell).id);
+        if (verb.equals("SCROLL_TARGET")) return new VaultPublicRoute.Input(verb,staged.cell,
+                view.belongings.stream().filter(it->it.slot.equals("WEAPON") && view.source.rows.containsKey("scrollgear"+it.id))
+                        .findFirst().orElseThrow().id);
         long item=0;
         if (verb.startsWith("ROSE_")) item=view.belongings.stream()
                 .filter(it -> view.actions(it).contains(verb)).findFirst().orElseThrow().id;
@@ -597,6 +611,7 @@ public final class MixedRoomStability {
                 if (Boolean.getBoolean("stability.paidRace")) stage = "paired-exotic"+(i%2);
                 if (Boolean.getBoolean("stability.prisonEquipment")) stage = PRISON_EQUIPMENT[i % PRISON_EQUIPMENT.length];
                 if (Boolean.getBoolean("stability.passage")) stage = PASSAGE[i % PASSAGE.length];
+                if (Boolean.getBoolean("stability.fuses")) stage = FUSES[i % FUSES.length];
                 if (Boolean.getBoolean("stability.armband")) stage = ARMBAND[i % ARMBAND.length];
                 if (Boolean.getBoolean("stability.reading")) stage = READING[i % READING.length];
                 if (Boolean.getBoolean("stability.spellbook")) stage = SPELLBOOK[i % SPELLBOOK.length];
@@ -616,7 +631,7 @@ public final class MixedRoomStability {
                     stage="timed-mine";
                 }
                 int seed="mine".equals(stage) || "timed-mine".equals(stage) ? 571 : 570+i%12;
-                if (stage!=null && stage.startsWith("readingpass")) seed=572;
+                if (stage!=null && (stage.startsWith("readingpass") || stage.startsWith("prisonitemfuse"))) seed=572;
                 trial.room(fixture.temporary.getRoot(),seed,Integer.parseInt(args[1]),stage);
                 trial.observe(fixture.temporary.getRoot(),i+1);
             }

@@ -41,7 +41,42 @@ public final class RoseTransferBoundary extends HeadlessDungeon {
         assertArrayEquals(rng,game.checkpoint().getLongArray("random"));
     }
 
+    // Native floor transfers carry a living ghost along. Exercise a retained record defensively
+    // without inserting a second real Actor or modifying any campaign save.
+    @SuppressWarnings("unchecked")
+    private static void parkedRecord(CoopSession game,int seat,DriedRose rose,Bundle image) {
+        var hero=game.hero(seat);
+        long source=game.ownership.identity(rose);
+        var raw=image.getBundleArray("mobs")[0];
+        assertEquals(source,raw.getLong("source_rose"));
+        assertEquals(hero.id(),raw.getInt("summoner"));
+        var saved=new Bundle();
+        saved.put("level",image);
+        try {
+            var field=CoopFloors.class.getDeclaredField("dormant");
+            field.setAccessible(true);
+            var floors=(java.util.Map<Integer,Bundle>)field.get(game.stairs);
+            assertTrue(floors.isEmpty());
+            floors.put(2,saved);
+            try {
+                var rng=com.watabou.utils.Random.worldState();
+                var blade=rose.ghostWeapon();
+                var armor=rose.ghostArmor();
+                assertTrue(game.stairs.hasParkedGhost(hero,source));
+                assertFalse(game.stairs.hasParkedGhost(hero,source+1));
+                assertThrows(IllegalStateException.class,()->game.stairs.hasParkedGhost(game.hero(1-seat),source));
+                assertNull(ScrollOfTransmutation.changeItem(rose));
+                assertSame(blade,rose.ghostWeapon());
+                assertSame(armor,rose.ghostArmor());
+                assertNull(Dungeon.level.heaps.get(hero.pos));
+                assertArrayEquals(rng,com.watabou.utils.Random.worldState());
+                System.out.printf("ISOLATED_RETAINED_RECORD seat=%d rose=%d ghost=%d%n",seat,source,raw.getInt("id"));
+            } finally { floors.remove(2); }
+        } catch(ReflectiveOperationException ex) { throw new AssertionError(ex); }
+    }
+
     private static void compare(int seat) {
+        var image=new Bundle();
         Bundle saved;
         long source, blade, plate;
         int actor;
@@ -65,6 +100,7 @@ public final class RoseTransferBoundary extends HeadlessDungeon {
             assertTrue(step(game,ROSE_SUMMON,0,rose));
             var ghost=rose.activeGhost(owner);
             actor=ghost.id();
+            image.put("mobs",java.util.List.of(ghost));
             assertSame(sword,ghost.weapon());
             blocked(game,seat,rose);
             assertSame(ghost,Actor.findById(actor));
@@ -116,6 +152,7 @@ public final class RoseTransferBoundary extends HeadlessDungeon {
             assertTrue(owner.belongings.backpack.contains(rose));
             assertFalse(CoopTransmutation.accepts(owner,rose,false));
             assertNull(Dungeon.level.heaps.get(owner.pos));
+            parkedRecord(game,seat,rose,image);
             var replacement=ScrollOfTransmutation.changeItem(rose);
             assertNotNull(replacement);
             assertSame(rose,rose.detachAll(owner.belongings.backpack));
