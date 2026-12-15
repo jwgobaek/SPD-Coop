@@ -17,6 +17,12 @@ import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.Dart;
 import com.shatteredpixel.shatteredpixeldungeon.levels.features.LevelTransition;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.Key;
+import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfFear;
+import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfAggression;
+import com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfDeepSleep;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import java.io.File;
 import java.lang.ref.WeakReference;
@@ -383,6 +389,13 @@ public final class MixedRoomStability {
                         reason="path.obstructed";
                 } else if(!game.knowledge(h).visible(impact)) reason="sight.impact";
                 else if(!CoopSession.supportedLanding(impact)) reason="landing.impact";
+                else if (item instanceof StoneOfFear || item instanceof StoneOfAggression || item instanceof StoneOfDeepSleep) {
+                    // These runestones use Item.throwPos, including a nearer intercepted impact.
+                    Char recipient=Actor.findChar(impact);
+                    if (recipient==game.hero(1-seat)) reason="policy.peer";
+                    else if (recipient!=null && (!(recipient instanceof Mob) || !CoopSession.basicMob(recipient)
+                            || recipient.alignment!=Char.Alignment.ENEMY)) reason="policy.recipient";
+                }
             }
             if (move.action.equals("MOVE")) {
                 int cell=move.cell;
@@ -403,7 +416,9 @@ public final class MixedRoomStability {
                 else if (move.cell!=h.pos || heap==null || heap.hidden || heap.peek()!=item) reason="state.heap";
                 else if (game.ownership.owner(item)!=0 && game.ownership.owner(item)!=game.player(seat))
                     reason="ownership.peer";
-                else if (item.getClass().getSimpleName().matches("Guidebook|CrystalKey|GoldenKey|Stylus"))
+                else if (item instanceof Key && (Dungeon.branch!=0 || ((Key)item).depth!=Dungeon.depth))
+                    reason="policy.keyFloor";
+                else if (item.getClass().getSimpleName().matches("Guidebook|GuidePage|Stylus"))
                     reason="policy.unsupported";
                 else if (!h.belongings.backpack.canHold(item)) reason="state.capacity";
             }
