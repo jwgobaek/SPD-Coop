@@ -14,9 +14,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RINGS = ('FORCE', 'SHARPSHOOTING', 'WEALTH')
-GLYPHS = ('FLOW', 'BRIMSTONE', 'OBFUSCATION', 'ANTIMAGIC')
+GLYPHS = ('FLOW', 'BRIMSTONE', 'OBFUSCATION', 'ANTIMAGIC', 'CAMOUFLAGE', 'VISCOSITY')
 TCP = ('key', 'fuse', 'more-darts', 'stances', 'upper', 'armband', 'darts',
-       'passage', 'transmutation', 'reading', 'recycle', 'shared-keys')
+       'passage', 'transmutation', 'reading', 'recycle', 'shared-keys', 'rations')
 COLUMNS = ('test', 'suite', 'form', 'seat', 'language', 'feature', 'game')
 
 
@@ -26,22 +26,60 @@ def features(ui, flag, *names):
                                     '--list-cases', '--' + flag, *names], text=True).splitlines()
 
 
+# Freeze feature sets by game tree. Never apply the newest runner to an earlier result.
+VERSIONS = {
+    'bf39b5a6f23ede773daddee487f07b4515fee046': (60, 180, 180),
+    'dcf0111dc55ca073ab5bcd35cc9a2a07377f56f2': (61, 224, 206),
+    'b0a89abd07ce76f239cc1b490775cf32a3bb3430': (62, 256, 226),
+}
+
+
+def specification(mode, revision):
+    with (HERE / 'content-cases.tsv').open() as stream:
+        rows = {}
+        for item in csv.DictReader(stream, delimiter='\t'):
+            if int(item['since']) <= revision and item['mode'] == mode:
+                key = item['suite'], item['form'], item['feature']
+                if key in rows:
+                    raise ValueError(f'Duplicate matrix feature {key}')
+                rows[key] = item['verb']
+        return rows
+
+
 def cases(ui, commit):
-    previous = commit == 'bf39b5a6f23ede773daddee487f07b4515fee046'
-    suites = (('armband',) if ui else TCP) + RINGS + GLYPHS
-    # The SYNC60 proof predates the shared key suite and the last two glyphs.
-    excluded = set(features(False, 'shared-keys')) if previous else set()
-    for suite in suites:
-        if previous and suite in ('shared-keys', 'OBFUSCATION', 'ANTIMAGIC'):
-            continue
-        form = suite if suite in RINGS + GLYPHS else ''
-        flag = ('memory' if ui else 'spirit-ring') if suite in RINGS else 'glyph' if form else suite
-        for feature in features(ui, flag, *([form] if form else [])):
-            if previous and feature in excluded:
-                continue
-            for seat in range(2):
-                for lang in (('ko', 'en') if ui else ('',)):
-                    yield ('Desktop' if ui else 'TCP', flag, form, seat, lang, feature, commit)
+    revision = VERSIONS[commit][0]
+    frozen = specification('desktop' if ui else 'tcp', revision)
+    if revision == 62:
+        discovered = []
+        for suite in (('armband',) if ui else TCP) + RINGS + GLYPHS:
+            form = suite if suite in RINGS + GLYPHS else ''
+            flag = ('memory' if ui else 'spirit-ring') if suite in RINGS else 'glyph' if form else suite
+            for feature in features(ui, flag, *([form] if form else [])):
+                discovered.append((flag, form, feature))
+        if Counter(discovered) != Counter(frozen.keys()):
+            raise ValueError('Runner drift: ' + str(set(discovered) ^ set(frozen)))
+    for flag, form, feature in frozen:
+        for seat in range(2):
+            for lang in (('ko', 'en') if ui else ('',)):
+                yield ('Desktop' if ui else 'TCP', flag, form, seat, lang, feature, commit)
+
+
+def binding(root, commit, mode, proofs):
+    # Only relative paths, never tickets. Supply a separately retained digest of this
+    # index when checking a restored copy. The manifest alone cannot authenticate itself.
+    def digest(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    info = root / 'fixed-apk-info.txt'
+    lines = info.read_text().splitlines()
+    assert lines[0].split()[0] == commit
+    apk_hash, apk_name = lines[2].split(maxsplit=1)
+    apk = root / Path(apk_name).name
+    if apk.exists():
+        assert digest(apk) == apk_hash
+    runners = ['verify-prison-content-recovery.py', 'verify-rose-guest-ui.py', 'content-cases.tsv']
+    return dict(game=commit, mode=mode, apk=apk_hash, runners={name: digest(HERE / name) for name in runners},
+                evidence={str(path.relative_to(root)): sha for path, sha in proofs.items()})
 
 
 def png(path):
@@ -66,15 +104,15 @@ def stages(feature, form):
             ['armor-choice', 'armor-applied'] if form in GLYPHS else [])
     if feature.startswith('prisonitemstance'):
         return ['applied']
-    if feature in ('prisonitemmakebomb', 'prisonitemkitbomb', 'prisonitemfusion',
+    if feature in ('prisonitemcurse', 'prisonitemcursekit', 'prisonitemmakebomb', 'prisonitemkitbomb', 'prisonitemfusion',
                    'prisonitemphase', 'prisonitemphasekit', 'prisonitemrecycle', 'prisonitemrecyclekit', 'prisonitemgrab', 'prisonitemgrabkit'):
         return ['preview', 'confirm', 'applied']
-    if feature.startswith('readingmorph') or feature in ('prisonitemfusioncast', 'prisonitemrecyclecast'):
+    if feature.startswith('readingmorph') or feature in ('prisonitemcursecast', 'prisonitemfusioncast', 'prisonitemrecyclecast'):
         return ['target', 'applied']
     return ['tip' if 'craft' in feature else 'aim', 'applied']
 
 
-def verify_tcp(root, suite, seat, feature):
+def verify_tcp(root, suite, seat, feature, expected_verb):
     name = feature + str(seat)
     path = root / 'cloud' / suite / (name + '.json')
     record = json.loads(path.read_text())
@@ -82,6 +120,7 @@ def verify_tcp(root, suite, seat, feature):
     assert pre['body'] == post['body'] and pre['receipt'] == post['receipt'], path
     assert post['version'] > pre['version'] and post['head'] > pre['head'] > 0, path
     version, turn, verb, cell, handles = pre['body'].split()
+    assert verb == expected_verb, (path, verb, expected_verb)
     tag, seq, origin, actor, tick, expected, published, result = pre['receipt'].split()
     # A case is named after the item's owner, not necessarily the actor sending the request.
     assert (tag, tick, expected, result) == ('RESULT', turn, version, 'APPLIED'), path
@@ -127,13 +166,19 @@ def main():
     parser.add_argument('commit')
     parser.add_argument('mode', choices=['tcp', 'desktop'])
     parser.add_argument('--list-only', action='store_true')
+    lock = parser.add_mutually_exclusive_group()
+    lock.add_argument('--record-index', type=Path, help='Create a new build and case hash index after a complete audit')
+    lock.add_argument('--verify-index', type=Path, help='Compare every file with the original build and case hash index')
     args = parser.parse_args()
+    if not __debug__ or args.commit not in VERSIONS or args.list_only and (args.record_index or args.verify_index):
+        parser.error('Use a pinned game revision, assertions enabled, and a full run for index operations')
     assert re.fullmatch('[0-9a-f]{40}', args.commit)
     ui = args.mode == 'desktop'
     expected = list(cases(ui, args.commit))
     assert len(set(expected)) == len(expected) and expected
-    target = (180 if args.commit == 'bf39b5a6f23ede773daddee487f07b4515fee046'
-              else 224 if ui else 206)
+    revision, desktop_count, tcp_count = VERSIONS[args.commit]
+    spec = specification(args.mode, revision)
+    target = desktop_count if ui else tcp_count
     assert len(expected) == target, (len(expected), target)
     if args.list_only:
         writer = csv.writer(sys.stdout)
@@ -148,7 +193,7 @@ def main():
         if ui:
             paths = verify_ui(args.root, form, seat, lang, feature)
         else:
-            path, issuer = verify_tcp(args.root, form or suite, seat, feature)
+            path, issuer = verify_tcp(args.root, form or suite, seat, feature, spec[suite, form, feature])
             paths = [path]
             issuers[issuer] += 1
         for path in paths:
@@ -157,6 +202,13 @@ def main():
         counts[seat, lang] += 1
     if not ui:
         assert set(proofs) == set((args.root / 'cloud').glob('*/*.json'))
+    if args.record_index or args.verify_index:
+        index = binding(args.root, args.commit, args.mode, proofs)
+        if args.record_index:
+            with args.record_index.open('x') as stream:
+                json.dump(index, stream, sort_keys=True, indent=2)
+        elif json.loads(args.verify_index.read_text()) != index:
+            raise ValueError('Build, runner or per-case evidence hash mismatch')
     print('PASS', args.mode, len(expected), counts, 'files', len(proofs), 'request seats', issuers)
     for p, digest in sorted(proofs.items()):
         print(digest, p.relative_to(args.root), sep='  ')

@@ -146,7 +146,9 @@ public final class VaultPublicRoute {
             return item+"/"+from+"/"+to;
         }
         static boolean hostile(String kind) {
-            return !(kind.equals("GhostHero") || kind.equals("MirrorImage") || kind.equals("PrismaticImage") ||
+            // Original player summons appear in the public mob map alongside enemies.
+            return !(kind.equals("Ward") || kind.equals("EarthGuardian") || kind.equals("Lotus") ||
+                    kind.equals("GhostHero") || kind.equals("MirrorImage") || kind.equals("PrismaticImage") ||
                     kind.equals("VaultLaser") || kind.equals("VaultSentry") || kind.equals("VaultMirror") ||
                     kind.equals("VaultTokenDoor") || kind.equals("RatKing") || kind.equals("Ghost") || kind.equals("Shopkeeper") || kind.equals("Sheep"));
         }

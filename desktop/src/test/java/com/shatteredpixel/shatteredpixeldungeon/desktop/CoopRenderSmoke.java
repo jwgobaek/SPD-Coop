@@ -426,6 +426,18 @@ public final class CoopRenderSmoke {
         });
     }
     private static void shot(String name) throws Exception {
+        if (Boolean.getBoolean("spd.test.idleSelection") && (name.equals("aim") || name.equals("target"))) {
+            // Only the robot waits. Both live clients, rendering and the host scheduler keep running.
+            long start=System.nanoTime(), version=frame().image.version, action=frame().lastAction;
+            do {
+                Thread.sleep(100);
+                var current=frame();
+                if (current.dungeon==null || current.image.version!=version || current.pending!=0
+                        || current.lastAction!=action || !current.dungeon.offered)
+                    throw new AssertionError("Lost an idle selection");
+            } while (System.nanoTime()-start<TimeUnit.SECONDS.toNanos(12));
+            System.out.printf("IDLE %s elapsed_ms=%d unchanged=%d%n",name,(System.nanoTime()-start)/1000000,version);
+        }
         Thread.sleep(500);
         Rectangle area=render(()->{
             com.badlogic.gdx.backends.lwjgl3.Lwjgl3Window win=((com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics)Gdx.graphics).getWindow();
@@ -565,6 +577,76 @@ public final class CoopRenderSmoke {
         if (frame().dungeon.belongings.stream().noneMatch(i->i.sprite==(curse ? ItemSpriteSheet.CURSE_INFUSE : phase ? ItemSpriteSheet.PHASE_SHIFT : grab ? ItemSpriteSheet.TELE_GRAB : recycle ? ItemSpriteSheet.RECYCLE : infusion ? ItemSpriteSheet.MAGIC_INFUSE : ItemSpriteSheet.ARCANE_BOMB)
                 && i.id!=first.id && i.quantity==(curse ? 4 : phase ? 6 : grab ? 8 : recycle ? 12 : 1))) throw new AssertionError("Missing original recipe result");
         shot("applied");
+    }
+
+    // Separate GUI processes use the same disposable save. The files below are barriers,
+    // never commands or game state. The other seat must actually see each shared update.
+    private static void lockPair(File profile, int port, int seat) throws Exception {
+        boolean pick=regionShot.contains("pick"), gold=regionShot.contains("gold");
+        String row=gold ? "goldenkeys" : "crystalkeys";
+        String kind=gold ? "LOCKED_CHEST" : "CRYSTAL_CHEST";
+        String address="127.0.0.1:"+port;
+        var client=hostController();
+        client.saved(seat==1);
+        var list=seat==0 ? CoopController.Page.SAVES : CoopController.Page.TICKETS;
+        await(()->client.frame().page==list && !client.busy());
+        if (client.frame().list.size()!=1) throw new AssertionError("Expected one room");
+        var room=client.frame().list.get(0).id;
+        File ready=new File(profile,"ready");
+        if(seat==0) {
+            client.resume(room,false);
+            await(()->frame().dungeon!=null);
+            java.nio.file.Files.createFile(ready.toPath());
+        } else {
+            await(ready::isFile);
+            client.reconnect(room,address);
+        }
+        await(()->frame().dungeon!=null && frame().seat==seat && "IN_GAME".equals(frame().image.rows.get("status")));
+        var initial=frame().dungeon;
+        int target=(pick ? initial.pos : initial.ally)+1;
+        if (initial.ally<0 || !kind.equals(initial.source.rows.get("h"+target)) || initial.source.rows.containsKey(row))
+            throw new AssertionError("Initial lock or partner missing");
+        var folder=profile.toPath();
+        java.nio.file.Files.createFile(folder.resolve("start"+seat));
+        await(()->folder.resolve("start"+(1-seat)).toFile().exists());
+        if (pick) exerciseNewContent();
+        await(()->"1".equals(frame().image.rows.get(row)) && frame().image.version>initial.source.version);
+        long credited=frame().image.version;
+        shot("credit");
+        java.nio.file.Files.createFile(folder.resolve("credited"+seat));
+        await(()->folder.resolve("credited"+(1-seat)).toFile().exists());
+        if (seat==1) {
+            client.leave(false);
+            await(()->frame().page==CoopController.Page.MENU && !client.busy());
+            client.reconnect(room,address);
+        }
+        await(()->frame().dungeon!=null && frame().image.version>=credited+2
+                && "IN_GAME".equals(frame().image.rows.get("status")) && "1".equals(frame().image.rows.get(row)));
+        if (frame().pending!=0) throw new AssertionError("Pending through reconnect");
+        shot("restored");
+        java.nio.file.Files.createFile(folder.resolve("restored"+seat));
+        await(()->folder.resolve("restored"+(1-seat)).toFile().exists());
+        if (pick && frame().dungeon.offered) {
+            long before=frame().lastAction;
+            click("wait");
+            await(()->frame().lastAction>before && frame().pending==0 && "APPLIED".equals(frame().lastResult));
+        }
+        if(!pick) {
+            await(()->frame().dungeon.offered);
+            var old=frame().dungeon;
+            if (!kind.equals(old.source.rows.get("h"+target))) throw new AssertionError("Wrong lock");
+            long before=frame().lastAction;
+            shot("aim");
+            press(mapPoint(old,target));
+            await(()->frame().lastAction>before && frame().pending==0 && "APPLIED".equals(frame().lastResult));
+        }
+        await(()->frame().dungeon.floor.containsKey(target) && !frame().dungeon.chest(target)
+                && !frame().image.rows.containsKey(row) && frame().image.version>credited+2);
+        shot("spent");
+        System.out.printf("PAIR seat=%d action=%s lock=%s cell=%d initial=%d credited=%d spent=%d%n",
+                seat,pick?"PICK_UP":"OPEN",kind,target,initial.source.version,credited,frame().image.version);
+        java.nio.file.Files.createFile(folder.resolve("spent"+seat));
+        await(()->folder.resolve("spent"+(1-seat)).toFile().exists());
     }
 
     private static void exerciseNewContent() throws Exception {
@@ -1708,17 +1790,19 @@ public final class CoopRenderSmoke {
         render(()->{ShatteredPixelDungeon.switchNoFade(TitleScene.class);return null;});
         String guestProfile = System.getProperty("spd.selector.guestProfile");
         int testPort;
-        try (java.net.ServerSocket port=new java.net.ServerSocket(0)) { testPort=port.getLocalPort(); }
+        try (java.net.ServerSocket port=new java.net.ServerSocket(0)) { testPort=Integer.getInteger("spd.pair.port",port.getLocalPort()); }
         render(()->{
             Field active=CoopScene.class.getDeclaredField("active"); active.setAccessible(true);
-            active.set(null,new CoopController(guestProfile == null ? CoopPlatform.root() : new File(guestProfile, "seat1"),null,null,testPort,0,
+            active.set(null,new CoopController(guestProfile == null ? CoopPlatform.root() : new File(guestProfile, "seat"+Integer.getInteger("spd.pair.seat",1)),null,null,testPort,0,
                     new java.util.Random(){@Override public long nextLong(){return !regionShot.isEmpty() ? ((regionShot.endsWith("-input") || regionShot.startsWith("ascent-"))?578:regionShot.startsWith("yog-")?572:regionShot.equals("mine-crystal")?570:(regionShot.startsWith("vault-") || regionShot.equals("imp-vault") || regionShot.equals("halls-21") || regionShot.equals("city-market") || regionShot.startsWith("king-"))?572:571) : latePrison ? 570 : wandmaker ? 577 : seventh ? 581 : deep ? 402 : armored ? 446 : unstable ? 421 : statue ? 416 : golden ? 427 : crystal ? 411 : mimic ? 408 : ghost ? 403 : floors && !sentry ? 415 : 402;}}));
             return null;
         });
         click("title"); await(()->button("host")!=null);
         if (guestProfile != null) {
             if (!regionShot.startsWith("selector-") && !roseScenario() && !regionShot.equals("bookadd-input") && !newContentInput()) throw new IllegalArgumentException("Unsupported guest scenario");
-            guestScenario(new File(guestProfile), testPort);
+            if (System.getProperty("spd.pair.seat")!=null)
+                lockPair(new File(guestProfile),testPort,Integer.getInteger("spd.pair.seat"));
+            else guestScenario(new File(guestProfile), testPort);
             return;
         }
         sceneMetrics("before-room");

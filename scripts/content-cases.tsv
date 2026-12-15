@@ -1,0 +1,178 @@
+since	mode	suite	form	feature	verb
+60	desktop	armband		prisonitemblowaxe	-
+60	desktop	armband		prisonitemblowbattle	-
+60	desktop	armband		prisonitemblowcudgel	-
+60	desktop	armband		prisonitemblowhammer	-
+60	desktop	armband		prisonitemblowmace	-
+60	desktop	armband		prisonitemcombogauntlet	-
+60	desktop	armband		prisonitemcombogloves	-
+60	desktop	armband		prisonitemcombosai	-
+60	desktop	armband		prisonitemdartclean	-
+60	desktop	armband		prisonitemdartcold	-
+60	desktop	armband		prisonitemdartcraftcold	-
+60	desktop	armband		prisonitemdarthaste	-
+60	desktop	armband		prisonitemdartheal	-
+60	desktop	armband		prisonitemdartholy	-
+60	desktop	armband		prisonitemdartrot	-
+60	desktop	armband		prisonitemdartshock	-
+60	desktop	armband		prisonitemdartstun	-
+60	desktop	armband		prisonitemfusion	-
+60	desktop	armband		prisonitemfusioncast	-
+60	desktop	armband		prisonitemgrab	-
+60	desktop	armband		prisonitemgrabcast	-
+60	desktop	armband		prisonitemgrabkit	-
+60	desktop	armband		prisonitemgrabpins	-
+60	desktop	armband		prisoniteminsert	-
+60	desktop	armband		prisonitemkitbomb	-
+60	desktop	armband		prisonitemmakebomb	-
+60	desktop	armband		prisonitemreachglaive	-
+60	desktop	armband		prisonitemreachspear	-
+60	desktop	armband		prisonitemrecycle	-
+60	desktop	armband		prisonitemrecyclecast	-
+60	desktop	armband		prisonitemrecyclekit	-
+60	desktop	armband		prisonitemshotback	-
+60	desktop	armband		prisonitemshotcube	-
+60	desktop	armband		prisonitemshotstar	-
+60	desktop	armband		prisonitemstancedance	-
+60	desktop	armband		prisonitemstanceguard	-
+60	desktop	armband		prisonitemsteal	-
+60	desktop	armband		readingmorphart	-
+60	desktop	armband		readingmorphspent	-
+60	desktop	armband		readingmorphtier	-
+60	desktop	glyph	BRIMSTONE	trinitybodyhistory	-
+60	desktop	glyph	FLOW	trinitybodyhistory	-
+60	desktop	memory	FORCE	trinityspirithistory	-
+60	desktop	memory	SHARPSHOOTING	trinityspirithistory	-
+60	desktop	memory	WEALTH	trinityspirithistory	-
+60	tcp	armband		prisonitemblowaxe	WEAPON_ABILITY
+60	tcp	armband		prisonitemblowbattle	WEAPON_ABILITY
+60	tcp	armband		prisonitemblowcudgel	WEAPON_ABILITY
+60	tcp	armband		prisonitemblowhammer	WEAPON_ABILITY
+60	tcp	armband		prisonitemblowmace	WEAPON_ABILITY
+60	tcp	armband		prisonitemreachglaive	WEAPON_ABILITY
+60	tcp	armband		prisonitemreachspear	WEAPON_ABILITY
+60	tcp	armband		prisonitemsteal	STEAL
+60	tcp	armband		prisonitemstealfull	STEAL
+60	tcp	armband		readingmorphtwo	SCROLL_TARGET
+60	tcp	darts		prisonitemdartblind	THROW
+60	tcp	darts		prisonitemdartcold	THROW
+60	tcp	darts		prisonitemdartcraftcold	TIP_DART
+60	tcp	darts		prisonitemdartpoison	THROW
+60	tcp	darts		prisonitemdartshock	THROW
+60	tcp	darts		prisonitemdartstun	THROW
+60	tcp	fuse		prisonitemfuseaway	TRAVEL
+60	tcp	fuse		prisonitemfuseblast	WAIT
+60	tcp	fuse		prisonitemfuseignite	THROW
+60	tcp	fuse		prisonitemfusepickup	PICK_UP
+60	tcp	fuse		prisonitemfusereturn	TRAVEL
+60	tcp	fuse		prisonitemfusewait	WAIT
+60	tcp	glyph	BRIMSTONE	trinity	ARMOR_ABILITY
+60	tcp	glyph	BRIMSTONE	trinitybodyhistory	BODY_FORM
+60	tcp	glyph	FLOW	trinity	ARMOR_ABILITY
+60	tcp	glyph	FLOW	trinitybodyhistory	BODY_FORM
+60	tcp	key		prisonitemfusion	BREW_INFUSION
+60	tcp	key		prisonitemfusioncast	INFUSE
+60	tcp	key		prisoniteminsert	INSERT
+60	tcp	key		prisonitemkitbomb	BREW_BOMB
+60	tcp	key		prisonitemkitbombfull	BREW_BOMB
+60	tcp	key		prisonitemmakebomb	BREW_BOMB
+60	tcp	key		prisonitemshotback	THROW
+60	tcp	key		prisonitemshotcube	THROW
+60	tcp	key		prisonitemshotstar	THROW
+60	tcp	more-darts		prisonitemdartclean	THROW
+60	tcp	more-darts		prisonitemdarthaste	THROW
+60	tcp	more-darts		prisonitemdartheal	THROW
+60	tcp	more-darts		prisonitemdartholy	THROW
+60	tcp	more-darts		prisonitemdartrot	THROW
+60	tcp	passage		readingblocked	BOOK_FINISH
+60	tcp	passage		readingpassaccept	PASSAGE_ACCEPT
+60	tcp	passage		readingpassdecline	PASSAGE_DECLINE
+60	tcp	passage		readingpassoffer	BOOK_CHOOSE
+60	tcp	reading		readinganti	READ_SCROLL
+60	tcp	reading		readingbegin	READ_SCROLL
+60	tcp	reading		readingblast	READ_SCROLL
+60	tcp	reading		readingbookalt	BOOK_CHOOSE
+60	tcp	reading		readingbookdraw	BOOK_READ
+60	tcp	reading		readingbookplain	BOOK_CHOOSE
+60	tcp	reading		readingcancel	SCROLL_CANCEL
+60	tcp	reading		readingchallenge	READ_SCROLL
+60	tcp	reading		readingdivination	READ_SCROLL
+60	tcp	reading		readingenergy	READ_SCROLL
+60	tcp	reading		readingforesight	READ_SCROLL
+60	tcp	reading		readingmirror	READ_SCROLL
+60	tcp	reading		readingprism	READ_SCROLL
+60	tcp	reading		readingretribution	READ_SCROLL
+60	tcp	reading		readingsiren	READ_SCROLL
+60	tcp	reading		readingsirenhit	SCROLL_AIM
+60	tcp	reading		readingsong	BOOK_CHOOSE
+60	tcp	reading		readingsonghit	SCROLL_AIM
+60	tcp	reading		readingspirit	READ_SCROLL
+60	tcp	reading		readingtarget	SCROLL_TARGET
+60	tcp	reading		readingtele	READ_SCROLL
+60	tcp	recycle		prisonitemcombogauntlet	WEAPON_ABILITY
+60	tcp	recycle		prisonitemcombogloves	WEAPON_ABILITY
+60	tcp	recycle		prisonitemcombosai	WEAPON_ABILITY
+60	tcp	recycle		prisonitemgrab	BREW_GRAB
+60	tcp	recycle		prisonitemgrabcast	GRAB
+60	tcp	recycle		prisonitemgrabkit	BREW_GRAB
+60	tcp	recycle		prisonitemgrabpins	GRAB
+60	tcp	recycle		prisonitemrecycle	BREW_RECYCLE
+60	tcp	recycle		prisonitemrecyclecast	RECYCLE
+60	tcp	recycle		prisonitemrecyclekit	BREW_RECYCLE
+60	tcp	recycle		readingmorpharttarget	SCROLL_TARGET
+60	tcp	recycle		readingmorphspenttarget	SCROLL_TARGET
+60	tcp	spirit-ring	FORCE	trinityspirit	TRINITY_SPIRIT
+60	tcp	spirit-ring	FORCE	trinityspirithistory	SPIRIT_FORM
+60	tcp	spirit-ring	SHARPSHOOTING	trinityspirit	TRINITY_SPIRIT
+60	tcp	spirit-ring	SHARPSHOOTING	trinityspirithistory	SPIRIT_FORM
+60	tcp	spirit-ring	WEALTH	trinityspirit	TRINITY_SPIRIT
+60	tcp	spirit-ring	WEALTH	trinityspirithistory	SPIRIT_FORM
+60	tcp	stances		prisonitemstancedance	WEAPON_ABILITY
+60	tcp	stances		prisonitemstanceguard	WEAPON_ABILITY
+60	tcp	transmutation		readingmorphapply	SCROLL_TARGET
+60	tcp	transmutation		readingmorphstart	READ_SCROLL
+60	tcp	upper		readingmorphupperfive	SCROLL_TARGET
+60	tcp	upper		readingmorphupperfour	SCROLL_TARGET
+60	tcp	upper		readingmorphupperthree	SCROLL_TARGET
+61	desktop	armband		prisonitemfuryaxe	-
+61	desktop	armband		prisonitemlockcrystal	-
+61	desktop	armband		prisonitemlockdoor	-
+61	desktop	armband		prisonitemlockgold	-
+61	desktop	armband		prisonitemlockpickcrystal	-
+61	desktop	armband		prisonitemlockpickgold	-
+61	desktop	armband		prisonitemphase	-
+61	desktop	armband		prisonitemphasecast	-
+61	desktop	armband		prisonitemphasekit	-
+61	desktop	glyph	ANTIMAGIC	trinitybodyhistory	-
+61	desktop	glyph	OBFUSCATION	trinitybodyhistory	-
+61	tcp	glyph	ANTIMAGIC	trinity	ARMOR_ABILITY
+61	tcp	glyph	ANTIMAGIC	trinitybodyhistory	BODY_FORM
+61	tcp	glyph	OBFUSCATION	trinity	ARMOR_ABILITY
+61	tcp	glyph	OBFUSCATION	trinitybodyhistory	BODY_FORM
+61	tcp	shared-keys		prisonitemfuryaxe	WEAPON_ABILITY
+61	tcp	shared-keys		prisonitemlockcrystal	OPEN
+61	tcp	shared-keys		prisonitemlockdoor	UNLOCK
+61	tcp	shared-keys		prisonitemlockgold	OPEN
+61	tcp	shared-keys		prisonitemlockpickcrystal	PICK_UP
+61	tcp	shared-keys		prisonitemlockpickgold	PICK_UP
+61	tcp	shared-keys		prisonitemphase	BREW_PHASE
+61	tcp	shared-keys		prisonitemphasecast	PHASE_SHIFT
+61	tcp	shared-keys		prisonitemphasekit	BREW_PHASE
+62	desktop	armband		prisonitemcurse	-
+62	desktop	armband		prisonitemcursecast	-
+62	desktop	armband		prisonitemcursekit	-
+62	desktop	armband		prisonitemlocklinkcrystal	-
+62	desktop	armband		prisonitemlocklinkgold	-
+62	desktop	armband		prisonitemrunic	-
+62	desktop	glyph	CAMOUFLAGE	trinitybodyhistory	-
+62	desktop	glyph	VISCOSITY	trinitybodyhistory	-
+62	tcp	glyph	CAMOUFLAGE	trinity	ARMOR_ABILITY
+62	tcp	glyph	CAMOUFLAGE	trinitybodyhistory	BODY_FORM
+62	tcp	glyph	VISCOSITY	trinity	ARMOR_ABILITY
+62	tcp	glyph	VISCOSITY	trinitybodyhistory	BODY_FORM
+62	tcp	rations		prisonitemcurse	BREW_CURSE
+62	tcp	rations		prisonitemcursecast	CURSE_INFUSE
+62	tcp	rations		prisonitemcursekit	BREW_CURSE
+62	tcp	rations		prisonitemlocklinkcrystal	OPEN
+62	tcp	rations		prisonitemlocklinkgold	OPEN
+62	tcp	rations		prisonitemrunic	WEAPON_ABILITY
