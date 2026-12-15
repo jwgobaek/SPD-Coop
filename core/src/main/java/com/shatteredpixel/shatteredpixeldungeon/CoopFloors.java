@@ -940,7 +940,10 @@ public final class CoopFloors {
             if (armored || mob.getString("__className").equals(Statue.class.getName())) {
                 count+=inspectFloorItem(mob.getBundle("weapon"),entries,"w"+mob.getInt("id"),parts,seals);
             }
-            if (mob.getString("__className").equals(com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Thief.class.getName()) && !mob.getBundle("item").isNull()) {
+            String thiefClass = mob.getString("__className");
+            if ((thiefClass.equals(com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Thief.class.getName())
+                    || thiefClass.equals(com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Bandit.class.getName()))
+                    && !mob.getBundle("item").isNull()) {
                 count+=inspectFloorItem(mob.getBundle("item"),entries,"th"+mob.getInt("id"),parts,seals);
             }
             if (!mob.contains("items")) continue;

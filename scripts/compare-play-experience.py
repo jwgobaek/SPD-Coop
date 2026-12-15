@@ -16,6 +16,7 @@ parser.add_argument('--seeds', type=int, nargs='+', default=[581,1105])
 parser.add_argument('--front', choices=('WARRIOR','MAGE','HUNTRESS','ROGUE','DUELIST','CLERIC'), default='WARRIOR')
 parser.add_argument('--partner', choices=('WARRIOR','MAGE','HUNTRESS','ROGUE','DUELIST','CLERIC'), default='HUNTRESS')
 parser.add_argument('--policies', nargs='+', choices=('last','split','each'), default=['last','split','each'])
+parser.add_argument('--save-last-meal', action='store_true', help='While above half HP, reserve the last accessible food stack for starvation.')
 parser.add_argument('--campaign-guide', action='store_true', help='Preserve food and close on visible partners near known exits')
 parser.add_argument('--stair-strategy', choices=('scout', 'wait', 'meet'),
                     help='Use known stairs and public frontiers. Wait extends safe pauses. Meet commits to the known stair.')
@@ -101,6 +102,8 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.followPastShop=true')
     if args.guard_partner:
         guide_options.append('-Dtrial.guardPartner=true')
+    if args.save_last_meal:
+        guide_options.append('-Dtrial.saveLastMeal=true')
     if args.escort_exit:
         guide_options.append('-Dtrial.escortExit=true')
     if args.pair_exit or args.flank_exit:

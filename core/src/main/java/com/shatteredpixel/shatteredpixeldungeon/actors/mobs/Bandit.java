@@ -49,7 +49,9 @@ public class Bandit extends Thief {
 			Buff.prolong( hero, Blindness.class, Blindness.DURATION/2f );
 			Buff.affect( hero, Poison.class ).set(Random.IntRange(5, 6) );
 			Buff.prolong( hero, Cripple.class, Cripple.DURATION/2f );
-			Dungeon.observe();
+			if (Dungeon.coop == null) Dungeon.observe();
+			else if (hero == Dungeon.coop.hero(0)) Dungeon.coop.observe(0);
+			else if (hero == Dungeon.coop.hero(1)) Dungeon.coop.observe(1);
 			
 			return true;
 		} else {

@@ -1084,6 +1084,12 @@ public final class VaultPublicRoute {
                     && !v.source.rows.containsKey("aim"+v.pos);
             boolean hungry = v.source.rows.entrySet().stream().anyMatch(row -> row.getKey().matches("b[0-9]+")
                     && (row.getValue().startsWith(BuffIndicator.HUNGER + ",") || row.getValue().startsWith(BuffIndicator.STARVATION + ",")));
+            // Public snapshots only. Compare delaying a last ration while healthy, before starvation.
+            if (hungry && Boolean.getBoolean("trial.saveLastMeal") && v.hp*2>v.maxHp
+                    && !v.buffs.contains(BuffIndicator.STARVATION)
+                    && v.belongings.stream().filter(i->v.actions(i).contains("EAT")).count()==1) {
+                hungry = false;
+            }
             for (PublicDungeon.Loot i : v.belongings) {
                 if (hungry && (v.monsters.isEmpty() || quietShop) && v.actions(i).contains("EAT")) return new Input("EAT",0,i.id);
                 if (v.hp * 3 < v.maxHp && !v.monsters.isEmpty() && !rejectedItems.contains(i.id) && v.actions(i).contains("VAULT_RECALL")) return new Input("VAULT_RECALL",0,i.id);
