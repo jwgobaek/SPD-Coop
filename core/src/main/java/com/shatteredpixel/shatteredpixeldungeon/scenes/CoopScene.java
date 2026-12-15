@@ -128,7 +128,7 @@ public class CoopScene extends PixelScene {
                 showSpells(view,item);
                 break;
             case "WEAPON_ABILITY":
-                if (item.sprite==ItemSpriteSheet.GREATAXE || item.sprite==ItemSpriteSheet.CUDGEL || item.sprite==ItemSpriteSheet.HAND_AXE
+                if (item.sprite==ItemSpriteSheet.RUNIC_BLADE || item.sprite==ItemSpriteSheet.GREATAXE || item.sprite==ItemSpriteSheet.CUDGEL || item.sprite==ItemSpriteSheet.HAND_AXE
                         || item.sprite==ItemSpriteSheet.GLOVES || item.sprite==ItemSpriteSheet.SAI || item.sprite==ItemSpriteSheet.GAUNTLETS
                         || item.sprite==ItemSpriteSheet.MACE || item.sprite==ItemSpriteSheet.BATTLE_AXE
                         || item.sprite==ItemSpriteSheet.WAR_HAMMER || item.sprite==ItemSpriteSheet.SPEAR
@@ -194,7 +194,7 @@ public class CoopScene extends PixelScene {
             case "AUGMENT_GEAR":
                 chooseAugment(view,item);
                 break;
-            case "RECYCLE": case "INFUSE": case "ENCHANT_BOW": case "UPGRADE": case "IDENTIFY":
+            case "RECYCLE": case "CURSE_INFUSE": case "INFUSE": case "ENCHANT_BOW": case "UPGRADE": case "IDENTIFY":
                 add(WndSeatInventory.chooseEquipment(view,controller,item));
                 break;
             default:
@@ -446,22 +446,26 @@ public class CoopScene extends PixelScene {
         if ("SCROLL_AIM".equals(targetMove) && targetView != null) submitEnchant(targetView,"SCROLL_CANCEL",0,0);
         targetView=null; targetStaff=null; targetMove=null; renderFrame();
     }
-    private void chooseReagent(PublicDungeon view,int cell,PublicDungeon.Loot bomb) {
+    private void chooseReagent(PublicDungeon view,int cell,PublicDungeon.Loot base) {
+        boolean curse=view.source.rows.containsKey("curseshard"+base.id);
+        String prefix=curse ? "cursepage" : "enhance";
+        int count=curse ? com.shatteredpixel.shatteredpixeldungeon.items.spells.CurseInfusion.Recipe.OUT_QUANTITY : 1;
         add(WndSeatInventory.select(view,controller,new WndSeatInventory.Selection() {
             public boolean accepts(PublicDungeon.Loot item) {
-                return view.source.rows.containsKey("enhance"+item.id);
+                return view.source.rows.containsKey(prefix+item.id);
             }
             public void select(PublicDungeon.Loot reagent) {
                 if (!accepts(reagent) || controller.frame().image!=view.source) return;
-                String[] preview=view.source.rows.get("enhance"+reagent.id).split(",");
-                String text=Messages.titleCase(Messages.get(preview[0]+".name"))+" ×1\n"
+                String[] preview=view.source.rows.get(prefix+reagent.id).split(",");
+                String text=Messages.titleCase(Messages.get(preview[0]+".name"))+" ×"+count+"\n"
                         +Messages.get(AlchemyScene.class,"energy")+" "+preview[2];
                 CoopScene.this.add(new WndOptions(new com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite(
                         Integer.parseInt(preview[1])),Messages.get(AlchemyScene.class,"title"),text,
                         Messages.get(AlchemyScene.class,"craft"),Messages.get(AlchemyScene.class,"cancel")) {
                     @Override protected void onSelect(int index) {
-                        if (index==0 && controller.frame().image==view.source)
-                            controller.brewBomb(view.source,cell,bomb.id,reagent.id);
+                        if (index!=0 || controller.frame().image!=view.source) return;
+                        if (curse) controller.brewCurse(view.source,cell,base.id,reagent.id);
+                        else controller.brewBomb(view.source,cell,base.id,reagent.id);
                     }
                 });
             }
@@ -471,7 +475,8 @@ public class CoopScene extends PixelScene {
     private void openCauldron(PublicDungeon view, int cell) {
         add(WndSeatInventory.select(view, controller, new WndSeatInventory.Selection() {
             public boolean accepts(PublicDungeon.Loot item) {
-                return view.source.rows.containsKey("grabcost"+item.id) || view.source.rows.containsKey("basebomb"+item.id) && view.source.rows.keySet().stream().anyMatch(k->k.startsWith("enhance"))
+                return view.source.rows.containsKey("curseshard"+item.id) && view.source.rows.keySet().stream().anyMatch(k->k.startsWith("cursepage"))
+                        || view.source.rows.containsKey("grabcost"+item.id) || view.source.rows.containsKey("basebomb"+item.id) && view.source.rows.keySet().stream().anyMatch(k->k.startsWith("enhance"))
                         || view.source.rows.containsKey("brew" + item.id) || view.source.rows.containsKey("brewseed" + item.id)
                         || view.source.rows.containsKey("exoticrecipe" + item.id);
             }
@@ -490,7 +495,7 @@ public class CoopScene extends PixelScene {
                     });
                     return;
                 }
-                if (view.source.rows.containsKey("basebomb"+item.id)) {
+                if (view.source.rows.containsKey("curseshard"+item.id) || view.source.rows.containsKey("basebomb"+item.id)) {
                     chooseReagent(view,cell,item);
                     return;
                 }

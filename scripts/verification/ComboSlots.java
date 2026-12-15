@@ -62,7 +62,7 @@ public final class ComboSlots extends HeadlessDungeon {
         var f=new ComboSlots();
         f.temporary.create();
         f.startBackend();
-        try {for(int seat=0;seat<2;seat++) for(String weapon:new String[]{"combogloves","combosai","combogauntlet","furyaxe"}) run(weapon,seat);}
+        try {for(int seat=0;seat<2;seat++) for(String weapon:new String[]{"combogloves","combosai","combogauntlet","furyaxe","runic"}) run(weapon,seat);}
         finally {f.stopBackend();f.temporary.delete();}
     }
 }

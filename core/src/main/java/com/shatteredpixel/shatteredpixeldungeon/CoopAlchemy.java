@@ -2,6 +2,7 @@ package com.shatteredpixel.shatteredpixeldungeon;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.MagicalInfusion;
+import com.shatteredpixel.shatteredpixeldungeon.items.spells.CurseInfusion;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.Recycle;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.TelekineticGrab;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.PhaseShift;
@@ -129,21 +130,38 @@ public final class CoopAlchemy {
     }
 
     static boolean enhanceBomb(CoopSession game,Hero hero,int cell,Item[] selected) {
+        return selected!=null && selected.length==2 && baseBomb(selected[0])
+                && brewPair(game,hero,cell,selected,new Bomb.EnhanceBomb());
+    }
+
+    public static boolean shard(Item item) {
+        return item instanceof com.shatteredpixel.shatteredpixeldungeon.items.quest.MetalShard;
+    }
+
+    public static boolean cursePage(Item item) {
+        return item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRemoveCurse
+                && item.isIdentified();
+    }
+
+    static boolean brewCurse(CoopSession game,Hero hero,int cell,Item[] selected) {
+        return selected!=null && selected.length==2 && shard(selected[0]) && cursePage(selected[1])
+                && brewPair(game,hero,cell,selected,new CurseInfusion.Recipe());
+    }
+
+    private static boolean brewPair(CoopSession game,Hero hero,int cell,Item[] selected,Recipe recipe) {
         AlchemistsToolkit kit=cell==PORTABLE ? portable(game,hero) : null;
-        if (selected==null || selected.length!=2 || !baseBomb(selected[0])
-                || !accessible(game,hero,cell,kit)) return false;
+        if (!accessible(game,hero,cell,kit)) return false;
         var input=new ArrayList<Item>(2);
         for (Item unit:selected) {
             if (unit==null || unit.quantity()<1 || game.ownership.owner(unit)!=game.playerOf(hero)
                     || !hero.belongings.backpack.contains(unit)) return false;
             input.add(unit);
         }
-        Bomb.EnhanceBomb recipe=new Bomb.EnhanceBomb();
         if (!recipe.testIngredients(input)) return false;
         int cost=recipe.cost(input);
         if (!funded(kit,cost)) return false;
         Item result=recipe.brew(input);
-        if (result==null) throw new IllegalStateException("Missing enhancement result");
+        if (result==null) throw new IllegalStateException("Missing pair recipe result");
         for (Item unit:selected) if (unit.quantity()==0) unit.detachAll(hero.belongings.backpack);
         pay(hero,kit,cost);
         collectResult(game,hero,result);

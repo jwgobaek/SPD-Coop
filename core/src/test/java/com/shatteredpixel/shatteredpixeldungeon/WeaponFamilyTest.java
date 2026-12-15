@@ -26,6 +26,7 @@ public class WeaponFamilyTest extends HeadlessDungeon {
 
     static MeleeWeapon weapon(String feature) {
         switch (feature.replace("prisonitem","").replaceAll("[01]$","")) {
+            case "runic": return new RunicBlade();
             case "furyaxe": return new Greataxe();
             case "combogloves": return new Gloves();
             case "combosai": return new Sai();
@@ -122,7 +123,7 @@ public class WeaponFamilyTest extends HeadlessDungeon {
         }
         boolean reach=feature.contains("reach");
         var target=Actor.findChar(hero.pos+(reach?3:1));
-        return target instanceof Rat && target.HP<target.HT && (reach || feature.contains("furyaxe") || feature.contains("combo") || target.buff(Daze.class)!=null)
+        return target instanceof Rat && target.HP<target.HT && (reach || feature.contains("runic") && hero.buff(RunicBlade.RunicSlashTracker.class)==null || feature.contains("furyaxe") || feature.contains("combo") || target.buff(Daze.class)!=null)
                 && hero.belongings.weapon.getClass()==weapon(feature).getClass()
                 && game.ownership.owner(hero.belongings.weapon)==game.player(seat);
     }
@@ -152,6 +153,33 @@ public class WeaponFamilyTest extends HeadlessDungeon {
             String before=signature(game,seat);
             assertFalse(step(game,WEAPON_ABILITY,input.cell,h.belongings.weapon));
             assertEquals(before,signature(game,seat));
+        }
+    }
+
+    @Test public void runicSlashUsesTheEquippedBladeAndExpiresOnHit() throws Exception {
+        verifySkills(new String[]{"runic"});
+        for (int seat=0;seat<2;seat++) try(var g=open()) {
+            var request=stage(g,seat,"runic");
+            var h=g.hero(seat);
+            var blade=(RunicBlade)h.belongings.weapon;
+            var target=Actor.findChar(request.cell);
+            var pool=h.buff(MeleeWeapon.Charger.class);
+            int charges=pool.charges;
+            target.pos+=2;
+            g.observe(seat);
+            long[] rng=Random.worldState();
+            assertFalse(step(g,WEAPON_ABILITY,target.pos,blade));
+            assertNull(h.buff(RunicBlade.RunicSlashTracker.class));
+            assertEquals(charges,pool.charges);
+            assertArrayEquals(rng,Random.worldState());
+            target.pos=request.cell;
+            g.observe(seat);
+            blade.enchant(new Blocking());
+            float at=Actor.now()+h.cooldown(),delay=h.attackDelay();
+            assertTrue(step(g,WEAPON_ABILITY,request.cell,blade));
+            assertEquals(at+delay,Actor.now()+h.cooldown(),0.001f);
+            assertTrue(published(g,seat,"runic"));
+            assertNull(h.belongings.abilityWeapon);
         }
     }
 

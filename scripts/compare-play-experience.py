@@ -16,7 +16,12 @@ parser.add_argument('--seeds', type=int, nargs='+', default=[581,1105])
 parser.add_argument('--front', choices=('WARRIOR','MAGE','HUNTRESS','ROGUE','DUELIST','CLERIC'), default='WARRIOR')
 parser.add_argument('--partner', choices=('WARRIOR','MAGE','HUNTRESS','ROGUE','DUELIST','CLERIC'), default='HUNTRESS')
 parser.add_argument('--policies', nargs='+', choices=('last','split','each'), default=['last','split','each'])
-parser.add_argument('--save-last-meal', action='store_true', help='While above half HP, reserve the last accessible food stack for starvation.')
+meal = parser.add_mutually_exclusive_group()
+meal.add_argument('--save-last-meal', action='store_true', help='Historical control: mask hunger for a single EAT entry.')
+meal.add_argument('--split-meal', action='store_true', help='Defer EAT only, still count the old EAT entries.')
+meal.add_argument('--count-meals', action='store_true', help='Reserve a single edible FOOD unit independently of horn charge.')
+parser.add_argument('--meal-trace', action='store_true')
+parser.add_argument('--delay-rally', action='store_true', help='Start the fourth-floor rally after eight local decisions.')
 parser.add_argument('--campaign-guide', action='store_true', help='Preserve food and close on visible partners near known exits')
 parser.add_argument('--stair-strategy', choices=('scout', 'wait', 'meet'),
                     help='Use known stairs and public frontiers. Wait extends safe pauses. Meet commits to the known stair.')
@@ -105,6 +110,12 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.guardPartner=true')
     if args.ambush_goo:
         guide_options.extend(['-Dtrial.ambushGoo=true', '-Dtrial.coverGoo=true'])
+    if args.meal_trace:
+        guide_options.append('-Dtrial.mealTrace=true')
+    if args.delay_rally:
+        guide_options.append('-Dtrial.delayRally=true')
+    if args.count_meals or args.split_meal:
+        guide_options.append('-Dtrial.meals='+('units' if args.count_meals else 'split'))
     if args.save_last_meal:
         guide_options.append('-Dtrial.saveLastMeal=true')
     if args.escort_exit:

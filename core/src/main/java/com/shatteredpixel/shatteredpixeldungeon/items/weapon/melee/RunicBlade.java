@@ -36,7 +36,7 @@ import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Callback;
 
-public class RunicBlade extends MeleeWeapon {
+public class RunicBlade extends MeleeWeapon implements MeleeWeapon.TargetedAbility {
 
 	{
 		image = ItemSpriteSheet.RUNIC_BLADE;
@@ -62,15 +62,24 @@ public class RunicBlade extends MeleeWeapon {
 
 	@Override
 	protected void duelistAbility(Hero hero, Integer target) {
-		if (target == null) {
-			return;
-		}
+		useTargetedAbility(hero, target);
+	}
+
+	@Override
+	public boolean useTargetedAbility(Hero hero, Integer target) {
+		if (target == null) return false;
 
 		Char enemy = Actor.findChar(target);
-		if (enemy == null || enemy == hero || hero.isCharmedBy(enemy) || !Dungeon.level.heroFOV[target]) {
+		if (enemy == null || enemy == hero || hero.isCharmedBy(enemy) || (Dungeon.coop == null ? !Dungeon.level.heroFOV[target]
+				: !Dungeon.coop.knowledge(hero).visible(target) || enemy.alignment != Char.Alignment.ENEMY
+				|| enemy.invisible > 0 || !enemy.isAlive())) {
 			GLog.w(Messages.get(this, "ability_no_target"));
-			return;
+			return false;
 		}
+
+		// Do not register a transient tracker on a rejected coop action.
+		// Extended projecting attacks would need a range probe with the boost.
+		if (Dungeon.coop != null && !hero.canAttack(enemy)) return false;
 
 		//we apply here because of projecting
 		RunicSlashTracker tracker = Buff.affect(hero, RunicSlashTracker.class);
@@ -80,15 +89,15 @@ public class RunicBlade extends MeleeWeapon {
 			GLog.w(Messages.get(this, "ability_target_range"));
 			tracker.detach();
 			hero.belongings.abilityWeapon = null;
-			return;
+			return false;
 		}
 		hero.belongings.abilityWeapon = null;
 
-		hero.sprite.attack(enemy.pos, new Callback() {
+		Callback strike = new Callback() {
 			@Override
 			public void call() {
 				beforeAbilityUsed(hero, enemy);
-				AttackIndicator.target(enemy);
+				if (Dungeon.coop == null) AttackIndicator.target(enemy);
 				if (hero.attack(enemy, 1f, 0, Char.INFINITE_ACCURACY)){
 					Sample.INSTANCE.play(Assets.Sounds.HIT_STRONG);
 					if (!enemy.isAlive()){
@@ -96,11 +105,14 @@ public class RunicBlade extends MeleeWeapon {
 					}
 				}
 				tracker.detach();
-				Invisibility.dispel();
+				Invisibility.dispel(hero);
 				hero.spendAndNext(hero.attackDelay());
 				afterAbilityUsed(hero);
 			}
-		});
+		};
+		if (Dungeon.coop == null) hero.sprite.attack(enemy.pos, strike);
+		else strike.call();
+		return true;
 	}
 
 	@Override

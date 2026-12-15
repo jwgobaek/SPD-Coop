@@ -26,6 +26,13 @@ import com.shatteredpixel.shatteredpixeldungeon.Badges;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.effects.particles.ShadowParticle;
 import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
+import com.shatteredpixel.shatteredpixeldungeon.CoopSession;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
+import com.watabou.utils.Random;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.MetalShard;
@@ -51,6 +58,10 @@ public class CurseInfusion extends InventorySpell {
 
 	@Override
 	protected boolean usableOnItem(Item item) {
+		return eligible(item);
+	}
+
+	private static boolean eligible(Item item) {
 		return ((item instanceof EquipableItem && item.isUpgradable()) || item instanceof Wand || item instanceof SpiritBow);
 	}
 
@@ -60,6 +71,33 @@ public class CurseInfusion extends InventorySpell {
 		CellEmitter.get(curUser.pos).burst(ShadowParticle.UP, 5);
 		Sample.INSTANCE.play(Assets.Sounds.CURSED);
 		
+		applyCurse(curUser, item);
+		Badges.validateItemLevelAquired(item);
+		updateQuickslot();
+	}
+
+	public static boolean supported(Hero reader, Item item) {
+		// A worn random curse can immediately enable unsafe explosions or displacement.
+		// Keep these rolls in the pack behind the existing equipment admission rules.
+		if ((item instanceof Weapon || item instanceof Armor) && !reader.belongings.backpack.contains(item)) return false;
+		return eligible(item) && CoopSession.equipmentForScroll(item)
+				&& !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon);
+	}
+
+	// InventorySpell order, without the global inventory selector or solo badge progress.
+	public boolean useFor(Hero reader, Item target) {
+		if (Dungeon.coop == null || !supported(reader, target) || reader.buff(MagicImmune.class) != null) return false;
+		if (detach(reader.belongings.backpack) == null) throw new IllegalStateException("Missing curse infusion");
+		applyCurse(reader, target);
+		reader.spend(1f);
+		reader.busy();
+		Invisibility.dispel(reader);
+		if (Random.Float() < talentChance) Talent.onScrollUsed(reader, reader.pos, talentFactor, getClass());
+		reader.next();
+		return true;
+	}
+
+	private static void applyCurse(Hero reader, Item item) {
 		item.cursed = true;
 		if (item instanceof Weapon) {
 			Weapon w = (Weapon) item;
@@ -90,10 +128,8 @@ public class CurseInfusion extends InventorySpell {
 			((Wand) item).curseInfusionBonus = true;
 			((Wand) item).updateLevel();
 		} else if (item instanceof RingOfMight){
-			curUser.updateHT(false);
+			reader.updateHT(false);
 		}
-		Badges.validateItemLevelAquired(item);
-		updateQuickslot();
 	}
 	
 	@Override
@@ -108,7 +144,7 @@ public class CurseInfusion extends InventorySpell {
 	
 	public static class Recipe extends com.shatteredpixel.shatteredpixeldungeon.items.Recipe.SimpleRecipe {
 
-		private static final int OUT_QUANTITY = 4;
+		public static final int OUT_QUANTITY = 4;
 		
 		{
 			inputs =  new Class[]{ScrollOfRemoveCurse.class, MetalShard.class};

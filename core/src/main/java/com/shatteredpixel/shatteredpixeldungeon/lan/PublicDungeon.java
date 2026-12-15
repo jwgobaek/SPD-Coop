@@ -123,7 +123,7 @@ public final class PublicDungeon {
             case "LULLABY_SCROLL": return "READ_LULLABY";
             case "RECHARGING_SCROLL": return "READ_RECHARGING";
             case "THROW_STONE": case "SLEEP_STONE": case "MISSILE": case "SPIKE": case "DART": case "KNIFE": case "STONE": return "THROW";
-            case "PHASE_SHIFT": case "GRAB": case "RECYCLE": case "INFUSE": case "ENCHANT_BOW": case "UPGRADE": case "IDENTIFY": return item.kind;
+            case "PHASE_SHIFT": case "GRAB": case "RECYCLE": case "CURSE_INFUSE": case "INFUSE": case "ENCHANT_BOW": case "UPGRADE": case "IDENTIFY": return item.kind;
             case "BOW": return "SHOOT";
             case "UNIDENTIFIED_WAND": case "WAND": return "ZAP";
             case "SANDALS": return item.slot.equals("BAG") ? "EQUIP" : "FEED_SEED";
@@ -143,8 +143,8 @@ public final class PublicDungeon {
         }
     }
     public int scrollTarget(Loot item,String verb) {
-        if (verb.equals("INFUSE") || verb.equals("RECYCLE")) {
-            String selected = source.rows.get((verb.equals("RECYCLE")?"recycletarget":"infusegear")+item.id);
+        if (verb.equals("CURSE_INFUSE") || verb.equals("INFUSE") || verb.equals("RECYCLE")) {
+            String selected = source.rows.get((verb.equals("RECYCLE")?"recycletarget":verb.equals("CURSE_INFUSE")?"cursegear":"infusegear")+item.id);
             return selected!=null && belongings.contains(item) ? number(selected,1,2048) : 0;
         }
         if (verb.equals("ENCHANT_BOW")) {
@@ -203,7 +203,7 @@ public final class PublicDungeon {
         if (source.rows.containsKey("ability"+item.id)) verbs.add("ARMOR_ABILITY");
         if(item.slot.equals("BAG")) {
             if (source.rows.containsKey("crown"+item.id)) verbs.add("USE_CROWN");
-            if(item.kind.equals("PHASE_SHIFT") || item.kind.equals("GRAB") || item.kind.equals("RECYCLE") || item.kind.equals("INFUSE") || item.kind.equals("DETECT_MAGIC") || item.kind.equals("GUESS_ITEM") || item.kind.equals("AUGMENT_GEAR") || item.kind.equals("ENCHANT_BOW") || item.kind.equals("UPGRADE") || item.kind.equals("IDENTIFY")) verbs.add(item.kind);
+            if(item.kind.equals("PHASE_SHIFT") || item.kind.equals("GRAB") || item.kind.equals("RECYCLE") || item.kind.equals("CURSE_INFUSE") || item.kind.equals("INFUSE") || item.kind.equals("DETECT_MAGIC") || item.kind.equals("GUESS_ITEM") || item.kind.equals("AUGMENT_GEAR") || item.kind.equals("ENCHANT_BOW") || item.kind.equals("UPGRADE") || item.kind.equals("IDENTIFY")) verbs.add(item.kind);
             if(item.kind.equals("READ_SCROLL")) verbs.add("READ_SCROLL");
             if(item.kind.equals("LULLABY_SCROLL")) verbs.add("READ_LULLABY");
             if(item.kind.equals("RECHARGING_SCROLL")) verbs.add("READ_RECHARGING");

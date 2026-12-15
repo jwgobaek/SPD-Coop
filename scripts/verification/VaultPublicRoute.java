@@ -21,6 +21,57 @@ public final class VaultPublicRoute {
         return Math.abs(from%width-to%width)<=1 && Math.abs(from/width-to/width)<=1;
     }
 
+    /** Counts inventory units, never satiety equivalents. Horn EAT and SNACK draw on the same charges. */
+    static final class Meals {
+        final boolean starving, hungry, healthy;
+        final String policy;
+        int entries, horn;
+        boolean snack, hornMeal;
+        long units;
+        final Map<Integer,Long> food = new TreeMap<>();
+
+        Meals(PublicDungeon v) {
+            this(v.buffs.contains(BuffIndicator.HUNGER), v.buffs.contains(BuffIndicator.STARVATION),
+                    v.hp, v.maxHp, Boolean.getBoolean("trial.saveLastMeal") ? "legacy" : System.getProperty("trial.meals","now"));
+            for (PublicDungeon.Loot item : v.belongings) {
+                if (!item.kind.equals("FOOD") && !item.kind.equals("HORN")) continue;
+                add(item.kind,item.sprite,item.quantity,item.charges,v.actions(item).contains("EAT"),v.actions(item).contains("SNACK"));
+            }
+        }
+
+        Meals(boolean hunger, boolean starvation, int hp, int max, String policy) {
+            starving=starvation;
+            hungry=hunger || starving;
+            healthy=hp*2>max;
+            this.policy=policy;
+        }
+
+        void add(String kind, int sprite, int quantity, int charges, boolean eat, boolean canSnack) {
+            if (eat) entries++;
+            if (kind.equals("HORN")) {
+                horn=charges;
+                snack=canSnack;
+                hornMeal=eat;
+            } else if (eat && kind.equals("FOOD")) {
+                units+=quantity;
+                food.merge(sprite,(long)quantity,Long::sum);
+            }
+        }
+
+        boolean defer(String kind) {
+            if (!hungry || starving || !healthy || policy.equals("now")) return false;
+            return policy.equals("units") ? kind.equals("FOOD") && units==1 : entries==1;
+        }
+
+        boolean hungryForRest() {
+            return hungry && !(policy.equals("legacy") && defer("FOOD"));
+        }
+
+        boolean eat(String kind, boolean safe) {
+            return hungry && safe && !defer(kind);
+        }
+    }
+
     static final class Guide {
         final Map<Integer,Integer> visits = new HashMap<>();
         final Set<Long> rejectedItems = new HashSet<>();
@@ -734,10 +785,12 @@ public final class VaultPublicRoute {
         }
 
         private boolean reunited;
+        int rallyDecisions;
         Input sewerRally(PublicDungeon view, Input choice, boolean cover, int observed) {
             if (view.depth != 4 || view.branch != 0 || knownExit >= 0 || view.stair >= 0) return choice;
             if (view.ally >= 0 && view.visible(view.ally)) reunited=true;
             if (!reunited && observed==view.pos) reunited=true;
+            if (Boolean.getBoolean("trial.delayRally") && ++rallyDecisions <= 8) return choice;
             if (!reunited) return rallyAlongKnownPath(view, choice, 4, 36, observed);
             if (cover && view.ally >= 0 && view.visible(view.ally) && view.monsters.isEmpty()) {
                 return followVisiblePartner(view, choice);
@@ -1114,16 +1167,11 @@ public final class VaultPublicRoute {
                     && v.monsters.containsValue("Shopkeeper") && v.monsters.values().stream().noneMatch(Guide::hostile)
                     && recentShooters.isEmpty() && !v.source.rows.containsKey("trap"+v.pos)
                     && !v.source.rows.containsKey("aim"+v.pos);
-            boolean hungry = v.source.rows.entrySet().stream().anyMatch(row -> row.getKey().matches("b[0-9]+")
-                    && (row.getValue().startsWith(BuffIndicator.HUNGER + ",") || row.getValue().startsWith(BuffIndicator.STARVATION + ",")));
-            // Public snapshots only. Compare delaying a last ration while healthy, before starvation.
-            if (hungry && Boolean.getBoolean("trial.saveLastMeal") && v.hp*2>v.maxHp
-                    && !v.buffs.contains(BuffIndicator.STARVATION)
-                    && v.belongings.stream().filter(i->v.actions(i).contains("EAT")).count()==1) {
-                hungry = false;
-            }
+            Meals meals = new Meals(v);
+            boolean hungry = meals.hungryForRest();
             for (PublicDungeon.Loot i : v.belongings) {
-                if (hungry && (v.monsters.isEmpty() || quietShop) && v.actions(i).contains("EAT")) return new Input("EAT",0,i.id);
+                if (meals.eat(i.kind, v.monsters.isEmpty() || quietShop) && v.actions(i).contains("EAT"))
+                    return new Input("EAT",0,i.id);
                 if (v.hp * 3 < v.maxHp && !v.monsters.isEmpty() && !rejectedItems.contains(i.id) && v.actions(i).contains("VAULT_RECALL")) return new Input("VAULT_RECALL",0,i.id);
                 if (v.hp * 2 < v.maxHp && v.actions(i).contains("DRINK") && (!Boolean.getBoolean("trial.defensivePair") || i.kind.equals("HEALING"))) return new Input("DRINK", 0, i.id);
                 if (!rejectedItems.contains(i.id) && v.actions(i).contains("EQUIP")

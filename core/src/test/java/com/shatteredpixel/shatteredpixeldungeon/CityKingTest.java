@@ -45,10 +45,41 @@ public class CityKingTest extends HeadlessDungeon {
         return door-Dungeon.level.width();
     }
     static Mob subject() {
-        for(Mob subject:Dungeon.level.mobs)
-            if (subject.buff(DwarfKing.KingDamager.class)!=null && subject.isAlive()) return subject;
-        return null;
+        return subject(Dungeon.level.mobs, Boolean.getBoolean("trace.legacySubjects"));
     }
+
+    // Staging chooses a cell. The original actor scheduler and combat RNG remain untouched.
+    static Mob subject(Iterable<Mob> mobs, boolean legacy) {
+        Mob selected=null;
+        java.util.List<Integer> cells=Boolean.getBoolean("trace.subjects") ? new java.util.ArrayList<>() : null;
+        for (Mob subject:mobs) {
+            if (subject.buff(DwarfKing.KingDamager.class)==null || !subject.isAlive()) continue;
+            if (cells!=null) cells.add(subject.pos);
+            if (selected==null || (!legacy && subject.pos<selected.pos)) selected=subject;
+        }
+        if (cells!=null) System.out.printf("SUBJECT turn=%d eligible=%s selected=%d%n",
+                Dungeon.coop.turn(),cells,selected==null ? -1 : selected.pos);
+        return selected;
+    }
+
+    @Test public void stagedMinionsUseTheLowestLiveMarkedCell() {
+        var a=new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat();
+        var b=new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat();
+        a.pos=515;
+        b.pos=505;
+        var list=java.util.Arrays.<Mob>asList(a,b);
+        assertNull(subject(list,false));
+        new DwarfKing.KingDamager().attachTo(a);
+        assertSame(a,subject(list,false));
+        new DwarfKing.KingDamager().attachTo(b);
+        assertSame(a,subject(list,true));
+        assertSame(b,subject(list,false));
+        java.util.Collections.reverse(list);
+        assertSame(b,subject(list,false));
+        b.HP=0;
+        assertSame(a,subject(list,false));
+    }
+
     static void strike(CoopSession game,Mob target) {
         MiningBranchTest.standBeside(game,target.pos);
         assertTrue(game.stopReason()+" "+target,CoopFloorsTest.step(game,CoopSession.Action.ATTACK,target.pos,null));

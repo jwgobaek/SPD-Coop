@@ -34,7 +34,14 @@ public class SharedLockTest extends HeadlessDungeon {
         boolean collect=mode.contains("pick");
         Key item=key(mode,1);
         if (collect) Dungeon.level.drop(item,pos);
-        else Notes.add(item);
+        else if (mode.contains("link")) {
+            // Real PICK_UP by the partner before handing the next offered action to the UI.
+            Dungeon.level.drop(new Food(),pos-1).type=mode.contains("gold")
+                    ? Heap.Type.LOCKED_CHEST : Heap.Type.CRYSTAL_CHEST;
+            MultiAlchemyTest.pick(g,1-seat,item);
+            assertEquals(1,Notes.keyCount(key(mode,1)));
+            SewerBeeTest.offer(g,seat);
+        } else Notes.add(item);
         g.observe(seat);
         return new StagedInput(g,collect?"PICK_UP":door?"UNLOCK":"OPEN",collect?pos:cell);
     }
@@ -44,6 +51,8 @@ public class SharedLockTest extends HeadlessDungeon {
         boolean collect=mode.contains("pick");
         if (Notes.keyCount(key(mode,1))!=(collect?1:0)) return false;
         if (collect) return Dungeon.level.heaps.get(pos)==null;
+        if (mode.contains("link") && Dungeon.level.heaps.get(pos-1).type!=
+                (mode.contains("gold") ? Heap.Type.LOCKED_CHEST : Heap.Type.CRYSTAL_CHEST)) return false;
         if (mode.contains("door")) return Dungeon.level.map[pos+1]==Terrain.EMPTY;
         Heap heap=Dungeon.level.heaps.get(pos+1);
         return heap!=null && heap.type==Heap.Type.HEAP && heap.peek() instanceof Food;
@@ -54,6 +63,59 @@ public class SharedLockTest extends HeadlessDungeon {
         Heap heap=Dungeon.level.heaps.get(pos+1);
         return g.turn()+"/"+Notes.keyCount(new GoldenKey(1))+"/"+Notes.keyCount(new CrystalKey(1))
                 +"/"+Dungeon.level.map[pos+1]+"/"+(heap==null?"-":heap.type+"/"+g.ownership.identity(heap.peek()));
+    }
+
+    @Test public void cursedDistractionSpendsTimeWithoutUsingTheSharedKey() throws Exception {
+        for(int seat=0;seat<2;seat++) for(String type:new String[]{"gold","crystal","door"}) {
+            int distracted=0;
+            for (int seed=572;seed<580 && distracted==0;seed++) {
+                try(var g=CoopSession.open(seed,11,com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass.WARRIOR)) {
+                    g.join(22,com.shatteredpixel.shatteredpixeldungeon.actors.hero.HeroClass.WARRIOR);
+                    var input=stage(g,seat,type);
+                    var key=SkeletonInsertTest.equip(g,seat,0);
+                    key.cursed=true;
+                    var h=g.hero(seat);
+                    int charges=key.charges();
+                    float start=com.shatteredpixel.shatteredpixeldungeon.actors.Actor.now()+h.cooldown();
+                    assertTrue(step(g,type.equals("door")?UNLOCK:OPEN,input.cell,null));
+                    if (Notes.keyCount(key(type,1))==0) {
+                        assertTrue(published(g,seat,type));
+                        continue;
+                    }
+                    assertEquals(start+2*Key.TIME_TO_UNLOCK,
+                            com.shatteredpixel.shatteredpixeldungeon.actors.Actor.now()+h.cooldown(),0.001f);
+                    assertEquals(charges,key.charges());
+                    if (type.equals("door")) assertEquals(Terrain.CRYSTAL_DOOR,Dungeon.level.map[input.cell]);
+                    else assertNotEquals(Heap.Type.HEAP,Dungeon.level.heaps.get(input.cell).type);
+                    assertEquals(1,Notes.keyCount(key(type,1)));
+                    distracted++;
+                    g.checkpoint();
+                }
+            }
+            assertEquals(1,distracted);
+        }
+    }
+
+    @Test public void oneSharedKeyCannotOpenBothLocks() throws Exception {
+        for(int seat=0;seat<2;seat++) for(String type:new String[]{"linkgold","linkcrystal"}) {
+            Bundle saved;
+            try(var g=SkeletonInsertTest.room()) {
+                stage(g,seat,type);
+                saved=g.checkpoint();
+            }
+            try(var g=CoopSession.restore(saved)) {
+                int pos=g.hero(seat).pos;
+                assertTrue(step(g,OPEN,pos+1,null));
+                assertTrue(published(g,seat,type));
+                SewerBeeTest.offer(g,seat);
+                long before=g.turn();
+                assertFalse(step(g,OPEN,pos-1,null));
+                assertEquals(before,g.turn());
+                for(int s=0;s<2;s++) assertNull(ProjectionChecks.decodedSeat(g,s).source.rows.get(
+                        type.contains("gold")?"goldenkeys":"crystalkeys"));
+                g.checkpoint();
+            }
+        }
     }
 
     @Test public void eitherPartnerCanSpendJournalKeysOnlyOnceAfterResume() throws Exception {

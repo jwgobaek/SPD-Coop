@@ -12,13 +12,14 @@ def main():
     parser.add_argument("classpath", help="core test runtime, using absolute paths")
     parser.add_argument("seeds", nargs="+", type=int)
     parser.add_argument("--orders", action="store_true", help="log actor and input order with world state digests")
-    parser.add_argument("--ordered-subjects", action="store_true",
-                        help="Diagnostic only: use lowest cell among eligible D20 minions for the staged attack.")
+    order = parser.add_mutually_exclusive_group()
+    order.add_argument("--ordered-subjects", action="store_true", help="Explicitly select the default lowest-cell rule.")
+    order.add_argument("--legacy-subjects", action="store_true", help="Comparison only: first live marked mob in set order.")
     origin = parser.add_mutually_exclusive_group()
     origin.add_argument("--save-start", type=Path, help="Capture a new synthetic D1 fixture before any staged actions.")
     origin.add_argument("--resume-start", type=Path, help="Repeat from the same synthetic D1 file with its original RNG stream.")
     args = parser.parse_args()
-    if args.ordered_subjects and not args.resume_start:
+    if (args.ordered_subjects or args.legacy_subjects) and not args.resume_start:
         parser.error("Use a fixed --resume-start fixture to compare the staged D20 tie-break.")
     if (args.save_start or args.resume_start) and (not args.orders or len(args.seeds) != 1):
         parser.error("Start checkpoint comparison requires --orders and one seed.")
@@ -55,30 +56,10 @@ def main():
             state = "java.util.Arrays.hashCode(com.watabou.utils.Random.worldState())"
             actor = root / "actors/Actor.java"
             # Use the stored field rather than id() to avoid allocating an ID.
-            if args.save_start or args.resume_start:
-                king = fixtures / "CityKingTest.java"
-                code = king.read_text()
-                # Keep the original predicate and iteration order for the control.
-                # Read positions only. Calling id() here could allocate new actor IDs.
-                old = """for(Mob subject:Dungeon.level.mobs)
-            if (subject.buff(DwarfKing.KingDamager.class)!=null && subject.isAlive()) return subject;
-        return null;"""
-                if code.count(old) != 1:
-                    raise ValueError("Review staged minion eligibility")
-                new = """Mob selected=null;
-        java.util.ArrayList<Integer> eligible=new java.util.ArrayList<>();
-        for (Mob subject:Dungeon.level.mobs) {
-            if (subject.buff(DwarfKing.KingDamager.class)!=null && subject.isAlive()) {
-                eligible.add(subject.pos);
-                if (selected==null || (Boolean.getBoolean("trace.ordered") && subject.pos<selected.pos)) selected=subject;
-            }
-        }
-        System.out.printf("SUBJECT turn=%d eligible=%s selected=%d%n", Dungeon.coop.turn(), eligible,
-                selected==null ? -1 : selected.pos);
-        return selected;"""
-                copy = Path(folder) / king.name
-                copy.write_text(code.replace(old, new))
-                inputs.append(str(copy))
+            king = fixtures / "CityKingTest.java"
+            if "trace.legacySubjects" not in king.read_text():
+                raise ValueError("Need the staged target selection hook")
+            inputs.append(str(king))
             for file, key, statement in (
                 (actor, "doNext = acting.act();",
                  'if (Dungeon.coop != null) System.out.printf("ORDER D%d %d %s %s %d %d%n",'
@@ -132,8 +113,10 @@ def main():
         if args.save_start or args.resume_start:
             startup = ["-Dtrace.start=" + str((args.save_start or args.resume_start).resolve()),
                        "-Dtrace.save=" + ("true" if args.save_start else "false")]
-        if args.ordered_subjects:
-            startup.append("-Dtrace.ordered=true")
+        if args.orders:
+            startup.append("-Dtrace.subjects=true")
+        if args.legacy_subjects:
+            startup.append("-Dtrace.legacySubjects=true")
         result = subprocess.run(["java", "-Xmx512m", *startup, "-cp", folder + os.pathsep + args.classpath,
                                  package + ".VaultAscentRoutes", *map(str, args.seeds)], cwd=assets)
         raise SystemExit(result.returncode)

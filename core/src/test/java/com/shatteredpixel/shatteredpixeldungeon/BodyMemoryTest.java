@@ -14,6 +14,9 @@ import com.watabou.utils.Bundle;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.AntiMagic;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Obfuscation;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfMagicMissile;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Camouflage;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Viscosity;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
 import org.junit.Test;
 import static com.shatteredpixel.shatteredpixeldungeon.CoopFloorsTest.step;
 import static com.shatteredpixel.shatteredpixeldungeon.CoopSession.Action.*;
@@ -25,6 +28,9 @@ public class BodyMemoryTest extends HeadlessDungeon {
 
     @Test public void obfuscationRaisesOnlyTheWearersStealth() throws Exception { verify("OBFUSCATION"); }
     @Test public void antiMagicReducesOnlyTheReadersMagicDamage() throws Exception { verify("ANTIMAGIC"); }
+
+    @Test public void camouflageConcealsOnlyTheTramplingReader() throws Exception { verify("CAMOUFLAGE"); }
+    @Test public void viscosityDefersOnlyTheReadersDamage() throws Exception { verify("VISCOSITY"); }
 
     private void verify(String name) throws Exception {
         String old=System.setProperty("spd.selector.glyph",name);
@@ -65,7 +71,26 @@ public class BodyMemoryTest extends HeadlessDungeon {
                     assertEquals(actor,h.buff(BodyFormBuff.class).id());
                     assertTrue(SealArtsTest.published(g,"trinity",seat));
                     var peer=g.hero(1-seat);
-                    if (name.equals("FLOW")) {
+                    if (name.equals("CAMOUFLAGE")) {
+                        assertTrue(h.glyphLevel(Camouflage.class)>=0);
+                        assertNull(h.buff(Invisibility.class));
+                        Level.set(h.pos,Terrain.HIGH_GRASS);
+                        com.shatteredpixel.shatteredpixeldungeon.levels.features.HighGrass.trample(Dungeon.level,h.pos);
+                        assertNotNull(h.buff(Invisibility.class));
+                        assertNull(peer.buff(Invisibility.class));
+                        assertEquals(-1,peer.glyphLevel(Camouflage.class));
+                    } else if (name.equals("VISCOSITY")) {
+                        assertTrue(h.glyphLevel(Viscosity.class)>=0);
+                        h.belongings.armor().proc(peer,h,6);
+                        var tracker=h.buff(Viscosity.ViscosityTracker.class);
+                        assertNotNull(tracker);
+                        int immediate=tracker.deferDamage(6);
+                        tracker.detach();
+                        assertTrue(immediate<6);
+                        assertEquals(6-immediate,h.buff(Viscosity.DeferedDamage.class).totalIncomingDMG());
+                        assertNull(peer.buff(Viscosity.DeferedDamage.class));
+                        assertEquals(-1,peer.glyphLevel(Viscosity.class));
+                    } else if (name.equals("FLOW")) {
                         Level.set(h.pos,Terrain.EMPTY);
                         float dry=h.speed();
                         Level.set(h.pos,Terrain.WATER);
@@ -93,6 +118,8 @@ public class BodyMemoryTest extends HeadlessDungeon {
                     assertFalse(h.isImmune(Burning.class));
                     assertEquals(-1,h.glyphLevel(Obfuscation.class));
                     assertEquals(-1,h.glyphLevel(AntiMagic.class));
+                    assertEquals(-1,h.glyphLevel(Camouflage.class));
+                    assertEquals(-1,h.glyphLevel(Viscosity.class));
                 }
             }
         } finally {

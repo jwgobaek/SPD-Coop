@@ -32,6 +32,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.UnstableSpellbook;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.MagicalInfusion;
+import com.shatteredpixel.shatteredpixeldungeon.items.spells.CurseInfusion;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.Recycle;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.TelekineticGrab;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.PhaseShift;
@@ -557,6 +558,7 @@ final class SeatProjection {
                         if (type!=null) rows.put("tipseed"+ids.get(item),selection+","+type);
                     }
                     if (Recycle.selectable(hero,item)) rows.put("recycletarget"+ids.get(item), Integer.toString(selection));
+                    if (CurseInfusion.supported(hero,item)) rows.put("cursegear"+ids.get(item), Integer.toString(selection));
                     if (MagicalInfusion.supported(item)) rows.put("infusegear"+ids.get(item), Integer.toString(selection));
                     if (item instanceof SkeletonKey && ((SkeletonKey)item).canInsert(hero))
                         rows.put("insert"+ids.get(item), "1");
@@ -608,6 +610,9 @@ final class SeatProjection {
                         rows.put("sandalsseed"+ids.get(item), Integer.toString(selection));
                     if (item == portable) rows.put("kitenergy"+ids.get(item), Integer.toString(portable.availableEnergy()));
                     if ((atCauldron || portable != null) && hero.belongings.backpack.contains(item)) {
+                        if (CoopAlchemy.shard(item)) rows.put("curseshard"+ids.get(item),"1");
+                        if (CoopAlchemy.cursePage(item)) rows.put("cursepage"+ids.get(item),
+                                "items.spells.curseinfusion,"+new CurseInfusion().image()+","+new CurseInfusion.Recipe().cost(null));
                         if (CoopAlchemy.baseBomb(item)) rows.put("basebomb"+ids.get(item),"1");
                         String bomb=CoopAlchemy.bombPreview(item);
                         if (bomb!=null) rows.put("enhance"+ids.get(item),bomb);
@@ -858,6 +863,7 @@ final class SeatProjection {
         if (!slot.startsWith("F") && item instanceof PhaseShift) kind="PHASE_SHIFT";
         if (!slot.startsWith("F") && item instanceof TelekineticGrab) kind="GRAB";
         if (!slot.startsWith("F") && item instanceof Recycle) kind="RECYCLE";
+        if (!slot.startsWith("F") && item instanceof CurseInfusion) kind="CURSE_INFUSE";
         if (!slot.startsWith("F") && item instanceof MagicalInfusion) kind="INFUSE";
         if (!slot.startsWith("F") && item instanceof SkeletonKey) {
             kind = "SKELETON_KEY";

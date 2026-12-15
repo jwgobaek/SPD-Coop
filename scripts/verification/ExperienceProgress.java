@@ -290,6 +290,12 @@ public final class ExperienceProgress {
                     }
                     if (v.consent) input=new VaultPublicRoute.Input("TRAVEL",v.stair,0);
                 }
+                if (Boolean.getBoolean("trial.mealTrace")) {
+                    VaultPublicRoute.Meals m=new VaultPublicRoute.Meals(v);
+                    System.out.printf("MEAL n=%d d=%d seat=%d pos=%d hp=%d/%d ally=%d missing=%d hungry=%b starving=%b units=%d sprites=%s horn=%d eatHorn=%b snack=%b defer=%b restHungry=%b danger=%b stair=%d exit=%d action=%s/%d/%d%n",
+                            n,v.depth,seat,v.pos,v.hp,v.maxHp,v.ally,guides[seat].missingTurns,m.hungry,m.starving,m.units,m.food,
+                            m.horn,m.hornMeal,m.snack,m.defer("FOOD"),m.hungryForRest(),!v.monsters.isEmpty(),v.stair,guides[seat].knownExit,input.action,input.cell,input.item);
+                }
                 if (Boolean.getBoolean("trial.traceRecovery") && (v.hp<=v.maxHp/2 || v.depth>=2)) {
                     PublicDungeon observed=v;
                     String supplies=observed.belongings.stream().filter(it -> !observed.actions(it).isEmpty())

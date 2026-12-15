@@ -91,6 +91,40 @@ public class PhaseSpellTest extends HeadlessDungeon {
         }
     }
 
+    @Test public void noDestinationStillConsumesAnAttemptButUnsafeReentryDoesNot() {
+        for(int seat=0;seat<2;seat++) try(var g=SkeletonInsertTest.room()) {
+            var input=stage(g,seat,"phasecast");
+            var h=g.hero(seat);
+            var spell=h.belongings.getItem(PhaseShift.class);
+            var rat=Actor.findChar(input.cell);
+            var level=(com.shatteredpixel.shatteredpixeldungeon.levels.RegularLevel)Dungeon.level;
+            var cells=level.possibleRespawns(rat,h.fieldOfView);
+            assertFalse(cells.isEmpty());
+            int empty=cells.get(0);
+            var plant=new com.shatteredpixel.shatteredpixeldungeon.plants.Fadeleaf();
+            plant.pos=empty;
+            level.plants.put(empty,plant);
+            long[] rng=Random.worldState();
+            long turn=g.turn();
+            assertFalse(step(g,PHASE_SHIFT,input.cell,spell));
+            assertArrayEquals(rng,Random.worldState());
+            assertEquals(6,spell.quantity());
+            assertEquals(turn,g.turn());
+            level.plants.remove(empty);
+            // Remove every native respawn candidate. The singleton cast still runs
+            // the original capped room draws, so it must pay and may not retry.
+            for (int pos:cells) level.passable[pos]=false;
+            assertTrue(level.possibleRespawns(rat,h.fieldOfView).isEmpty());
+            float at=Actor.now()+h.cooldown();
+            assertTrue(step(g,PHASE_SHIFT,input.cell,spell));
+            assertEquals(at+1,Actor.now()+h.cooldown(),0.001f);
+            assertFalse(java.util.Arrays.equals(rng,Random.worldState()));
+            assertSame(rat,Actor.findChar(input.cell));
+            assertNull(rat.buff(Paralysis.class));
+            assertEquals(5,spell.quantity());
+        }
+    }
+
     @Test public void unidentifiedIngredientIsNotAnIdentificationOracle() throws Exception {
         for(int seat=0;seat<2;seat++) try(var g=SkeletonInsertTest.room()) {
             int pot=KeyAlchemyTest.station(g,seat,false);

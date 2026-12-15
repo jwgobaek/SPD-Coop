@@ -61,7 +61,9 @@ public final class TrinityDiscoveries {
         FLOW(-129, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Flow.class),
         BRIMSTONE(-130, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Brimstone.class),
         OBFUSCATION(-131, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Obfuscation.class),
-        ANTIMAGIC(-132, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.AntiMagic.class);
+        ANTIMAGIC(-132, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.AntiMagic.class),
+        CAMOUFLAGE(-133, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Camouflage.class),
+        VISCOSITY(-134, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Viscosity.class);
 
         public final int target;
         public final Talent form;

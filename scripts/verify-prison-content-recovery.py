@@ -32,7 +32,8 @@ def main():
     parser.add_argument('--extra-swords', action='store_true', help='Exercise the three additional native Cleave weapons.')
     parser.add_argument('--fuse', action='store_true', help='Armed heap items, chain, pickup and dormant floor recovery.')
     parser.add_argument('--darts', action='store_true')
-    parser.add_argument('--glyph', choices=('BRIMSTONE','FLOW','OBFUSCATION','ANTIMAGIC'))
+    parser.add_argument('--glyph', choices=('BRIMSTONE','FLOW','OBFUSCATION','ANTIMAGIC','CAMOUFLAGE','VISCOSITY'))
+    parser.add_argument('--rations', action='store_true')
     parser.add_argument('--shared-keys', action='store_true')
     parser.add_argument('--recycle', action='store_true')
     parser.add_argument('--key', action='store_true', help='Key, upper missiles and alchemy transactions.')
@@ -99,6 +100,8 @@ def main():
                     'prisonitemrecyclekit','prisonitemrecyclecast',
                     'prisonitemcombogloves','prisonitemcombosai','prisonitemcombogauntlet',
                     'prisonitemgrab','prisonitemgrabkit','prisonitemgrabcast','prisonitemgrabpins')
+    if args.rations:
+        features = ('prisonitemcurse','prisonitemcursekit','prisonitemcursecast','prisonitemrunic','prisonitemlocklinkgold','prisonitemlocklinkcrystal')
     if args.shared_keys:
         features = ('prisonitemlockpickgold','prisonitemlockpickcrystal','prisonitemlockgold','prisonitemlockcrystal',
                     'prisonitemlockdoor','prisonitemphase','prisonitemphasekit','prisonitemphasecast','prisonitemfuryaxe')

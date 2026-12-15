@@ -166,9 +166,9 @@ final class RoomSync {
     String part(int seat,long token,int index) { return seats[seat].part(token,index); }
 
     private static long[] parseHandles(String verb, String encoded) {
-        if ("BREW_BOMB".equals(verb)) {
+        if ("BREW_BOMB".equals(verb) || "BREW_CURSE".equals(verb)) {
             if (!encoded.matches("[1-9][0-9]{0,18}_[1-9][0-9]{0,18}"))
-                throw new IllegalArgumentException("Expected bomb and reagent handles");
+                throw new IllegalArgumentException("Expected two ingredient handles");
             int split=encoded.indexOf('_');
             return new long[]{Long.parseLong(encoded.substring(0,split)),Long.parseLong(encoded.substring(split+1))};
         }
@@ -229,7 +229,7 @@ final class RoomSync {
         Item item=seats[seat].view.resolve(handle);
         if (usesItem ? item==null : handle!=0) return "REJECT_ITEM";
         Item[] materials = null;
-        if (action == CoopSession.Action.BREW_SEEDS || action == CoopSession.Action.BREW_BOMB) {
+        if (action == CoopSession.Action.BREW_SEEDS || action == CoopSession.Action.BREW_BOMB || action == CoopSession.Action.BREW_CURSE) {
             materials = new Item[handles.length];
             for (int i=0; i<handles.length; i++) {
                 materials[i] = seats[seat].view.resolve(handles[i]);
