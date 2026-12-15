@@ -1,5 +1,9 @@
 # SPD-Coop 개발 진행 기록
 
+## SYNC62 식량 판단과 저주 융합
+
+[최종 검증과 재개 지점](docs/coop/rations-results.md)에 동일 부모에서의 식사 비교, 시드 580의 첫 분기, 19층 연결 실험과 최종 회귀를 기록했다. SYNC61에서 이어지는 실제 게임 형식은 저장 1~31, 층 1~15, LAN v1이다. 아래 기록의 수치는 각 개발판 기준이다.
+
 ## SYNC57 적 절도와 다트 제작
 
 [검증 범위와 다음 저장](docs/coop/armband-results.md) · [재현 절차](docs/coop/replay-private-qa.md)
