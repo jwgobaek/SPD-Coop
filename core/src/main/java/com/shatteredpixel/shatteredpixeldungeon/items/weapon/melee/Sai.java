@@ -39,7 +39,7 @@ import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.Callback;
 
-public class Sai extends MeleeWeapon {
+public class Sai extends MeleeWeapon implements MeleeWeapon.TargetedAbility {
 
 	{
 		image = ItemSpriteSheet.SAI;
@@ -63,9 +63,14 @@ public class Sai extends MeleeWeapon {
 
 	@Override
 	protected void duelistAbility(Hero hero, Integer target) {
+		useTargetedAbility(hero,target);
+	}
+
+	@Override
+	public boolean useTargetedAbility(Hero hero, Integer target) {
 		//+(4+lvl) damage, roughly +60% base damage, +67% scaling
 		int dmgBoost = augment.damageFactor(4 + buffedLvl());
-		Sai.comboStrikeAbility(hero, target, 0, dmgBoost, this);
+		return Sai.comboStrikeAbility(hero, target, 0, dmgBoost, this);
 	}
 
 	@Override
@@ -82,30 +87,32 @@ public class Sai extends MeleeWeapon {
 		return "+" + augment.damageFactor(4 + level);
 	}
 
-	public static void comboStrikeAbility(Hero hero, Integer target, float multiPerHit, int boostPerHit, MeleeWeapon wep){
+	public static boolean comboStrikeAbility(Hero hero, Integer target, float multiPerHit, int boostPerHit, MeleeWeapon wep){
 		if (target == null) {
-			return;
+			return false;
 		}
 
 		Char enemy = Actor.findChar(target);
-		if (enemy == null || enemy == hero || hero.isCharmedBy(enemy) || !Dungeon.level.heroFOV[target]) {
+		if (enemy == null || enemy == hero || hero.isCharmedBy(enemy) || (Dungeon.coop == null ? !Dungeon.level.heroFOV[target]
+				: !Dungeon.coop.knowledge(hero).visible(target) || enemy.alignment != Char.Alignment.ENEMY
+				|| enemy.invisible > 0 || !enemy.isAlive())) {
 			GLog.w(Messages.get(wep, "ability_no_target"));
-			return;
+			return false;
 		}
 
 		hero.belongings.abilityWeapon = wep;
 		if (!hero.canAttack(enemy)){
 			GLog.w(Messages.get(wep, "ability_target_range"));
 			hero.belongings.abilityWeapon = null;
-			return;
+			return false;
 		}
 		hero.belongings.abilityWeapon = null;
 
-		hero.sprite.attack(enemy.pos, new Callback() {
+		Callback strike = new Callback() {
 			@Override
 			public void call() {
 				wep.beforeAbilityUsed(hero, enemy);
-				AttackIndicator.target(enemy);
+				if (Dungeon.coop == null) AttackIndicator.target(enemy);
 
 				int recentHits = 0;
 				ComboStrikeTracker buff = hero.buff(ComboStrikeTracker.class);
@@ -119,7 +126,7 @@ public class Sai extends MeleeWeapon {
 					wep.onAbilityKill(hero, enemy);
 				}
 
-				Invisibility.dispel();
+				Invisibility.dispel(hero);
 				hero.spendAndNext(hero.attackDelay());
 				if (recentHits >= 2 && hit){
 					Sample.INSTANCE.play(Assets.Sounds.HIT_STRONG);
@@ -127,7 +134,10 @@ public class Sai extends MeleeWeapon {
 
 				wep.afterAbilityUsed(hero);
 			}
-		});
+		};
+		if (Dungeon.coop == null) hero.sprite.attack(enemy.pos, strike);
+		else strike.call();
+		return true;
 	}
 
 	public static class ComboStrikeTracker extends Buff {
@@ -143,12 +153,13 @@ public class Sai extends MeleeWeapon {
 
 		@Override
 		public int icon() {
-			if (Dungeon.hero.belongings.weapon() instanceof Gloves
-					|| Dungeon.hero.belongings.weapon() instanceof Sai
-					|| Dungeon.hero.belongings.weapon() instanceof Gauntlet
-					|| Dungeon.hero.belongings.secondWep() instanceof Gloves
-					|| Dungeon.hero.belongings.secondWep() instanceof Sai
-					|| Dungeon.hero.belongings.secondWep() instanceof Gauntlet) {
+			Hero owner = target instanceof Hero ? (Hero)target : Dungeon.hero;
+			if (owner.belongings.weapon() instanceof Gloves
+					|| owner.belongings.weapon() instanceof Sai
+					|| owner.belongings.weapon() instanceof Gauntlet
+					|| owner.belongings.secondWep() instanceof Gloves
+					|| owner.belongings.secondWep() instanceof Sai
+					|| owner.belongings.secondWep() instanceof Gauntlet) {
 				return BuffIndicator.DUEL_COMBO;
 			} else {
 				return BuffIndicator.NONE;

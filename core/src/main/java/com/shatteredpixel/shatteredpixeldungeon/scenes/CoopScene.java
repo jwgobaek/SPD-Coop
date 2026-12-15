@@ -89,7 +89,7 @@ public class CoopScene extends PixelScene {
                     }
                 }));
                 break;
-            case "INSERT": case "STEAL": case "CHAIN_CAST": case "ROOT_AIM": case "ROSE_DIRECT": case "SCRY":
+            case "GRAB": case "INSERT": case "STEAL": case "CHAIN_CAST": case "ROOT_AIM": case "ROSE_DIRECT": case "SCRY":
                 targetView=view; targetMove=action; targetStaff=item; renderFrame();
                 break;
             case "ROOT_SELF":
@@ -129,6 +129,7 @@ public class CoopScene extends PixelScene {
                 break;
             case "WEAPON_ABILITY":
                 if (item.sprite==ItemSpriteSheet.CUDGEL || item.sprite==ItemSpriteSheet.HAND_AXE
+                        || item.sprite==ItemSpriteSheet.GLOVES || item.sprite==ItemSpriteSheet.SAI || item.sprite==ItemSpriteSheet.GAUNTLETS
                         || item.sprite==ItemSpriteSheet.MACE || item.sprite==ItemSpriteSheet.BATTLE_AXE
                         || item.sprite==ItemSpriteSheet.WAR_HAMMER || item.sprite==ItemSpriteSheet.SPEAR
                         || item.sprite==ItemSpriteSheet.GLAIVE || item.sprite==ItemSpriteSheet.DIRK || item.sprite==ItemSpriteSheet.SICKLE
@@ -193,7 +194,7 @@ public class CoopScene extends PixelScene {
             case "AUGMENT_GEAR":
                 chooseAugment(view,item);
                 break;
-            case "INFUSE": case "ENCHANT_BOW": case "UPGRADE": case "IDENTIFY":
+            case "RECYCLE": case "INFUSE": case "ENCHANT_BOW": case "UPGRADE": case "IDENTIFY":
                 add(WndSeatInventory.chooseEquipment(view,controller,item));
                 break;
             default:
@@ -470,12 +471,25 @@ public class CoopScene extends PixelScene {
     private void openCauldron(PublicDungeon view, int cell) {
         add(WndSeatInventory.select(view, controller, new WndSeatInventory.Selection() {
             public boolean accepts(PublicDungeon.Loot item) {
-                return view.source.rows.containsKey("basebomb"+item.id) && view.source.rows.keySet().stream().anyMatch(k->k.startsWith("enhance"))
+                return view.source.rows.containsKey("grabcost"+item.id) || view.source.rows.containsKey("basebomb"+item.id) && view.source.rows.keySet().stream().anyMatch(k->k.startsWith("enhance"))
                         || view.source.rows.containsKey("brew" + item.id) || view.source.rows.containsKey("brewseed" + item.id)
                         || view.source.rows.containsKey("exoticrecipe" + item.id);
             }
             public void select(PublicDungeon.Loot item) {
                 if (controller.frame().image != view.source || !accepts(item)) return;
+                if (view.source.rows.containsKey("grabcost"+item.id)) {
+                    String label=Messages.titleCase(Messages.get("items.spells.telekineticgrab.name"))+" ×8";
+                    String price=Messages.get(AlchemyScene.class,"energy")+" "+view.source.rows.get("grabcost"+item.id);
+                    CoopScene.this.add(new WndOptions(new com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite(
+                            com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.TELE_GRAB),
+                            Messages.get(AlchemyScene.class,"title"),"10 × "+Messages.get("items.liquidmetal.name")+" → "+label+"\n"+price,
+                            Messages.get(AlchemyScene.class,"craft"),Messages.get(AlchemyScene.class,"cancel")) {
+                        @Override protected void onSelect(int index) {
+                            if (index==0 && controller.frame().image==view.source) controller.act(view.source,"BREW_GRAB",cell,item.id);
+                        }
+                    });
+                    return;
+                }
                 if (view.source.rows.containsKey("basebomb"+item.id)) {
                     chooseReagent(view,cell,item);
                     return;
@@ -498,16 +512,17 @@ public class CoopScene extends PixelScene {
                 String text = result + " ×" + (stones == null ? "1" : preview[2]) + "\n"
                         + energy + " " + (stones == null ? preview[2] : preview[3]);
                 boolean alternatives = stones != null && mixture != null;
-                String infusion=view.source.rows.get("infusion"+item.id);
+                boolean recycle=view.source.rows.containsKey("recyclecost"+item.id);
+                String infusion=view.source.rows.get((recycle?"recyclecost":"infusion")+item.id);
                 String[] options = infusion!=null && alternatives ? new String[]{craft,exoticName+" ("+energy+" "+mixture[2]+")",
-                        Messages.titleCase(Messages.get("items.spells.magicalinfusion.name"))+" ("+energy+" "+infusion+")",cancel}
+                        Messages.titleCase(Messages.get(recycle?"items.spells.recycle.name":"items.spells.magicalinfusion.name"))+" ("+energy+" "+infusion+")",cancel}
                         : alternatives ? new String[]{craft, exoticName + " (" + energy + " " + mixture[2] + ")", cancel}
                         : new String[]{craft, cancel};
                 CoopScene.this.add(new WndOptions(new com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite(
                         Integer.parseInt(preview[1])), Messages.get(AlchemyScene.class, "title"), text, options) {
                     @Override protected void onSelect(int index) {
                         if (controller.frame().image != view.source) return;
-                        if (index==2 && infusion!=null && alternatives) controller.act(view.source,"BREW_INFUSION",cell,item.id);
+                        if (index==2 && infusion!=null && alternatives) controller.act(view.source,recycle?"BREW_RECYCLE":"BREW_INFUSION",cell,item.id);
                         else if (index == 0 && stones != null) controller.act(view.source, "BREW_RUNESTONES", cell, item.id);
                         else if (index == 0 || index == 1 && alternatives)
                             controller.act(view.source, view.source.rows.containsKey("brewexotic" + item.id)
@@ -583,6 +598,11 @@ public class CoopScene extends PixelScene {
             if ("INSERT".equals(targetMove)) {
                 if (targetView == view && view.terrain(cell) >= 0
                         && controller.act(view.source, targetMove, cell, targetStaff.id)) cancelAim();
+                return;
+            }
+            if ("GRAB".equals(targetMove)) {
+                if (targetView==view && view.visible(cell) && (view.floor.containsKey(cell) || view.monsters.containsKey(cell))
+                        && controller.act(view.source,targetMove,cell,targetStaff.id)) cancelAim();
                 return;
             }
             if ("STEAL".equals(targetMove)) {

@@ -38,6 +38,8 @@ public class PhysicalTransmutationTest extends HeadlessDungeon {
     }
 
     static StagedInput stage(CoopSession g,int seat,String name) {
+        if (name.startsWith("readingmorphart") || name.startsWith("readingmorphspent"))
+            return ArtifactExchangeTest.stage(g,seat,name);
         CoopMageTest.encounter(g,seat);
         var reader=g.hero(seat);
         if (name.startsWith("readingmorphupper")) reader.STR=20;
@@ -57,6 +59,8 @@ public class PhysicalTransmutationTest extends HeadlessDungeon {
         var hero=g.hero(seat);
         var page=hero.belongings.getItem(ScrollOfTransmutation.class);
         if (page==null || page.quantity()!=1 || !page.isKnown()) return false;
+        if (name.startsWith("readingmorphart") || name.startsWith("readingmorphspent"))
+            return ArtifactExchangeTest.published(g,seat,name);
         if (name.startsWith("readingmorphupper")) {
             var current=hero.belongings.weapon;
             int tier=name.contains("three")?3:name.contains("four")?4:5;

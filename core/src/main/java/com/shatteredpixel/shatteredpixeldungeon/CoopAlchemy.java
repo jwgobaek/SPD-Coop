@@ -2,6 +2,9 @@ package com.shatteredpixel.shatteredpixeldungeon;
 
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.MagicalInfusion;
+import com.shatteredpixel.shatteredpixeldungeon.items.spells.Recycle;
+import com.shatteredpixel.shatteredpixeldungeon.items.spells.TelekineticGrab;
+import com.shatteredpixel.shatteredpixeldungeon.items.LiquidMetal;
 import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.Recipe;
@@ -144,6 +147,19 @@ public final class CoopAlchemy {
         pay(hero,kit,cost);
         collectResult(game,hero,result);
         return true;
+    }
+
+    public static boolean canBrewRecycle(Item page) {
+        return page instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTransmutation
+                && ((Scroll)page).isKnown();
+    }
+
+    static boolean brewGrab(CoopSession game,Hero hero,int cell,Item metal) {
+        return metal instanceof LiquidMetal && craft(game,hero,cell,metal,new TelekineticGrab.Recipe());
+    }
+
+    static boolean brewRecycle(CoopSession game,Hero hero,int cell,Item page) {
+        return canBrewRecycle(page) && craft(game,hero,cell,page,new Recycle.Recipe());
     }
 
     static boolean infuse(CoopSession game,Hero hero,int cell,Item page) {

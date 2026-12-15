@@ -41,6 +41,12 @@ import com.shatteredpixel.shatteredpixeldungeon.plants.Plant;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.utils.Reflection;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
+import com.watabou.utils.Random;
 
 public class Recycle extends InventorySpell {
 	
@@ -53,6 +59,10 @@ public class Recycle extends InventorySpell {
 
 	@Override
 	protected boolean usableOnItem(Item item) {
+		return eligible(item);
+	}
+
+	private static boolean eligible(Item item) {
 		return (item instanceof Potion && !(item instanceof Elixir || item instanceof Brew)) ||
 				item instanceof Scroll ||
 				item instanceof Plant.Seed ||
@@ -62,6 +72,46 @@ public class Recycle extends InventorySpell {
 
 	@Override
 	protected void onItemSelected(Item item) {
+		Item result = draw(item);
+		item.detach(curUser.belongings.backpack);
+		GLog.p(Messages.get(this, "recycled", result.name()));
+		if (!result.collect()){
+			Dungeon.level.drop(result, curUser.pos).sprite.drop();
+		}
+		Transmuting.show(curUser, item, result);
+		curUser.sprite.emitter().start(Speck.factory(Speck.CHANGE), 0.2f, 10);
+	}
+
+	public static boolean selectable(Hero hero, Item item) {
+		// Do not filter the native random tipped-dart pool. Two of its outputs
+		// cannot yet be used in public rooms, so keep this whole family closed.
+		return eligible(item) && !(item instanceof TippedDart) && item.quantity() > 0
+				&& hero.belongings.backpack.contains(item);
+	}
+
+	public boolean useFor(Hero hero, Item item) {
+		if (Dungeon.coop == null || !selectable(hero,item) || hero.buff(MagicImmune.class)!=null)
+			return false;
+		Heap heap = Dungeon.level.heaps.get(hero.pos);
+		if (item.quantity()>1 && (!com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(hero.pos)
+				|| heap!=null && heap.type!=Heap.Type.HEAP)) return false;
+
+		// InventorySpell consumes the spell first, then one unit, then one tick.
+		if (detach(hero.belongings.backpack)==null) throw new IllegalStateException("Missing recycle spell");
+		Item result = draw(item);
+		Item unit = item.detach(hero.belongings.backpack);
+		if (unit==null) throw new IllegalStateException("Missing recycle target");
+		Dungeon.coop.ownership.transform(unit,result);
+		if (!result.collect(hero.belongings.backpack)) Dungeon.level.drop(result,hero.pos);
+		hero.spend(1f);
+		hero.busy();
+		Invisibility.dispel(hero);
+		if (Random.Float()<talentChance) Talent.onScrollUsed(hero,hero.pos,talentFactor,getClass());
+		hero.next();
+		return true;
+	}
+
+	private static Item draw(Item item) {
 		Item result;
 		do {
 			if (item instanceof Potion) {
@@ -82,16 +132,9 @@ public class Recycle extends InventorySpell {
 				result = TippedDart.randomTipped(1);
 			}
 		} while (result.getClass() == item.getClass() || Challenges.isItemBlocked(result));
-		
-		item.detach(curUser.belongings.backpack);
-		GLog.p(Messages.get(this, "recycled", result.name()));
-		if (!result.collect()){
-			Dungeon.level.drop(result, curUser.pos).sprite.drop();
-		}
-		Transmuting.show(curUser, item, result);
-		curUser.sprite.emitter().start(Speck.factory(Speck.CHANGE), 0.2f, 10);
+		return result;
 	}
-	
+
 	@Override
 	public int value() {
 		return (int)(60 * (quantity/(float)Recipe.OUT_QUANTITY));

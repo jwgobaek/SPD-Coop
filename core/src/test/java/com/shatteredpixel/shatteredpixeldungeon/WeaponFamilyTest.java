@@ -26,6 +26,9 @@ public class WeaponFamilyTest extends HeadlessDungeon {
 
     static MeleeWeapon weapon(String feature) {
         switch (feature.replace("prisonitem","").replaceAll("[01]$","")) {
+            case "combogloves": return new Gloves();
+            case "combosai": return new Sai();
+            case "combogauntlet": return new Gauntlet();
             case "stancedance": return new Scimitar();
             case "stanceguard": return new Greatshield();
             case "blowcudgel": return new Cudgel();
@@ -36,6 +39,53 @@ public class WeaponFamilyTest extends HeadlessDungeon {
             case "reachspear": return new Spear();
             case "reachglaive": return new Glaive();
             default: throw new IllegalArgumentException(feature);
+        }
+    }
+
+    private static final String[] COMBO={"combogloves","combosai","combogauntlet"};
+
+    @Test public void comboUsesOnlyTheEquippedOwnersChargeAndTarget() throws Exception {
+        verifySkills(COMBO);
+    }
+
+    @Test public void ordinaryHitsPersistUntilTheOwnersComboStrike() throws Exception {
+        for(String type:COMBO) for(int seat=0;seat<2;seat++) {
+            Bundle saved;
+            int actor;
+            try(var g=open()) {
+                var request=stage(g,seat,type);
+                var hero=g.hero(seat);
+                var w=(MeleeWeapon)hero.belongings.weapon;
+                assertEquals(w.delayFactor(hero),hero.attackDelay(),0.001f);
+                assertEquals(1,w.reachFactor(hero));
+                var rat=Actor.findChar(request.cell);
+                assertTrue(w.accuracyFactor(hero,rat)>0);
+                for(int n=0;n<10 && hero.buff(Sai.ComboStrikeTracker.class)==null;n++) {
+                    assertTrue(step(g,ATTACK,request.cell,null));
+                    SewerBeeTest.offer(g,seat);
+                }
+                assertTrue(rat.HP<rat.HT);
+                var tracker=hero.buff(Sai.ComboStrikeTracker.class);
+                assertNotNull(tracker);
+                assertEquals(1,tracker.hits);
+                actor=tracker.id();
+                saved=g.checkpoint();
+            }
+            try(var g=CoopSession.restore(saved)) {
+                var hero=g.hero(seat);
+                var tracker=hero.buff(Sai.ComboStrikeTracker.class);
+                assertEquals(actor,tracker.id());
+                assertEquals(1,tracker.hits);
+                var weapon=hero.belongings.weapon;
+                assertFalse(step(g,WEAPON_ABILITY,g.hero(1-seat).pos,weapon));
+                assertSame(tracker,hero.buff(Sai.ComboStrikeTracker.class));
+                var rat=Actor.findChar(hero.pos+1);
+                int hp=rat.HP;
+                assertTrue(step(g,WEAPON_ABILITY,rat.pos,weapon));
+                assertTrue(rat.HP<hp);
+                assertFalse(Actor.all().contains(tracker));
+                assertNull(g.hero(1-seat).buff(Sai.ComboStrikeTracker.class));
+            }
         }
     }
 
@@ -70,7 +120,7 @@ public class WeaponFamilyTest extends HeadlessDungeon {
         }
         boolean reach=feature.contains("reach");
         var target=Actor.findChar(hero.pos+(reach?3:1));
-        return target instanceof Rat && target.HP<target.HT && (reach || target.buff(Daze.class)!=null)
+        return target instanceof Rat && target.HP<target.HT && (reach || feature.contains("combo") || target.buff(Daze.class)!=null)
                 && hero.belongings.weapon.getClass()==weapon(feature).getClass()
                 && game.ownership.owner(hero.belongings.weapon)==game.player(seat);
     }

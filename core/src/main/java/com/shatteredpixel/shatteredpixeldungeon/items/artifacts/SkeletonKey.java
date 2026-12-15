@@ -645,32 +645,35 @@ public class SkeletonKey extends Artifact {
 
 	public static class KeyReplacementTracker extends Buff {
 
+		private static final int LAST_DEPTH = 26;
 		public int[] ironKeysNeeded, goldenKeysNeeded, crystalKeysNeeded;
 
 		{
 			revivePersists = true;
-			ironKeysNeeded = new int[26];
+			ironKeysNeeded = new int[LAST_DEPTH + 1];
 			Arrays.fill(ironKeysNeeded, -1);
-			goldenKeysNeeded = new int[26];
+			goldenKeysNeeded = new int[LAST_DEPTH + 1];
 			Arrays.fill(goldenKeysNeeded, -1);
-			crystalKeysNeeded = new int[26];
+			crystalKeysNeeded = new int[LAST_DEPTH + 1];
 			Arrays.fill(crystalKeysNeeded, -1);
 		}
 
 		// The other seat may have opened a shared lock since the last use.
 		public static KeyReplacementTracker forLocks(Hero user) {
+			if (Dungeon.coop != null && Dungeon.branch != 0) return null;
 			KeyReplacementTracker tracker = user.buff(KeyReplacementTracker.class);
 			if (Dungeon.coop != null) {
 				if (tracker == null) {
 					Hero other = Dungeon.coop.hero(0) == user ? Dungeon.coop.hero(1) : Dungeon.coop.hero(0);
 					if (other != null) tracker = other.buff(KeyReplacementTracker.class);
 				}
-				if (tracker != null && Dungeon.branch == 0) tracker.setupKeysForDepth();
+				if (tracker != null) tracker.setupKeysForDepth();
 			}
 			return tracker;
 		}
 
 		public void setupKeysForDepth(){
+			if (Dungeon.coop != null && Dungeon.branch != 0) return;
 			ironKeysNeeded[Dungeon.depth] = 0;
 			goldenKeysNeeded[Dungeon.depth] = 0;
 			crystalKeysNeeded[Dungeon.depth] = 0;
@@ -694,12 +697,14 @@ public class SkeletonKey extends Artifact {
 
 		//used if a level was reset, e.g. via unblessed ankh vs. boss
 		public void clearDepth(){
+			if (Dungeon.coop != null && Dungeon.branch != 0) return;
 			ironKeysNeeded[Dungeon.depth] = -1;
 			goldenKeysNeeded[Dungeon.depth] = -1;
 			crystalKeysNeeded[Dungeon.depth] = -1;
 		}
 
 		public void processIronLockOpened(){
+			if (Dungeon.coop != null && Dungeon.branch != 0) return;
 			if (Dungeon.coop != null || ironKeysNeeded[Dungeon.depth] == -1){
 				setupKeysForDepth();
 			}
@@ -708,6 +713,7 @@ public class SkeletonKey extends Artifact {
 		}
 
 		public void processGoldLockOpened(){
+			if (Dungeon.coop != null && Dungeon.branch != 0) return;
 			if (Dungeon.coop != null || goldenKeysNeeded[Dungeon.depth] == -1){
 				setupKeysForDepth();
 			}
@@ -716,6 +722,7 @@ public class SkeletonKey extends Artifact {
 		}
 
 		public void processCrystalLockOpened(){
+			if (Dungeon.coop != null && Dungeon.branch != 0) return;
 			if (Dungeon.coop != null || crystalKeysNeeded[Dungeon.depth] == -1){
 				setupKeysForDepth();
 			}
@@ -724,6 +731,7 @@ public class SkeletonKey extends Artifact {
 		}
 
 		public void processExcessKeys(){
+			if (Dungeon.coop != null && Dungeon.branch != 0) return;
 			int keysNeeded = ironKeysNeeded[Dungeon.depth];
 			boolean removed = false;
 			if (keysNeeded >= 0) {
@@ -764,12 +772,31 @@ public class SkeletonKey extends Artifact {
 			bundle.put(CRYSTAL_NEEDED, crystalKeysNeeded);
 		}
 
+		// Depth is one-based. Old saves end at depth 25. Never index a branch
+		// with the lock counts of the main floor at the same depth.
+		private static int[] counts(Bundle source, String key, int length) {
+			int[] old = source.getBoundedIntArray(key, length, -1, 65536);
+			if (length == LAST_DEPTH+1) return old;
+			int[] result = Arrays.copyOf(old, LAST_DEPTH+1);
+			result[LAST_DEPTH] = -1;
+			return result;
+		}
+
+		private void loadAll(Bundle bundle, int length) {
+			ironKeysNeeded = counts(bundle, IRON_NEEDED, length);
+			goldenKeysNeeded = counts(bundle, GOLDEN_NEEDED, length);
+			crystalKeysNeeded = counts(bundle, CRYSTAL_NEEDED, length);
+		}
+
 		@Override
 		public void restoreFromBundle(Bundle bundle) {
 			super.restoreFromBundle(bundle);
-			ironKeysNeeded = bundle.getIntArray(IRON_NEEDED);
-			goldenKeysNeeded = bundle.getIntArray(GOLDEN_NEEDED);
-			crystalKeysNeeded = bundle.getIntArray(CRYSTAL_NEEDED);
+			try {
+				loadAll(bundle, LAST_DEPTH+1);
+			} catch (IllegalArgumentException oldOrInvalid) {
+				// Only a complete triple from the old writer is a valid migration.
+				loadAll(bundle, LAST_DEPTH);
+			}
 		}
 
 	}

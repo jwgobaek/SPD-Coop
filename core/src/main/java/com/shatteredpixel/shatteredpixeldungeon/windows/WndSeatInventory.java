@@ -61,7 +61,7 @@ public final class WndSeatInventory extends WndTabbed {
         this.client=client;
         WndBag.Grid grid=WndBag.grid(chrome.marginTop(),chrome.marginHor());
         resize(grid.width,grid.height);
-        RenderedTextBlock title=PixelScene.renderTextBlock(selection!=null ? selection.prompt() : scroll!=null ? msg("choose_equipment") : shortcut<0 ? msg("bag") : msg("choose_shortcut",shortcut+1),8);
+        RenderedTextBlock title=PixelScene.renderTextBlock(selection!=null ? selection.prompt() : scroll!=null ? (scroll.kind.equals("RECYCLE") ? Messages.get("items.spells.recycle.inv_title") : msg("choose_equipment")) : shortcut<0 ? msg("bag") : msg("choose_shortcut",shortcut+1),8);
         title.hardlight(TITLE_COLOR);title.setPos(0,(WndBag.TITLE_HEIGHT-title.height())/2);add(title);
         List<PublicDungeon.Loot> pack=new ArrayList<>();
         PublicDungeon.Loot[] gear=new PublicDungeon.Loot[GEAR.length];

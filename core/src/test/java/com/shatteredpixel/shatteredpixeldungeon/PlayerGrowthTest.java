@@ -176,10 +176,12 @@ public class PlayerGrowthTest extends HeadlessDungeon {
         if (stage.startsWith("prisonitemdart")) return TippedDartUseTest.stage(g,seat,stage);
         if (stage.startsWith("prisoniteminsert")) return SkeletonInsertTest.stage(g,seat);
         if (stage.startsWith("prisonitemshot")) return UpperThrowTest.stage(g,seat,stage);
+        if (stage.startsWith("prisonitemgrab")) return RemoteGrabTest.stage(g,seat,stage);
+        if (stage.startsWith("prisonitemrecycle")) return RecycleTest.stage(g,seat,stage);
         if (stage.startsWith("prisonitemmakebomb") || stage.startsWith("prisonitemkitbomb") || stage.startsWith("prisonitemfusion"))
             return KeyAlchemyTest.stage(g,seat,stage);
         if (stage.startsWith("prisonitemsteal")) return EnemyStealTest.stage(g,seat,stage.startsWith("prisonitemstealfull"));
-        if (stage.startsWith("prisonitemstance") || stage.startsWith("prisonitemblow") || stage.startsWith("prisonitemreach")) return WeaponFamilyTest.stage(g,seat,stage);
+        if (stage.startsWith("prisonitemcombo") || stage.startsWith("prisonitemstance") || stage.startsWith("prisonitemblow") || stage.startsWith("prisonitemreach")) return WeaponFamilyTest.stage(g,seat,stage);
         if (stage.startsWith("prisonitem")) return PrisonEquipmentTest.prepare(g,seat,stage);
         if (stage.startsWith("hourstasis")) return CoopHourglassTest.stage(g,seat);
         if (stage.startsWith("reading")) return CoopReadingTest.stage(g,seat,stage);
@@ -231,10 +233,12 @@ public class PlayerGrowthTest extends HeadlessDungeon {
         if (stage.startsWith("prisonitemdart")) return TippedDartUseTest.published(g,seat,stage);
         if (stage.startsWith("prisoniteminsert")) return SkeletonInsertTest.published(g,seat);
         if (stage.startsWith("prisonitemshot")) return UpperThrowTest.published(g,seat,stage);
+        if (stage.startsWith("prisonitemgrab")) return RemoteGrabTest.published(g,seat,stage);
+        if (stage.startsWith("prisonitemrecycle")) return RecycleTest.published(g,seat,stage);
         if (stage.startsWith("prisonitemmakebomb") || stage.startsWith("prisonitemkitbomb") || stage.startsWith("prisonitemfusion"))
             return KeyAlchemyTest.published(g,seat,stage);
         if (stage.startsWith("prisonitemsteal")) return EnemyStealTest.published(g,seat,stage.startsWith("prisonitemstealfull"));
-        if (stage.startsWith("prisonitemstance") || stage.startsWith("prisonitemblow") || stage.startsWith("prisonitemreach")) return WeaponFamilyTest.published(g,seat,stage);
+        if (stage.startsWith("prisonitemcombo") || stage.startsWith("prisonitemstance") || stage.startsWith("prisonitemblow") || stage.startsWith("prisonitemreach")) return WeaponFamilyTest.published(g,seat,stage);
         if (stage.startsWith("prisonitem")) return PrisonEquipmentTest.published(g,seat,stage);
         if (stage.startsWith("hourstasis")) return CoopHourglassTest.published(g,seat);
         if (stage.startsWith("reading")) return CoopReadingTest.published(g,seat,stage);
@@ -282,10 +286,12 @@ public class PlayerGrowthTest extends HeadlessDungeon {
         if (stage.startsWith("prisonitemdart")) return TippedDartUseTest.signature(g,stage.endsWith("1")?1:0);
         if (stage.startsWith("prisoniteminsert")) return SkeletonInsertTest.signature(g,stage.endsWith("1")?1:0);
         if (stage.startsWith("prisonitemshot")) return UpperThrowTest.signature(g,stage.endsWith("1")?1:0);
+        if (stage.startsWith("prisonitemgrab")) return RemoteGrabTest.signature(g,stage.endsWith("1")?1:0);
+        if (stage.startsWith("prisonitemrecycle")) return RecycleTest.signature(g,stage.endsWith("1")?1:0);
         if (stage.startsWith("prisonitemmakebomb") || stage.startsWith("prisonitemkitbomb") || stage.startsWith("prisonitemfusion"))
             return KeyAlchemyTest.signature(g,stage.endsWith("1")?1:0,stage);
         if (stage.startsWith("prisonitemsteal")) return EnemyStealTest.signature(g,stage.endsWith("1")?1:0);
-        if (stage.startsWith("prisonitemstance") || stage.startsWith("prisonitemblow") || stage.startsWith("prisonitemreach"))
+        if (stage.startsWith("prisonitemcombo") || stage.startsWith("prisonitemstance") || stage.startsWith("prisonitemblow") || stage.startsWith("prisonitemreach"))
             return WeaponFamilyTest.signature(g,stage.endsWith("1")?1:0);
         if (stage.startsWith("wealthkill")) return WearableRingTest.wealthKillSignature(g,stage.endsWith("1") ? 1 : 0);
         if (stage.startsWith("hourstasis")) return CoopHourglassTest.signature(g,stage.endsWith("1") ? 1 : 0);

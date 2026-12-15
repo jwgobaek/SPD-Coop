@@ -38,6 +38,12 @@ import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.shatteredpixel.shatteredpixeldungeon.utils.GLog;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.utils.Callback;
+import com.shatteredpixel.shatteredpixeldungeon.CoopSession;
+import com.shatteredpixel.shatteredpixeldungeon.CoopAlchemy;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.watabou.utils.Random;
 
 public class TelekineticGrab extends TargetedSpell {
 
@@ -65,10 +71,49 @@ public class TelekineticGrab extends TargetedSpell {
 
 	@Override
 	protected void affectTarget(Ballistica bolt, Hero hero) {
+		retrieve(bolt,hero);
+		onSpellused();
+	}
+
+	private static boolean eligible(Hero user,Item item) {
+		return Dungeon.coop.ownership.allowed(item,Dungeon.coop.playerOf(user))
+				&& (CoopSession.basicMissile(item) || CoopSession.basicFood(item)
+				|| item instanceof LiquidMetal || CoopAlchemy.isSeed(item));
+	}
+
+	public boolean useFor(Hero hero,int cell) {
+		if (Dungeon.coop==null || hero.buff(MagicImmune.class)!=null || !Dungeon.level.insideMap(cell)
+				|| !Dungeon.coop.knowledge(hero).visible(cell)) return false;
+		Ballistica bolt=new Ballistica(hero.pos,cell,collisionProperties);
+		// Only direct, observed targets. Validate the entire batch, including hidden
+		// lower heap entries, before the first grabOne or doPickUp can mutate it.
+		if (bolt.collisionPos!=cell || !CoopSession.supportedLanding(cell)) return false;
+		Char target=Actor.findChar(cell);
+		Heap heap=Dungeon.level.heaps.get(cell);
+		if (heap!=null && (heap.hidden || heap.type!=Heap.Type.HEAP)) return false;
+		if (target!=null) {
+			if (target.alignment!=Char.Alignment.ENEMY || target.invisible>0 || !target.isAlive()) return false;
+			PinCushion pins=target.buff(PinCushion.class);
+			if (pins==null || pins.getStuckItems().isEmpty()) return false;
+			for (Item item:pins.getStuckItems()) if (!eligible(hero,item)) return false;
+		} else {
+			// Do not probe the unseen cell behind a solid throne.
+			if (Dungeon.level.solid[cell] || heap==null || heap.isEmpty()) return false;
+			for (Item item:heap.items) if (!eligible(hero,item)) return false;
+		}
+		retrieve(bolt,hero);
+		if (detach(hero.belongings.backpack)==null) throw new IllegalStateException("Missing grab spell");
+		Invisibility.dispel(hero);
+		hero.spendAndNext(timeToCast());
+		if (Random.Float()<talentChance) Talent.onScrollUsed(hero,hero.pos,talentFactor,getClass());
+		return true;
+	}
+
+	private void retrieve(Ballistica bolt, Hero hero) {
 		Char ch = Actor.findChar(bolt.collisionPos);
 
 		//special logic for DK when he is on his throne
-		if (ch == null && bolt.path.size() > bolt.dist+1){
+		if (Dungeon.coop == null && ch == null && bolt.path.size() > bolt.dist+1){
 			ch = Actor.findChar(bolt.path.get(bolt.dist+1));
 			if (!(ch instanceof DwarfKing && Dungeon.level.solid[ch.pos])){
 				ch = null;
@@ -88,7 +133,8 @@ public class TelekineticGrab extends TargetedSpell {
 
 				} else {
 					GLog.w(Messages.get(this, "cant_grab"));
-					Dungeon.level.drop(item, ch.pos).sprite.drop();
+					Heap dropped=Dungeon.level.drop(item,ch.pos);
+					if (dropped.sprite!=null) dropped.sprite.drop();
 					break;
 				}
 
@@ -106,7 +152,7 @@ public class TelekineticGrab extends TargetedSpell {
 			if (h.type != Heap.Type.HEAP){
 				GLog.w(Messages.get(this, "cant_grab"));
 				hero.spend(Actor.TICK);
-				h.sprite.drop();
+				if (h.sprite!=null) h.sprite.drop();
 			} else {
 
 				while (!h.isEmpty()) {
@@ -118,7 +164,7 @@ public class TelekineticGrab extends TargetedSpell {
 
 					} else {
 						GLog.w(Messages.get(this, "cant_grab"));
-						h.sprite.drop();
+						if (h.sprite!=null) h.sprite.drop();
 						break;
 					}
 				}
@@ -134,7 +180,6 @@ public class TelekineticGrab extends TargetedSpell {
 			hero.spend(Actor.TICK);
 		}
 
-		onSpellused();
 	}
 
 	@Override

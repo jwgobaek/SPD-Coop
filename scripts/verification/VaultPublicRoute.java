@@ -91,7 +91,7 @@ public final class VaultPublicRoute {
         private int distance(int a,int b,int width) {
             return Math.max(Math.abs(a%width-b%width),Math.abs(a/width-b/width));
         }
-        private String shotKey(long item,int from,int to) {
+        String shotKey(long item,int from,int to) {
             return item+"/"+from+"/"+to;
         }
         static boolean hostile(String kind) {

@@ -32,6 +32,8 @@ def main():
     parser.add_argument('--extra-swords', action='store_true', help='Exercise the three additional native Cleave weapons.')
     parser.add_argument('--fuse', action='store_true', help='Armed heap items, chain, pickup and dormant floor recovery.')
     parser.add_argument('--darts', action='store_true')
+    parser.add_argument('--glyph', choices=('BRIMSTONE','FLOW'))
+    parser.add_argument('--recycle', action='store_true')
     parser.add_argument('--key', action='store_true', help='Key, upper missiles and alchemy transactions.')
     parser.add_argument('--armband', action='store_true', help='Enemy theft and two native Duelist weapon families.')
     parser.add_argument('--passage', action='store_true', help='Trial Passage proposals, votes and failed readings.')
@@ -90,6 +92,15 @@ def main():
         features = ('trinityspirithistory', 'trinityspirit')
         options = os.environ.get('JAVA_TOOL_OPTIONS', '')
         os.environ['JAVA_TOOL_OPTIONS'] = f'{options} -Dspd.selector.history=true -Dspd.selector.spirit={args.spirit_ring}'.strip()
+    if args.recycle:
+        features = ('readingmorpharttarget','readingmorphspenttarget','prisonitemrecycle',
+                    'prisonitemrecyclekit','prisonitemrecyclecast',
+                    'prisonitemcombogloves','prisonitemcombosai','prisonitemcombogauntlet',
+                    'prisonitemgrab','prisonitemgrabkit','prisonitemgrabcast','prisonitemgrabpins')
+    if args.glyph:
+        features = ('trinitybodyhistory','trinity')
+        options = os.environ.get('JAVA_TOOL_OPTIONS', '')
+        os.environ['JAVA_TOOL_OPTIONS'] = f'{options} -Dspd.selector.glyph={args.glyph}'.strip()
     for feature in features:
         for seat in range(2):
             stage = f'{feature}{seat}'

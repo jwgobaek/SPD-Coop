@@ -210,6 +210,8 @@ public final class CoopReading {
     public boolean accepts(CoopSession game, Hero hero, Item target) {
         if (aiming() || reader != hero.id() || phase == Phase.CHOICE || target == null
                 || game.ownership.owner(target) != game.playerOf(hero) || !hero.belongings.contains(target)) return false;
+        if (type == ScrollOfTransmutation.class && target instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact)
+            return CoopTransmutation.artifactTarget(hero,(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact)target);
         if (type == ScrollOfTransmutation.class)
             return CoopTransmutation.accepts(hero, target, phase == Phase.KNOWN && source == game.ownership.identity(target));
         return type == ScrollOfRemoveCurse.class ? ScrollOfRemoveCurse.uncursable(hero, target) : !target.isIdentified();

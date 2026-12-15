@@ -49,7 +49,7 @@ public class SealArtsTest extends HeadlessDungeon {
             case "body":
                 talent = Talent.BODY_FORM;
                 reference = Boolean.getBoolean("spd.selector.blocking")
-                        ? new Quarterstaff().enchant(new Blocking()) : new ClothArmor().inscribe(new Swiftness());
+                        ? new Quarterstaff().enchant(new Blocking()) : new ClothArmor().inscribe(stagedGlyph());
                 break;
             case "mind":
                 talent = Talent.MIND_FORM;
@@ -75,6 +75,19 @@ public class SealArtsTest extends HeadlessDungeon {
                 Dungeon.level.drop(reference.detachAll(hero.belongings.backpack), hero.pos);
         }
         SewerBeeTest.offer(game, 0);
+    }
+
+    static TrinityDiscoveries.Choice stagedBody() {
+        return TrinityDiscoveries.Choice.valueOf(System.getProperty("spd.selector.glyph","SWIFTNESS"));
+    }
+
+    static Armor.Glyph stagedGlyph() {
+        switch(stagedBody()) {
+            case FLOW: return new Flow();
+            case BRIMSTONE: return new Brimstone();
+            case SWIFTNESS: return new Swiftness();
+            default: throw new AssertionError(stagedBody());
+        }
     }
 
     private static TrinityDiscoveries.Choice stagedSpirit() {
@@ -266,8 +279,14 @@ public class SealArtsTest extends HeadlessDungeon {
             ClothArmor reference=new ClothArmor();
             assertTrue(reference.collect(hero.belongings.backpack));
             game.ownership.claim(reference,game.player(seat));
-            if (trinity) { reference.inscribe(new Swiftness()); reference.identify(); }
-            if (type.equals("trinitybodyhistory")) return historyInput(game, seat, reference, TrinityDiscoveries.Choice.SWIFTNESS);
+            if (trinity) { reference.inscribe(stagedGlyph()); reference.identify(); }
+            if (type.equals("trinitybodyhistory")) return historyInput(game, seat, reference, stagedBody());
+            if (type.equals("trinity") && System.getProperty("spd.selector.glyph")!=null) {
+                var pick = historyInput(game,seat,reference,stagedBody());
+                assertTrue(CoopFloorsTest.step(game,CoopSession.Action.BODY_FORM,pick.cell,hero.belongings.artifact));
+                SewerBeeTest.offer(game,seat);
+                return new StagedInput(game,"ARMOR_ABILITY",hero.pos);
+            }
             if (type.equals("trinitybloomhistory") || type.equals("trinityfirehistory") || type.equals("trinityblockhistory")) {
                 boolean blocking = type.equals("trinityblockhistory");
                 TrinityDiscoveries.Choice choice = type.equals("trinitybloomhistory") ? TrinityDiscoveries.Choice.BLOOMING : blocking ? TrinityDiscoveries.Choice.BLOCKING : TrinityDiscoveries.Choice.BLAZING;
@@ -400,7 +419,7 @@ public class SealArtsTest extends HeadlessDungeon {
                     && ((ClassArmor)armor).charge < 100 && game.discoveries(seat).knows(TrinityDiscoveries.Choice.DISINTEGRATION);
         case "trinitymindwardhistory": case "trinitymindgrowhistory": case "trinitymindearthhistory": case "trinitymindrayhistory": case "trinitymindprismhistory": case "trinitymindmissilehistory": case "trinitybodyhistory": case "trinitybloomhistory": case "trinityfirehistory": case "trinityblockhistory": case "trinitymindhistory": case "trinityspirithistory": {
             TrinityDiscoveries.Choice choice = type.equals("trinitymindwardhistory") ? TrinityDiscoveries.Choice.WARDING : type.equals("trinitymindgrowhistory") ? TrinityDiscoveries.Choice.REGROWTH : type.equals("trinitymindearthhistory") ? TrinityDiscoveries.Choice.LIVING_EARTH : type.equals("trinitymindrayhistory") ? TrinityDiscoveries.Choice.DISINTEGRATION : type.equals("trinitymindprismhistory") ? TrinityDiscoveries.Choice.PRISMATIC_LIGHT :
-                    type.equals("trinitybodyhistory") ? TrinityDiscoveries.Choice.SWIFTNESS :
+                    type.equals("trinitybodyhistory") ? stagedBody() :
                     type.equals("trinitybloomhistory") ? TrinityDiscoveries.Choice.BLOOMING :
                     type.equals("trinityfirehistory") ? TrinityDiscoveries.Choice.BLAZING :
                     type.equals("trinityblockhistory") ? TrinityDiscoveries.Choice.BLOCKING :
@@ -415,8 +434,10 @@ public class SealArtsTest extends HeadlessDungeon {
             return ((Trinity) hero.armorAbility).hasForm(form) && tome.charges() < tome.capacity()
                     && game.hero(1-seat).armorAbility == null;
         case "trinityselect": return ((Trinity)hero.armorAbility).hasForm(Talent.BODY_FORM) && ((HolyTome)hero.belongings.artifact).charges()<3 && hero.armorAbility instanceof Trinity;
-        case "trinity": return hero.buff(BodyForm.BodyFormBuff.class)!=null && hero.buff(BodyForm.BodyFormBuff.class).glyph() instanceof Swiftness
-                && armor.hasGlyph(Swiftness.class,hero) && !game.hero(1-seat).belongings.armor().hasGlyph(Swiftness.class,game.hero(1-seat));
+        case "trinity":
+            Class<? extends Armor.Glyph> glyph=stagedGlyph().getClass();
+            return hero.buff(BodyForm.BodyFormBuff.class)!=null && glyph.isInstance(hero.buff(BodyForm.BodyFormBuff.class).glyph())
+                && armor.hasGlyph(glyph,hero) && !game.hero(1-seat).belongings.armor().hasGlyph(glyph,game.hero(1-seat));
         case "prismmelee": return Dungeon.level.mobs.stream().anyMatch(m -> m instanceof Rat && m.buff(Cripple.class)!=null);
         case "prismimbue": return ((MagesStaff)hero.belongings.weapon()).imbuedWand() instanceof WandOfPrismaticLight
                 && hero.belongings.getItem(WandOfMagicMissile.class)!=null;
