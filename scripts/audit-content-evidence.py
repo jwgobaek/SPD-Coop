@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Match each recovery proof and each Desktop input to its runner configuration."""
+import argparse
+import csv
+import hashlib
+import json
+import re
+import struct
+import subprocess
+import sys
+import zlib
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+RINGS = ('FORCE', 'SHARPSHOOTING', 'WEALTH')
+GLYPHS = ('FLOW', 'BRIMSTONE')
+TCP = ('key', 'fuse', 'more-darts', 'stances', 'upper', 'armband', 'darts',
+       'passage', 'transmutation', 'reading', 'recycle')
+COLUMNS = ('test', 'suite', 'form', 'seat', 'language', 'feature', 'game')
+
+
+def features(ui, flag, *names):
+    driver = ['verify-rose-guest-ui.py', '-', '-', '-'] if ui else ['verify-prison-content-recovery.py', '-']
+    return subprocess.check_output([sys.executable, str(HERE / driver[0]), *driver[1:],
+                                    '--list-cases', '--' + flag, *names], text=True).splitlines()
+
+
+def cases(ui, commit):
+    for suite in (('armband',) if ui else TCP) + RINGS + GLYPHS:
+        form = suite if suite in RINGS + GLYPHS else ''
+        flag = ('memory' if ui else 'spirit-ring') if suite in RINGS else 'glyph' if form else suite
+        for feature in features(ui, flag, *([form] if form else [])):
+            for seat in range(2):
+                for lang in (('ko', 'en') if ui else ('',)):
+                    yield ('Desktop' if ui else 'TCP', flag, form, seat, lang, feature, commit)
+
+
+def png(path):
+    data = path.read_bytes()
+    assert data[:8] == bytes.fromhex('89504e470d0a1a0a'), path
+    offset = 8
+    compressed = bytearray()
+    while offset < len(data):
+        size, kind = struct.unpack_from('>I4s', data, offset)
+        end = offset + 8 + size
+        assert zlib.crc32(data[offset+4:end]) == struct.unpack_from('>I', data, end)[0], path
+        if kind == b'IDAT':
+            compressed.extend(data[offset+8:end])
+        offset = end + 4
+    assert kind == b'IEND' and offset == len(data) and zlib.decompress(compressed), path
+    return hashlib.sha256(data).hexdigest()
+
+
+def stages(feature, form):
+    if form:
+        return ['discovered-selection', 'discovered-committed'] + (
+            ['armor-choice', 'armor-applied'] if form in GLYPHS else [])
+    if feature.startswith('prisonitemstance'):
+        return ['applied']
+    if feature in ('prisonitemmakebomb', 'prisonitemkitbomb', 'prisonitemfusion',
+                   'prisonitemrecycle', 'prisonitemrecyclekit', 'prisonitemgrab', 'prisonitemgrabkit'):
+        return ['preview', 'confirm', 'applied']
+    if feature.startswith('readingmorph') or feature in ('prisonitemfusioncast', 'prisonitemrecyclecast'):
+        return ['target', 'applied']
+    return ['tip' if 'craft' in feature else 'aim', 'applied']
+
+
+def verify_tcp(root, suite, seat, feature):
+    name = feature + str(seat)
+    path = root / 'cloud' / suite / (name + '.json')
+    record = json.loads(path.read_text())
+    pre, post = record['commit'], record['read']
+    assert pre['body'] == post['body'] and pre['receipt'] == post['receipt'], path
+    assert post['version'] > pre['version'] and post['head'] > pre['head'] > 0, path
+    version, turn, verb, cell, handles = pre['body'].split()
+    tag, seq, origin, actor, tick, expected, published, result = pre['receipt'].split()
+    # A case is named after the item's owner, not necessarily the actor sending the request.
+    assert (tag, tick, expected, result) == ('RESULT', turn, version, 'APPLIED'), path
+    if feature in ('readingpassaccept', 'readingpassdecline'):
+        assert int(origin) == 1 - seat and verb == ('PASSAGE_ACCEPT' if feature.endswith('accept') else 'PASSAGE_DECLINE'), path
+    elif feature == 'prisonitemfuseblast':
+        # The scheduler can give the WAIT which triggers the fuse to the other hero.
+        assert verb == 'WAIT' and origin in ('0', '1'), path
+    else:
+        assert int(origin) == seat, path
+    assert int(published) == pre['version'] == int(version) + 1, path
+    log = (root / 'checks' / (suite + '.log')).read_text().splitlines()
+    setup = int(feature in ('readingpassaccept', 'readingpassdecline'))
+    # These cases also finish a pending selection before the follow-up WAIT.
+    more = int(feature in ('readingpassdecline', 'readingmorphstart', 'readingbegin',
+                           'readingbookdraw', 'readingbookplain', 'readingsiren', 'readingsong'))
+    for phase, acknowledged in [('commit', setup), ('read', 1 + more)]:
+        assert log.count(f'mode=tengu-{phase}-growth-{name} acknowledged={acknowledged} authenticated=2') == 1, path
+    assert log.count('VERIFIED ' + name + ' published HEAD, lost reply, both seats, same receipt, next WAIT') == 1, path
+    return path, int(origin)
+
+
+def verify_ui(root, form, seat, lang, feature):
+    role = ('host', 'guest')[seat]
+    directory = root / (role + '-' + (form or 'release')) / lang / feature
+    log = directory.with_suffix('.log')
+    if not log.is_file():
+        log = directory.with_suffix('.txt')
+    proof = log.read_text().splitlines()
+    assert proof.count('PASS desktop seat UI') == 1, log
+    if form:
+        assert any(('PASS discovery picker, cancel and native charge ' + form) in line for line in proof), log
+    else:
+        summary = (root / 'checks' / (role + '-desktop.log')).read_text().splitlines()
+        assert summary.count(f'PASS {role} {lang} {feature}') == 1, directory
+    wanted = stages(feature, form) + (['guest-restored-next-action'] if seat else [])
+    return [directory / (s + '.png') for s in wanted]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('root', type=Path)
+    parser.add_argument('commit')
+    parser.add_argument('mode', choices=['tcp', 'desktop'])
+    parser.add_argument('--list-only', action='store_true')
+    args = parser.parse_args()
+    assert re.fullmatch('[0-9a-f]{40}', args.commit)
+    ui = args.mode == 'desktop'
+    expected = list(cases(ui, args.commit))
+    assert len(set(expected)) == len(expected) and expected
+    if args.list_only:
+        writer = csv.writer(sys.stdout)
+        writer.writerow(COLUMNS)
+        writer.writerows(expected)
+        return
+    counts = Counter()
+    issuers = Counter()
+    proofs = {}
+    for key in expected:
+        kind, suite, form, seat, lang, feature, commit = key
+        if ui:
+            paths = verify_ui(args.root, form, seat, lang, feature)
+        else:
+            path, issuer = verify_tcp(args.root, form or suite, seat, feature)
+            paths = [path]
+            issuers[issuer] += 1
+        for path in paths:
+            assert path not in proofs, path
+            proofs[path] = png(path) if ui else hashlib.sha256(path.read_bytes()).hexdigest()
+        counts[seat, lang] += 1
+    if not ui:
+        assert set(proofs) == set((args.root / 'cloud').glob('*/*.json'))
+    print('PASS', args.mode, len(expected), counts, 'files', len(proofs), 'request seats', issuers)
+    for p, digest in sorted(proofs.items()):
+        print(digest, p.relative_to(args.root), sep='  ')
+
+
+if __name__ == '__main__':
+    main()

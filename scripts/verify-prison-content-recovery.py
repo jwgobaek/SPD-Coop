@@ -49,8 +49,9 @@ def main():
     parser.add_argument('--more-darts', action='store_true')
     parser.add_argument('--stances', action='store_true')
     parser.add_argument('--upper', action='store_true')
+    parser.add_argument('--list-cases', action='store_true', help='Print the selected features without starting a game.')
     args = parser.parse_args()
-    if args.evidence_dir:
+    if args.evidence_dir and not args.list_cases:
         args.evidence_dir.mkdir(parents=True, exist_ok=False)
     root = Path(__file__).resolve().parents[1]
     migration = runpy.run_path(str(root / 'scripts/verify-alpha-migration.py'))
@@ -101,6 +102,9 @@ def main():
         features = ('trinitybodyhistory','trinity')
         options = os.environ.get('JAVA_TOOL_OPTIONS', '')
         os.environ['JAVA_TOOL_OPTIONS'] = f'{options} -Dspd.selector.glyph={args.glyph}'.strip()
+    if args.list_cases:
+        print(*features, sep='\n')
+        return
     for feature in features:
         for seat in range(2):
             stage = f'{feature}{seat}'

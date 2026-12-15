@@ -20,10 +20,10 @@ def main():
     parser.add_argument('--spellbook', action='store_true', help='Exercise the index, cancel, selection and restored book.')
     parser.add_argument('--spellbook-effects', action='store_true', help='Exercise the two physical scrolls, hourglass and three weapon abilities.')
     parser.add_argument('--features', nargs='+', help='Run only the named features of the selected suite.')
+    parser.add_argument('--list-cases', action='store_true', help='Print the selected features without starting a game.')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     output = args.output.resolve()
-    output.mkdir(parents=True, exist_ok=False)
     assets = root / 'core/src/main/assets'
     java = Path(os.environ['JAVA_HOME']) / 'bin/java'
     run_host = runpy.run_path(str(root / 'scripts/verify-alpha-migration.py'))['run']
@@ -55,6 +55,10 @@ def main():
         if not set(args.features).issubset(features) or len(args.features)!=len(set(args.features)):
             parser.error('Expected unique feature names from the selected suite')
         features = args.features
+    if args.list_cases:
+        print(*features, sep='\n')
+        return
+    output.mkdir(parents=True, exist_ok=False)
     for language in ('en', 'ko'):
         for feature in features:
             screenshots = output / language / feature
