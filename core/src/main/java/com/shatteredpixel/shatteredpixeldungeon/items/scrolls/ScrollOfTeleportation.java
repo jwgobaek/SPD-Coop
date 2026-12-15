@@ -74,7 +74,24 @@ public class ScrollOfTeleportation extends Scroll {
 
 	// Inspect all possible final cells without rolling or changing their weights.
 	public static boolean safeForParty(Hero hero) {
-		for (int pos : possibleLandings(hero)) {
+		return safeLandings(possibleLandings(hero));
+	}
+
+	// Phase Shift uses normal respawns, never the reader's unseen-room preference.
+	public static boolean safeForShift(Hero caster, Char target) {
+		var level = Dungeon.level;
+		Class<?> type = level.getClass();
+		if (Dungeon.branch != 0 || level.locked || caster.fieldOfView == null
+				|| !(type == com.shatteredpixel.shatteredpixeldungeon.levels.SewerLevel.class
+				|| type == com.shatteredpixel.shatteredpixeldungeon.levels.PrisonLevel.class
+				|| type == com.shatteredpixel.shatteredpixeldungeon.levels.CavesLevel.class
+				|| type == com.shatteredpixel.shatteredpixeldungeon.levels.CityLevel.class
+				|| type == com.shatteredpixel.shatteredpixeldungeon.levels.HallsLevel.class)) return false;
+		return safeLandings(((RegularLevel)level).possibleRespawns(target, caster.fieldOfView));
+	}
+
+	private static boolean safeLandings(ArrayList<Integer> cells) {
+		for (int pos : cells) {
 			if (!com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(pos)) return false;
 			// A second relocation has different candidates after the first move. A Warden
 			// might even change floors. No consent or preflight for that second jump yet.
@@ -132,6 +149,10 @@ public class ScrollOfTeleportation extends Scroll {
 	}
 
 	public static boolean teleportChar( Char ch, Class source ) {
+		return teleportChar(ch, source, null);
+	}
+
+	public static boolean teleportChar(Char ch, Class source, Hero caster) {
 
 		//in locked levels, we must do a pathfind check, so just default to non-regular level logic
 		if (!(Dungeon.level instanceof RegularLevel) || Dungeon.level.locked){
@@ -146,7 +167,8 @@ public class ScrollOfTeleportation extends Scroll {
 		int count = 20;
 		int pos;
 		do {
-			pos = Dungeon.level.randomRespawnCell( ch );
+			pos = caster == null ? Dungeon.level.randomRespawnCell( ch )
+					: ((RegularLevel)Dungeon.level).randomRespawnCell(ch, caster.fieldOfView);
 			if (count-- <= 0) {
 				break;
 			}

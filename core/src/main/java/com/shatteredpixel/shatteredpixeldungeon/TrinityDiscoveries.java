@@ -59,7 +59,9 @@ public final class TrinityDiscoveries {
         SHARPSHOOTING(-127, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfSharpshooting.class),
         WEALTH(-128, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfWealth.class),
         FLOW(-129, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Flow.class),
-        BRIMSTONE(-130, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Brimstone.class);
+        BRIMSTONE(-130, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Brimstone.class),
+        OBFUSCATION(-131, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Obfuscation.class),
+        ANTIMAGIC(-132, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.AntiMagic.class);
 
         public final int target;
         public final Talent form;

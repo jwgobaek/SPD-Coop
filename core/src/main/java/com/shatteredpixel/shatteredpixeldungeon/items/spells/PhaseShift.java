@@ -23,6 +23,10 @@ package com.shatteredpixel.shatteredpixeldungeon.items.spells;
 
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
+import com.watabou.utils.Random;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis;
@@ -46,10 +50,31 @@ public class PhaseShift extends TargetedSpell {
 	
 	@Override
 	protected void affectTarget(Ballistica bolt, Hero hero) {
-		final Char ch = Actor.findChar(bolt.collisionPos);
+		shift(Actor.findChar(bolt.collisionPos), null);
+		onSpellused();
+	}
+
+	public boolean useFor(Hero hero, int cell) {
+		if (Dungeon.coop == null || hero.buff(MagicImmune.class) != null || !Dungeon.level.insideMap(cell)
+				|| !Dungeon.coop.knowledge(hero).visible(cell)) return false;
+		Char ch = Actor.findChar(cell);
+		if (!(ch instanceof Mob) || ch.alignment != Char.Alignment.ENEMY || !ch.isAlive() || ch.invisible > 0
+				|| Char.hasProp(ch, Char.Property.BOSS) || Char.hasProp(ch, Char.Property.MINIBOSS)
+				|| Char.hasProp(ch, Char.Property.IMMOVABLE) || hero.isCharmedBy(ch)
+				|| new Ballistica(hero.pos, cell, collisionProperties).collisionPos != cell
+				|| !ScrollOfTeleportation.safeForShift(hero, ch)) return false;
+		shift(ch, hero);
+		if (detach(hero.belongings.backpack) == null) throw new IllegalStateException("Missing phase spell");
+		Invisibility.dispel(hero);
+		hero.spendAndNext(timeToCast());
+		if (Random.Float() < talentChance) Talent.onScrollUsed(hero, hero.pos, talentFactor, getClass());
+		return true;
+	}
+
+	private void shift(Char ch, Hero caster) {
 		
 		if (ch != null) {
-			if (ScrollOfTeleportation.teleportChar(ch)){
+			if (ScrollOfTeleportation.teleportChar(ch, ScrollOfTeleportation.class, caster)){
 
 				if (ch instanceof Mob) {
 					if (((Mob) ch).state == ((Mob) ch).HUNTING) ((Mob) ch).state = ((Mob) ch).WANDERING;
@@ -63,9 +88,8 @@ public class PhaseShift extends TargetedSpell {
 		} else {
 			GLog.w( Messages.get(this, "no_target") );
 		}
-		onSpellused();
 	}
-	
+
 	@Override
 	public int value() {
 		return (int)(60 * (quantity/(float)Recipe.OUT_QUANTITY));

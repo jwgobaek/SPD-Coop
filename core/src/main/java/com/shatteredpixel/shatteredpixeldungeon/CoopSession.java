@@ -181,6 +181,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Ankh;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.MagicalInfusion;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.Recycle;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.TelekineticGrab;
+import com.shatteredpixel.shatteredpixeldungeon.items.spells.PhaseShift;
 import com.shatteredpixel.shatteredpixeldungeon.items.LiquidMetal;
 import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
 import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
@@ -194,6 +195,9 @@ import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.MailArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.IronKey;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.Key;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.GoldenKey;
+import com.shatteredpixel.shatteredpixeldungeon.items.keys.CrystalKey;
 import com.shatteredpixel.shatteredpixeldungeon.items.keys.WornKey;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.GooBlob;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
@@ -276,9 +280,9 @@ import com.watabou.utils.Random;
 /** A first-floor engine session. All commands and actor steps run on its creating thread. */
 public final class CoopSession implements AutoCloseable {
 
-    public enum Action { PASSAGE_ACCEPT, PASSAGE_DECLINE, PASSAGE_WITHDRAW, BOOK_FINISH, SCROLL_AIM, SCROLL_TARGET, SCROLL_CANCEL, BOOK_READ, BOOK_CHOOSE, TIME_STASIS, BOOK_ADD, INSERT, STEAL, TIP_DART, TIP_ALL, CHAIN_CAST, ROOT_AIM, ROSE_SUMMON, ROSE_DIRECT, ROSE_WEAPON, ROSE_ARMOR, ROSE_RETURN_WEAPON, ROSE_RETURN_ARMOR, FEED_SEED, ROOT_SELF, SCRY, STORE_FOOD, SNACK, PRICK, DETECT_MAGIC, GUESS_ITEM, AUGMENT_GEAR, BREW_BOMB, BREW_INFUSION, INFUSE, BREW_GRAB, GRAB, BREW_RECYCLE, RECYCLE, BREW_EXOTIC, BREW_ENCHANTMENT, BREW_SEEDS, LIFE_LINK, BEAMING_RAY, DIVINE_INTERVENTION, JUDGEMENT, FLASH, READ_SCROLL, ENCHANT_TARGET, ENCHANT_CHOOSE, ENCHANT_CANCEL, TRINITY_MIND, TRINITY_SPIRIT, RECALL_INSCRIPTION, MIND_FORM, SPIRIT_FORM, BODY_FORM, HOLY_INTUITION, BLESS, DETACH_SEAL, AFFIX_SEAL, KEEP_ARMOR_GLYPH, TRANSFER_SEAL_GLYPH, READ_RECHARGING, EQUIP_SECOND, SWAP_WEAPONS, MONK_FLURRY, MONK_DASH, MONK_DRAGONKICK, MONK_MEDITATE, MONK_FOCUS, RADIANCE, SMITE, ASSASSINATE, FREERUN, DIVINE_SENSE, SUNRAY, SHIELD_OF_LIGHT, GUIDING_LIGHT, HOLY_WEAPON, HOLY_WARD, WEAPON_ABILITY, IMBUE, CLOAK, USE_CROWN, CLAIM_ARMOR, ARMOR_ABILITY, CLOBBER, SLAM, PARRY, CRUSH, FURY, BERSERK, SNIPER_SHOT, USE_MASK, CLAIM_SUBCLASS, INVEST_TALENT, VAULT_RECALL, VAULT_INTERACT, VAULT_REWARD, ACCEPT_IMP, SMITH_PICK, SMITH_CASH, SMITH_HARDEN, SMITH_UPGRADE, SMITH_REFORGE, SMITH_ORDER, SMITH_CLAIM, MINE, ACCEPT_BLACKSMITH, ACCEPT_WANDMAKER, WAND_FIRST, WAND_SECOND, BUY, SELL, SELL_ONE, BUYBACK, THROW, UPGRADE, IDENTIFY, WAIT, MOVE, ATTACK, PICK_UP, EAT, EQUIP, DROP, UNEQUIP, REVIVE, ZAP, SEARCH, CONSENT, CANCEL_TRAVEL, TRAVEL, ACCEPT_GHOST, GHOST_WEAPON, GHOST_ARMOR, SHATTER, OPEN, UNLOCK, GREET, DRINK, SHOOT, CLEANSE, HOLY_LANCE, ENCHANT_BOW, LAY_ON_HANDS, AURA_OF_PROTECTION, ALLY_WARP, MNEMONIC_PRAYER, HALLOWED_GROUND, WALL_OF_LIGHT, STASIS, READ_LULLABY, BREW_RUNESTONES;
+    public enum Action { PASSAGE_ACCEPT, PASSAGE_DECLINE, PASSAGE_WITHDRAW, BOOK_FINISH, SCROLL_AIM, SCROLL_TARGET, SCROLL_CANCEL, BOOK_READ, BOOK_CHOOSE, TIME_STASIS, BOOK_ADD, INSERT, STEAL, TIP_DART, TIP_ALL, CHAIN_CAST, ROOT_AIM, ROSE_SUMMON, ROSE_DIRECT, ROSE_WEAPON, ROSE_ARMOR, ROSE_RETURN_WEAPON, ROSE_RETURN_ARMOR, FEED_SEED, ROOT_SELF, SCRY, STORE_FOOD, SNACK, PRICK, DETECT_MAGIC, GUESS_ITEM, AUGMENT_GEAR, BREW_BOMB, BREW_INFUSION, INFUSE, BREW_GRAB, GRAB, BREW_PHASE, PHASE_SHIFT, BREW_RECYCLE, RECYCLE, BREW_EXOTIC, BREW_ENCHANTMENT, BREW_SEEDS, LIFE_LINK, BEAMING_RAY, DIVINE_INTERVENTION, JUDGEMENT, FLASH, READ_SCROLL, ENCHANT_TARGET, ENCHANT_CHOOSE, ENCHANT_CANCEL, TRINITY_MIND, TRINITY_SPIRIT, RECALL_INSCRIPTION, MIND_FORM, SPIRIT_FORM, BODY_FORM, HOLY_INTUITION, BLESS, DETACH_SEAL, AFFIX_SEAL, KEEP_ARMOR_GLYPH, TRANSFER_SEAL_GLYPH, READ_RECHARGING, EQUIP_SECOND, SWAP_WEAPONS, MONK_FLURRY, MONK_DASH, MONK_DRAGONKICK, MONK_MEDITATE, MONK_FOCUS, RADIANCE, SMITE, ASSASSINATE, FREERUN, DIVINE_SENSE, SUNRAY, SHIELD_OF_LIGHT, GUIDING_LIGHT, HOLY_WEAPON, HOLY_WARD, WEAPON_ABILITY, IMBUE, CLOAK, USE_CROWN, CLAIM_ARMOR, ARMOR_ABILITY, CLOBBER, SLAM, PARRY, CRUSH, FURY, BERSERK, SNIPER_SHOT, USE_MASK, CLAIM_SUBCLASS, INVEST_TALENT, VAULT_RECALL, VAULT_INTERACT, VAULT_REWARD, ACCEPT_IMP, SMITH_PICK, SMITH_CASH, SMITH_HARDEN, SMITH_UPGRADE, SMITH_REFORGE, SMITH_ORDER, SMITH_CLAIM, MINE, ACCEPT_BLACKSMITH, ACCEPT_WANDMAKER, WAND_FIRST, WAND_SECOND, BUY, SELL, SELL_ONE, BUYBACK, THROW, UPGRADE, IDENTIFY, WAIT, MOVE, ATTACK, PICK_UP, EAT, EQUIP, DROP, UNEQUIP, REVIVE, ZAP, SEARCH, CONSENT, CANCEL_TRAVEL, TRAVEL, ACCEPT_GHOST, GHOST_WEAPON, GHOST_ARMOR, SHATTER, OPEN, UNLOCK, GREET, DRINK, SHOOT, CLEANSE, HOLY_LANCE, ENCHANT_BOW, LAY_ON_HANDS, AURA_OF_PROTECTION, ALLY_WARP, MNEMONIC_PRAYER, HALLOWED_GROUND, WALL_OF_LIGHT, STASIS, READ_LULLABY, BREW_RUNESTONES;
         public boolean requiresItem() {
-            return this==SCROLL_TARGET || this==BOOK_READ || this==TIME_STASIS || this==BOOK_ADD || this==TIP_DART || this==TIP_ALL || this==INSERT || this==STEAL || this==CHAIN_CAST || this==ROOT_AIM || this==ROSE_SUMMON || this==ROSE_DIRECT || this==ROSE_WEAPON || this==ROSE_ARMOR || this==ROSE_RETURN_WEAPON || this==ROSE_RETURN_ARMOR || this==FEED_SEED || this==ROOT_SELF || this==SCRY || this==STORE_FOOD || this==SNACK || this==PRICK || this==DETECT_MAGIC || this==GUESS_ITEM || this==AUGMENT_GEAR || this==BREW_BOMB || this==GRAB || this==BREW_GRAB || this==RECYCLE || this==BREW_RECYCLE || this==INFUSE || this==BREW_INFUSION || this==BREW_EXOTIC || this==BREW_ENCHANTMENT || this==BREW_SEEDS || this==BREW_RUNESTONES || this==STASIS || this==LIFE_LINK || this==BEAMING_RAY || this==DIVINE_INTERVENTION || this==JUDGEMENT || this==FLASH || this==READ_SCROLL || this==ENCHANT_TARGET || this==HALLOWED_GROUND || this==WALL_OF_LIGHT || this==MNEMONIC_PRAYER || this==LAY_ON_HANDS || this==AURA_OF_PROTECTION || this==ENCHANT_BOW || this==HOLY_LANCE || this==CLEANSE || this==READ_RECHARGING || this==READ_LULLABY || this==TRINITY_MIND || this==TRINITY_SPIRIT || this==RECALL_INSCRIPTION || this==MIND_FORM || this==SPIRIT_FORM || this==BODY_FORM || this==HOLY_INTUITION || this==BLESS || this==DETACH_SEAL || this==AFFIX_SEAL || this==KEEP_ARMOR_GLYPH || this==TRANSFER_SEAL_GLYPH || this==EQUIP_SECOND || this==RADIANCE || this==SMITE || this==DIVINE_SENSE || this==SUNRAY || this==SHIELD_OF_LIGHT || this==GUIDING_LIGHT || this==HOLY_WEAPON || this==HOLY_WARD || this==WEAPON_ABILITY || this==IMBUE || this==CLOAK || this==USE_CROWN || this==ARMOR_ABILITY || this==USE_MASK || this==VAULT_RECALL || this==VAULT_REWARD || this==SMITH_HARDEN || this==SMITH_UPGRADE || this==SMITH_REFORGE || this==BUY || this==SELL || this==SELL_ONE || this==BUYBACK || this == THROW || this == UPGRADE || this == IDENTIFY || this == PICK_UP || this == EAT || this == EQUIP || this == DROP || this == UNEQUIP || this == ZAP || this == SHATTER || this == DRINK || this == SHOOT;
+            return this==SCROLL_TARGET || this==BOOK_READ || this==TIME_STASIS || this==BOOK_ADD || this==TIP_DART || this==TIP_ALL || this==INSERT || this==STEAL || this==CHAIN_CAST || this==ROOT_AIM || this==ROSE_SUMMON || this==ROSE_DIRECT || this==ROSE_WEAPON || this==ROSE_ARMOR || this==ROSE_RETURN_WEAPON || this==ROSE_RETURN_ARMOR || this==FEED_SEED || this==ROOT_SELF || this==SCRY || this==STORE_FOOD || this==SNACK || this==PRICK || this==DETECT_MAGIC || this==GUESS_ITEM || this==AUGMENT_GEAR || this==BREW_BOMB || this==BREW_PHASE || this==PHASE_SHIFT || this==GRAB || this==BREW_GRAB || this==RECYCLE || this==BREW_RECYCLE || this==INFUSE || this==BREW_INFUSION || this==BREW_EXOTIC || this==BREW_ENCHANTMENT || this==BREW_SEEDS || this==BREW_RUNESTONES || this==STASIS || this==LIFE_LINK || this==BEAMING_RAY || this==DIVINE_INTERVENTION || this==JUDGEMENT || this==FLASH || this==READ_SCROLL || this==ENCHANT_TARGET || this==HALLOWED_GROUND || this==WALL_OF_LIGHT || this==MNEMONIC_PRAYER || this==LAY_ON_HANDS || this==AURA_OF_PROTECTION || this==ENCHANT_BOW || this==HOLY_LANCE || this==CLEANSE || this==READ_RECHARGING || this==READ_LULLABY || this==TRINITY_MIND || this==TRINITY_SPIRIT || this==RECALL_INSCRIPTION || this==MIND_FORM || this==SPIRIT_FORM || this==BODY_FORM || this==HOLY_INTUITION || this==BLESS || this==DETACH_SEAL || this==AFFIX_SEAL || this==KEEP_ARMOR_GLYPH || this==TRANSFER_SEAL_GLYPH || this==EQUIP_SECOND || this==RADIANCE || this==SMITE || this==DIVINE_SENSE || this==SUNRAY || this==SHIELD_OF_LIGHT || this==GUIDING_LIGHT || this==HOLY_WEAPON || this==HOLY_WARD || this==WEAPON_ABILITY || this==IMBUE || this==CLOAK || this==USE_CROWN || this==ARMOR_ABILITY || this==USE_MASK || this==VAULT_RECALL || this==VAULT_REWARD || this==SMITH_HARDEN || this==SMITH_UPGRADE || this==SMITH_REFORGE || this==BUY || this==SELL || this==SELL_ONE || this==BUYBACK || this == THROW || this == UPGRADE || this == IDENTIFY || this == PICK_UP || this == EAT || this == EQUIP || this == DROP || this == UNEQUIP || this == ZAP || this == SHATTER || this == DRINK || this == SHOOT;
         }
     }
 
@@ -1970,11 +1974,15 @@ public final class CoopSession implements AutoCloseable {
                     if (!level.insideMap(cell) || !level.adjacent(hero.pos,cell) || !knowledge(activeSeat).visible(cell)
                             || Dungeon.branch!=0) return false;
                     boolean bossExit=level.map[cell]==Terrain.LOCKED_EXIT && Dungeon.depth==5 && !level.locked;
-                    if ((!bossExit && level.map[cell]!=Terrain.LOCKED_DOOR)
-                            || Notes.keyCount(bossExit ? new WornKey(Dungeon.depth) : new IronKey(Dungeon.depth))<1) return false;
+                    boolean crystalDoor=level.map[cell]==Terrain.CRYSTAL_DOOR;
+                    if (!bossExit && !crystalDoor && level.map[cell]!=Terrain.LOCKED_DOOR) return false;
+                    Key needed=bossExit ? new WornKey(Dungeon.depth)
+                            : crystalDoor ? new CrystalKey(Dungeon.depth) : new IronKey(Dungeon.depth);
+                    if (Notes.keyCount(needed)<1) return false;
+                    hero.checkVisibleMobs();
                     hero.curAction = new HeroAction.Unlock(cell);
                     hero.act();
-                    if (level.map[cell]!=(bossExit ? Terrain.UNLOCKED_EXIT : Terrain.DOOR)) {
+                    if (level.map[cell]!=(bossExit ? Terrain.UNLOCKED_EXIT : crystalDoor ? Terrain.EMPTY : Terrain.DOOR)) {
                         var key = hero.buff(SkeletonKey.keyRecharge.class);
                         if (key==null || !key.isCursed()) throw new IllegalStateException("Door remained locked");
                     }
@@ -1986,11 +1994,22 @@ public final class CoopSession implements AutoCloseable {
                         occupant.interact(hero);
                     } else {
                         Heap chest=level.heaps.get(cell);
-                        if (occupant!=null || chest==null || chest.hidden || ((Dungeon.depth<7 || chest.type!=Heap.Type.SKELETON) && (chest.haunted || chest.type!=Heap.Type.CHEST))) return false;
+                        if (occupant!=null || chest==null || chest.hidden) return false;
+                        boolean locked=chest.type==Heap.Type.LOCKED_CHEST || chest.type==Heap.Type.CRYSTAL_CHEST;
+                        if (locked) {
+                            Key required=chest.type==Heap.Type.CRYSTAL_CHEST
+                                    ? new CrystalKey(Dungeon.depth) : new GoldenKey(Dungeon.depth);
+                            if (Dungeon.branch!=0 || chest.haunted || Notes.keyCount(required)<1) return false;
+                        } else if ((Dungeon.depth<7 || chest.type!=Heap.Type.SKELETON)
+                                && (chest.haunted || chest.type!=Heap.Type.CHEST)) return false;
                         hero.checkVisibleMobs();
                         hero.curAction=new HeroAction.OpenChest(cell);
                         hero.act();
-                        if (chest.type!=Heap.Type.HEAP) throw new IllegalStateException("Chest did not open");
+                        if (chest.type!=Heap.Type.HEAP) {
+                            var distraction=hero.buff(SkeletonKey.keyRecharge.class);
+                            if (!locked || distraction==null || !distraction.isCursed())
+                                throw new IllegalStateException("Chest did not open");
+                        }
                     }
                     break;
                 case ATTACK:
@@ -2047,12 +2066,16 @@ public final class CoopSession implements AutoCloseable {
                     }
                     break;
                 case PICK_UP:
+                    // Ordinary keys go directly to the shared native journal. It has no branch field.
+                    boolean journalKey=item instanceof Key && Dungeon.branch==0 && ((Key)item).depth==Dungeon.depth
+                            && (item.getClass()==IronKey.class || item.getClass()==WornKey.class
+                            || item.getClass()==GoldenKey.class || item.getClass()==CrystalKey.class);
                     if (item instanceof DriedRose.Petal && ((DriedRose.Petal)item).roseFor(hero) == null) return false;
                     Heap heap = level.heaps.get(hero.pos);
                     if (cell != hero.pos || heap == null || heap.hidden || heap.type != Heap.Type.HEAP || item == null || heap.peek() != item
                             || (item instanceof Dewdrop && !Dewdrop.canCollect(hero,cell))
-                            || (!(item instanceof Dewdrop) && !(item instanceof DriedRose.Petal) && !(item instanceof BrokenSeal && ownership.owner(item)==player) && !CoopVault.questPickup(item,cell) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.EnergyCrystal) && item.getClass()!=Gold.class && item.getClass()!=IronKey.class && item.getClass()!=WornKey.class && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe && ownership.owner(item)==player) && item.getClass()!=GooBlob.class && item.getClass()!=com.shatteredpixel.shatteredpixeldungeon.items.quest.MetalShard.class && item.getClass()!=com.shatteredpixel.shatteredpixeldungeon.items.TengusMask.class && !(Dungeon.depth==26 && item.getClass()==com.shatteredpixel.shatteredpixeldungeon.items.Amulet.class && !Statistics.amuletObtained) && item.getClass()!=com.shatteredpixel.shatteredpixeldungeon.items.KingsCrown.class && !supportedWandType(item) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand && ownership.owner(item)==player) && !(item instanceof CorpseDust || item instanceof Embers || item instanceof CeremonialCandle || item instanceof Rotberry.Seed) && !(item instanceof Potion) && !(item instanceof Ring || item instanceof StoneOfEnchantment || item instanceof TimekeepersHourglass || item instanceof UnstableSpellbook || item instanceof SandalsOfNature || item instanceof SkeletonKey || item instanceof MasterThievesArmband || item instanceof EtherealChains || item instanceof DriedRose || item instanceof TalismanOfForesight || item instanceof HornOfPlenty || item instanceof AlchemistsToolkit || item instanceof ChaliceOfBlood) && !supportedScroll(item) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ExoticScroll && ownership.owner(item)==player) && !CoopAlchemy.isSeed(item) && !Scroll.ScrollToStone.isIngredient(item) && !Scroll.ScrollToStone.isResult(item) && !(item instanceof Bomb && (((Bomb)item).fuse==null || fuseTrial)) && !(item instanceof LiquidMetal) && !(item instanceof TelekineticGrab) && !(item instanceof Recycle) && !(item instanceof MagicalInfusion) && !basicMissile(item) && !basicArmorType(item) && !statueWeapon(item) && !(basicWeaponType(item) && ScrollOfRemoveCurse.uncursable(hero, item)) && !(item instanceof Food) && !(item instanceof Honeypot || item instanceof Honeypot.ShatteredPot) && item.getClass() != Ankh.class && !basicWeapon(item))
-                            || (!(item instanceof Dewdrop) && !(item instanceof DriedRose.Petal) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.EnergyCrystal) && item.getClass()!=Gold.class && item.getClass()!=IronKey.class && item.getClass()!=WornKey.class && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe && ownership.owner(item)==player) && !hero.belongings.backpack.canHold(item))) return false;
+                            || (!(item instanceof Dewdrop) && !(item instanceof DriedRose.Petal) && !(item instanceof BrokenSeal && ownership.owner(item)==player) && !CoopVault.questPickup(item,cell) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.EnergyCrystal) && item.getClass()!=Gold.class && !journalKey && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe && ownership.owner(item)==player) && item.getClass()!=GooBlob.class && item.getClass()!=com.shatteredpixel.shatteredpixeldungeon.items.quest.MetalShard.class && item.getClass()!=com.shatteredpixel.shatteredpixeldungeon.items.TengusMask.class && !(Dungeon.depth==26 && item.getClass()==com.shatteredpixel.shatteredpixeldungeon.items.Amulet.class && !Statistics.amuletObtained) && item.getClass()!=com.shatteredpixel.shatteredpixeldungeon.items.KingsCrown.class && !supportedWandType(item) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.Wand && ownership.owner(item)==player) && !(item instanceof CorpseDust || item instanceof Embers || item instanceof CeremonialCandle || item instanceof Rotberry.Seed) && !(item instanceof Potion) && !(item instanceof Ring || item instanceof StoneOfEnchantment || item instanceof TimekeepersHourglass || item instanceof UnstableSpellbook || item instanceof SandalsOfNature || item instanceof SkeletonKey || item instanceof MasterThievesArmband || item instanceof EtherealChains || item instanceof DriedRose || item instanceof TalismanOfForesight || item instanceof HornOfPlenty || item instanceof AlchemistsToolkit || item instanceof ChaliceOfBlood) && !supportedScroll(item) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.ExoticScroll && ownership.owner(item)==player) && !CoopAlchemy.isSeed(item) && !Scroll.ScrollToStone.isIngredient(item) && !Scroll.ScrollToStone.isResult(item) && !(item instanceof Bomb && (((Bomb)item).fuse==null || fuseTrial)) && !(item instanceof LiquidMetal) && !(item instanceof PhaseShift) && !(item instanceof TelekineticGrab) && !(item instanceof Recycle) && !(item instanceof MagicalInfusion) && !basicMissile(item) && !basicArmorType(item) && !statueWeapon(item) && !(basicWeaponType(item) && ScrollOfRemoveCurse.uncursable(hero, item)) && !(item instanceof Food) && !(item instanceof Honeypot || item instanceof Honeypot.ShatteredPot) && item.getClass() != Ankh.class && !basicWeapon(item))
+                            || (!(item instanceof Dewdrop) && !(item instanceof DriedRose.Petal) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.EnergyCrystal) && item.getClass()!=Gold.class && !journalKey && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe && ownership.owner(item)==player) && !hero.belongings.backpack.canHold(item))) return false;
                     hero.checkVisibleMobs();
                     if (!hero.handle(hero.pos) || !(hero.curAction instanceof HeroAction.PickUp)) throw new IllegalStateException("Unexpected pickup action");
                     hero.act();
@@ -2063,6 +2086,12 @@ public final class CoopSession implements AutoCloseable {
                 case BREW_BOMB:
                     return materials != null && materials.length==2 && materials[0]==item
                             && CoopAlchemy.enhanceBomb(this,hero,cell,materials);
+                case BREW_PHASE:
+                    return CoopAlchemy.brewPhase(this,hero,cell,item);
+                case PHASE_SHIFT:
+                    if (!(item instanceof PhaseShift) || ownership.owner(item)!=player
+                            || !hero.belongings.backpack.contains(item) || !((PhaseShift)item).useFor(hero,cell)) return false;
+                    break;
                 case BREW_GRAB:
                     return CoopAlchemy.brewGrab(this,hero,cell,item);
                 case GRAB:

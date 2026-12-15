@@ -27,6 +27,7 @@ public final class ComboSlots extends HeadlessDungeon {
             assertTrue(step(game,EQUIP_SECOND,0,spare));
             SewerBeeTest.offer(game,seat);
             enemy.pos=hero.pos+1;
+            if (name.equals("furyaxe")) hero.HP=(hero.HT-1)/2;
             game.observe(seat);
             var pool=hero.buff(MeleeWeapon.Charger.class);
             int charges=pool.charges,hp=enemy.HP;
@@ -61,7 +62,7 @@ public final class ComboSlots extends HeadlessDungeon {
         var f=new ComboSlots();
         f.temporary.create();
         f.startBackend();
-        try {for(int seat=0;seat<2;seat++) for(String weapon:new String[]{"combogloves","combosai","combogauntlet"}) run(weapon,seat);}
+        try {for(int seat=0;seat<2;seat++) for(String weapon:new String[]{"combogloves","combosai","combogauntlet","furyaxe"}) run(weapon,seat);}
         finally {f.stopBackend();f.temporary.delete();}
     }
 }

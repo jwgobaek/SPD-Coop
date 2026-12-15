@@ -89,7 +89,7 @@ public class CoopScene extends PixelScene {
                     }
                 }));
                 break;
-            case "GRAB": case "INSERT": case "STEAL": case "CHAIN_CAST": case "ROOT_AIM": case "ROSE_DIRECT": case "SCRY":
+            case "PHASE_SHIFT": case "GRAB": case "INSERT": case "STEAL": case "CHAIN_CAST": case "ROOT_AIM": case "ROSE_DIRECT": case "SCRY":
                 targetView=view; targetMove=action; targetStaff=item; renderFrame();
                 break;
             case "ROOT_SELF":
@@ -128,7 +128,7 @@ public class CoopScene extends PixelScene {
                 showSpells(view,item);
                 break;
             case "WEAPON_ABILITY":
-                if (item.sprite==ItemSpriteSheet.CUDGEL || item.sprite==ItemSpriteSheet.HAND_AXE
+                if (item.sprite==ItemSpriteSheet.GREATAXE || item.sprite==ItemSpriteSheet.CUDGEL || item.sprite==ItemSpriteSheet.HAND_AXE
                         || item.sprite==ItemSpriteSheet.GLOVES || item.sprite==ItemSpriteSheet.SAI || item.sprite==ItemSpriteSheet.GAUNTLETS
                         || item.sprite==ItemSpriteSheet.MACE || item.sprite==ItemSpriteSheet.BATTLE_AXE
                         || item.sprite==ItemSpriteSheet.WAR_HAMMER || item.sprite==ItemSpriteSheet.SPEAR
@@ -513,16 +513,17 @@ public class CoopScene extends PixelScene {
                         + energy + " " + (stones == null ? preview[2] : preview[3]);
                 boolean alternatives = stones != null && mixture != null;
                 boolean recycle=view.source.rows.containsKey("recyclecost"+item.id);
-                String infusion=view.source.rows.get((recycle?"recyclecost":"infusion")+item.id);
+                boolean phase=view.source.rows.containsKey("phasecost"+item.id);
+                String infusion=view.source.rows.get((phase?"phasecost":recycle?"recyclecost":"infusion")+item.id);
                 String[] options = infusion!=null && alternatives ? new String[]{craft,exoticName+" ("+energy+" "+mixture[2]+")",
-                        Messages.titleCase(Messages.get(recycle?"items.spells.recycle.name":"items.spells.magicalinfusion.name"))+" ("+energy+" "+infusion+")",cancel}
+                        Messages.titleCase(Messages.get(phase?"items.spells.phaseshift.name":recycle?"items.spells.recycle.name":"items.spells.magicalinfusion.name"))+" ("+energy+" "+infusion+")",cancel}
                         : alternatives ? new String[]{craft, exoticName + " (" + energy + " " + mixture[2] + ")", cancel}
                         : new String[]{craft, cancel};
                 CoopScene.this.add(new WndOptions(new com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite(
                         Integer.parseInt(preview[1])), Messages.get(AlchemyScene.class, "title"), text, options) {
                     @Override protected void onSelect(int index) {
                         if (controller.frame().image != view.source) return;
-                        if (index==2 && infusion!=null && alternatives) controller.act(view.source,recycle?"BREW_RECYCLE":"BREW_INFUSION",cell,item.id);
+                        if (index==2 && infusion!=null && alternatives) controller.act(view.source,phase?"BREW_PHASE":recycle?"BREW_RECYCLE":"BREW_INFUSION",cell,item.id);
                         else if (index == 0 && stones != null) controller.act(view.source, "BREW_RUNESTONES", cell, item.id);
                         else if (index == 0 || index == 1 && alternatives)
                             controller.act(view.source, view.source.rows.containsKey("brewexotic" + item.id)
@@ -598,6 +599,11 @@ public class CoopScene extends PixelScene {
             if ("INSERT".equals(targetMove)) {
                 if (targetView == view && view.terrain(cell) >= 0
                         && controller.act(view.source, targetMove, cell, targetStaff.id)) cancelAim();
+                return;
+            }
+            if ("PHASE_SHIFT".equals(targetMove)) {
+                if (targetView==view && view.visible(cell) && view.monsters.containsKey(cell)
+                        && controller.act(view.source,targetMove,cell,targetStaff.id)) cancelAim();
                 return;
             }
             if ("GRAB".equals(targetMove)) {
@@ -1305,6 +1311,8 @@ public class CoopScene extends PixelScene {
                 status(f.image.rows.get("life")) : msg(v.offered?"yourturn":"theirturn");
         if (!"0".equals(f.image.rows.get("keys")) && f.image.rows.containsKey("keys"))
             line+=" · "+msg("ironkeys",Integer.parseInt(f.image.rows.get("keys")));
+        for (String kind:new String[]{"goldenkeys","crystalkeys"}) if (f.image.rows.containsKey(kind))
+            line+=" · "+msg(kind,Integer.parseInt(f.image.rows.get(kind)));
         if(v.ally>=0 && "DOWNED".equals(f.image.rows.get("allylife"))) line+=" / "+msg("reviveally");
         if(f.lastResult.startsWith("REJECT") || f.lastResult.equals("UNKNOWN")) line+=" · "+status(f.lastResult);
         if (hud==null) { hud=new CoopHud(this,controller,getCommonInsets()); addToBack(hud); remove(board); addToBack(board); }

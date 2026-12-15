@@ -2447,7 +2447,7 @@ public class Hero extends Char {
 						}
 						Level.set(doorCell, Terrain.EMPTY);
 						Sample.INSTANCE.play(Assets.Sounds.TELEPORT);
-						CellEmitter.get( doorCell ).start( Speck.factory( Speck.DISCOVER ), 0.025f, 20 );
+						if (Dungeon.coop == null) CellEmitter.get( doorCell ).start( Speck.factory( Speck.DISCOVER ), 0.025f, 20 );
 					}
 				} else {
 					hasKey = Notes.remove(new WornKey(Dungeon.depth));

@@ -34,6 +34,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourg
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.MagicalInfusion;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.Recycle;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.TelekineticGrab;
+import com.shatteredpixel.shatteredpixeldungeon.items.spells.PhaseShift;
 import com.shatteredpixel.shatteredpixeldungeon.items.LiquidMetal;
 import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
 import com.shatteredpixel.shatteredpixeldungeon.CoopAlchemy;
@@ -220,8 +221,16 @@ final class SeatProjection {
                         new com.shatteredpixel.shatteredpixeldungeon.items.keys.WornKey(Dungeon.depth));
                 if (wornKeys>0) rows.put("wornkeys",Integer.toString(wornKeys));
             }
-            rows.put("keys",Integer.toString(com.shatteredpixel.shatteredpixeldungeon.journal.Notes.keyCount(
-                    new com.shatteredpixel.shatteredpixeldungeon.items.keys.IronKey(Dungeon.depth))));
+            if (Dungeon.branch==0) {
+                rows.put("keys",Integer.toString(com.shatteredpixel.shatteredpixeldungeon.journal.Notes.keyCount(
+                        new com.shatteredpixel.shatteredpixeldungeon.items.keys.IronKey(Dungeon.depth))));
+                int gold=com.shatteredpixel.shatteredpixeldungeon.journal.Notes.keyCount(
+                        new com.shatteredpixel.shatteredpixeldungeon.items.keys.GoldenKey(Dungeon.depth));
+                int crystal=com.shatteredpixel.shatteredpixeldungeon.journal.Notes.keyCount(
+                        new com.shatteredpixel.shatteredpixeldungeon.items.keys.CrystalKey(Dungeon.depth));
+                if (gold>0) rows.put("goldenkeys",Integer.toString(gold));
+                if (crystal>0) rows.put("crystalkeys",Integer.toString(crystal));
+            }
             rows.put("width",Integer.toString(level.width()));
             rows.put("height",Integer.toString(level.height()));
             rows.put("shield",Integer.toString(hero.shielding()));
@@ -604,6 +613,8 @@ final class SeatProjection {
                         if (bomb!=null) rows.put("enhance"+ids.get(item),bomb);
                         if (item instanceof LiquidMetal && item.quantity()>=10)
                             rows.put("grabcost"+ids.get(item),Integer.toString(new TelekineticGrab.Recipe().cost(null)));
+                        if (CoopAlchemy.canBrewPhase(item))
+                            rows.put("phasecost"+ids.get(item),Integer.toString(new PhaseShift.Recipe().cost(null)));
                         if (CoopAlchemy.canBrewRecycle(item))
                             rows.put("recyclecost"+ids.get(item),Integer.toString(new Recycle.Recipe().cost(null)));
                         if (CoopAlchemy.canBrewEnchantment(item))
@@ -844,6 +855,7 @@ final class SeatProjection {
             charges = ","+book.charges()+","+book.capacity();
         }
         if (!slot.startsWith("F") && item instanceof Bomb) kind="BOMB";
+        if (!slot.startsWith("F") && item instanceof PhaseShift) kind="PHASE_SHIFT";
         if (!slot.startsWith("F") && item instanceof TelekineticGrab) kind="GRAB";
         if (!slot.startsWith("F") && item instanceof Recycle) kind="RECYCLE";
         if (!slot.startsWith("F") && item instanceof MagicalInfusion) kind="INFUSE";

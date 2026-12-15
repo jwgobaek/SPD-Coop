@@ -4,6 +4,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.MagicalInfusion;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.Recycle;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.TelekineticGrab;
+import com.shatteredpixel.shatteredpixeldungeon.items.spells.PhaseShift;
 import com.shatteredpixel.shatteredpixeldungeon.items.LiquidMetal;
 import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
@@ -147,6 +148,15 @@ public final class CoopAlchemy {
         pay(hero,kit,cost);
         collectResult(game,hero,result);
         return true;
+    }
+
+    public static boolean canBrewPhase(Item page) {
+        return page instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTeleportation
+                && ((Scroll)page).isKnown();
+    }
+
+    static boolean brewPhase(CoopSession game,Hero hero,int cell,Item page) {
+        return canBrewPhase(page) && craft(game,hero,cell,page,new PhaseShift.Recipe());
     }
 
     public static boolean canBrewRecycle(Item page) {

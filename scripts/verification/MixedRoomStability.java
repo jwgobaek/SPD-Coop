@@ -97,6 +97,11 @@ public final class MixedRoomStability {
             "wall0","wall1","warpwraith0","warpwraith1","hornhit0","hornhit1","cloakring0","cloakring1",
             "packedcloak0","packedcloak1","bookward0","bookward1","spark0","monkfocus1","poisontip0","elestrike1","food","dart","floor","mine"};
 
+    static final String[] LOCKS = {"prisonitemlockpickgold0","prisonitemlockpickcrystal1",
+            "prisonitemlockgold1","prisonitemlockcrystal0","prisonitemlockdoor1",
+            "prisonitemphase0","prisonitemphasekit1","prisonitemphasecast0","prisonitemfuryaxe1",
+            "prisonitemgrabcast0","prisonitemrecyclecast1","readingmorpharttarget0","readingmorphspenttarget1",
+            "prisonitemshotback0","prisonitemmakebomb1","prisonitemfuseblast0","readingmirror0","rosesummon1","floor","mine"};
     static final String[] RECYCLE = {"prisonitemgrab0","prisonitemgrabkit1","prisonitemgrabcast1","prisonitemgrabpins0",
             "prisonitemcombogloves0","prisonitemcombosai1","prisonitemcombogauntlet0","prisonitemrecycle0","prisonitemrecyclekit1","prisonitemrecyclecast0",
             "prisonitemrecyclecast1","readingmorpharttarget0","readingmorphspenttarget1","prisonitemshotback0",
@@ -187,7 +192,7 @@ public final class MixedRoomStability {
         if (stage.startsWith("ninjalog")) return "ROGUE";
         if (stage.startsWith("cacheinvest")) return seat == stage.charAt(stage.length()-1)-'0' ? "ROGUE" : "MAGE";
         if (stage.matches("(remoteplace|rayblast|warpwraith|hornhit|spark|ice|iceimbue|iceblast|icevolley|imbue|volley)[01]")) return "MAGE";
-        if (stage.matches("prisonitem(dagger|assassin|scythe|dirk|sickle|stance[a-z]+|combo[a-z]+|blow[a-z]+|reach[a-z]+)[01]")) return "DUELIST";
+        if (stage.matches("prisonitem(furyaxe|dagger|assassin|scythe|dirk|sickle|stance[a-z]+|combo[a-z]+|blow[a-z]+|reach[a-z]+)[01]")) return "DUELIST";
         if (stage.matches("(swordcleave|strikekinetic|strikebloom|strikeblock|strikeshock|strikevenom|heroicenergy|challenge|elestrike|feint|monkflurry|monkdash|monkdragonkick|monkmeditate|swap|monkfocus|stance|guardshield|lunge|spike|charged)[01]")) return "DUELIST";
         if (stage.matches("(beamingray|lifelink|divineshield|bookward|paladinheal|paladinaura|prayer|hallow|wall|holylance|cleanse|trinitymindmissilehistory|trinityblockhistory|readrecharge|recallrecharge|trinitybodyhistory|trinitymindhistory|trinityspirithistory|trinityfirehistory|trinity|trinityselect|trinitymind|trinitymindselect|trinityspirit|trinityspiritselect|lightally|lightorder|ascendform|intuition|bless|recallid|radiance|smite|divinesense|sunray|lightshield|light|ward|blessweapon)[01]")) return "CLERIC";
         if (stage.matches("(bowstone|bowrank|bowthrow|poisontip|scoutshot|hawk|direct)[01]") || stage.startsWith("blades")) return "HUNTRESS";
@@ -293,8 +298,8 @@ public final class MixedRoomStability {
             String key=verb.equals("BREW_SEEDS") ? "brewseed" : "brewexotic";
             item=view.belongings.stream().filter(it->view.source.rows.containsKey(key+it.id)).findFirst().get().id;
         }
-        if (verb.equals("BREW_GRAB") || verb.equals("BREW_RECYCLE") || verb.equals("BREW_BOMB") || verb.equals("BREW_INFUSION")) {
-            String key = verb.equals("BREW_GRAB") ? "grabcost" : verb.equals("BREW_RECYCLE") ? "recyclecost" : verb.equals("BREW_BOMB") ? "basebomb" : "infusion";
+        if (verb.equals("BREW_PHASE") || verb.equals("BREW_GRAB") || verb.equals("BREW_RECYCLE") || verb.equals("BREW_BOMB") || verb.equals("BREW_INFUSION")) {
+            String key = verb.equals("BREW_PHASE") ? "phasecost" : verb.equals("BREW_GRAB") ? "grabcost" : verb.equals("BREW_RECYCLE") ? "recyclecost" : verb.equals("BREW_BOMB") ? "basebomb" : "infusion";
             item=view.belongings.stream().filter(it->view.source.rows.containsKey(key+it.id)).findFirst().orElseThrow().id;
         }
         if (verb.equals("BREW_EXOTIC")) item=view.belongings.stream()
@@ -311,7 +316,7 @@ public final class MixedRoomStability {
             String visible=verb.equals("DETACH_SEAL") ? verb : "AFFIX_SEAL";
             item=view.belongings.stream().filter(it->view.actions(it).contains(visible)).findFirst().get().id;
         }
-        if(Arrays.asList("INSERT","INFUSE","GRAB","RECYCLE","BOOK_READ","BOOK_ADD","TIME_STASIS","TIP_DART","STEAL","CHAIN_CAST","ROOT_AIM","FEED_SEED","ROOT_SELF","SCRY","STORE_FOOD","SNACK","PRICK","DETECT_MAGIC","GUESS_ITEM","AUGMENT_GEAR","ENCHANT_BOW","READ_RECHARGING","READ_LULLABY","WEAPON_ABILITY","IMBUE","THROW","EAT","DRINK","ZAP","USE_CROWN","CLOAK","ARMOR_ABILITY").contains(verb)) {
+        if(Arrays.asList("INSERT","INFUSE","PHASE_SHIFT","GRAB","RECYCLE","BOOK_READ","BOOK_ADD","TIME_STASIS","TIP_DART","STEAL","CHAIN_CAST","ROOT_AIM","FEED_SEED","ROOT_SELF","SCRY","STORE_FOOD","SNACK","PRICK","DETECT_MAGIC","GUESS_ITEM","AUGMENT_GEAR","ENCHANT_BOW","READ_RECHARGING","READ_LULLABY","WEAPON_ABILITY","IMBUE","THROW","EAT","DRINK","ZAP","USE_CROWN","CLOAK","ARMOR_ABILITY").contains(verb)) {
             item=view.belongings.stream().filter(it->view.actions(it).contains(verb))
                     .filter(it->stage==null || !stage.startsWith("prisonitemdart") || it.kind.equals("DART"))
                     .filter(it->!verb.equals("THROW") || it.kind.equals("THROW_STONE") || it.kind.equals("DART") || it.kind.equals("SPIKE") || it.kind.equals("STONE") || it.kind.equals("FOOD") && view.heroClass.equals("WARRIOR"))
@@ -720,6 +725,7 @@ public final class MixedRoomStability {
                 if (Boolean.getBoolean("stability.paidRace")) stage = "paired-exotic"+(i%2);
                 if (Boolean.getBoolean("stability.prisonEquipment")) stage = PRISON_EQUIPMENT[i % PRISON_EQUIPMENT.length];
                 if (Boolean.getBoolean("stability.passage")) stage = PASSAGE[i % PASSAGE.length];
+                if (Boolean.getBoolean("stability.locks")) stage = LOCKS[i % LOCKS.length];
                 if (Boolean.getBoolean("stability.recycle")) stage = RECYCLE[i % RECYCLE.length];
                 if (Boolean.getBoolean("stability.key")) stage = KEY[i % KEY.length];
                 if (Boolean.getBoolean("stability.fuses")) stage = FUSES[i % FUSES.length];

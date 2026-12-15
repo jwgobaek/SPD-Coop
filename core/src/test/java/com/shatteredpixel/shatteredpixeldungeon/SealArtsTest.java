@@ -84,6 +84,8 @@ public class SealArtsTest extends HeadlessDungeon {
     static Armor.Glyph stagedGlyph() {
         switch(stagedBody()) {
             case FLOW: return new Flow();
+            case OBFUSCATION: return new Obfuscation();
+            case ANTIMAGIC: return new AntiMagic();
             case BRIMSTONE: return new Brimstone();
             case SWIFTNESS: return new Swiftness();
             default: throw new AssertionError(stagedBody());

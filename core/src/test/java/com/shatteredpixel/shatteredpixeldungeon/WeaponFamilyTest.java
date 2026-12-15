@@ -26,6 +26,7 @@ public class WeaponFamilyTest extends HeadlessDungeon {
 
     static MeleeWeapon weapon(String feature) {
         switch (feature.replace("prisonitem","").replaceAll("[01]$","")) {
+            case "furyaxe": return new Greataxe();
             case "combogloves": return new Gloves();
             case "combosai": return new Sai();
             case "combogauntlet": return new Gauntlet();
@@ -104,6 +105,7 @@ public class WeaponFamilyTest extends HeadlessDungeon {
         MultiAlchemyTest.pick(game,seat,weapon);
         assertTrue(step(game,EQUIP,0,weapon));
         SewerBeeTest.offer(game,seat);
+        if (weapon instanceof Greataxe) hero.HP=(hero.HT-1)/2;
         rat.pos=hero.pos+(feature.contains("reach")?2:1);
         game.observe(seat);
         return new StagedInput(game,"WEAPON_ABILITY",feature.contains("stance")?hero.pos:rat.pos);
@@ -120,7 +122,7 @@ public class WeaponFamilyTest extends HeadlessDungeon {
         }
         boolean reach=feature.contains("reach");
         var target=Actor.findChar(hero.pos+(reach?3:1));
-        return target instanceof Rat && target.HP<target.HT && (reach || feature.contains("combo") || target.buff(Daze.class)!=null)
+        return target instanceof Rat && target.HP<target.HT && (reach || feature.contains("furyaxe") || feature.contains("combo") || target.buff(Daze.class)!=null)
                 && hero.belongings.weapon.getClass()==weapon(feature).getClass()
                 && game.ownership.owner(hero.belongings.weapon)==game.player(seat);
     }
@@ -139,6 +141,18 @@ public class WeaponFamilyTest extends HeadlessDungeon {
 
     @Test public void swordDanceAndGreatshieldGuardUseOnlyTheWearersCharge() throws Exception {
         verifySkills(new String[]{"stancedance","stanceguard"});
+    }
+
+    @Test public void greataxeRequiresLessThanHalfHealthAndUsesNativeCharge() throws Exception {
+        verifySkills(new String[]{"furyaxe"});
+        for (int seat=0;seat<2;seat++) try(var game=open()) {
+            var input=stage(game,seat,"furyaxe");
+            var h=game.hero(seat);
+            h.HP=(h.HT+1)/2;
+            String before=signature(game,seat);
+            assertFalse(step(game,WEAPON_ABILITY,input.cell,h.belongings.weapon));
+            assertEquals(before,signature(game,seat));
+        }
     }
 
     private void verifySkills(String[] features) throws Exception {

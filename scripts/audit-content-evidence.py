@@ -14,9 +14,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RINGS = ('FORCE', 'SHARPSHOOTING', 'WEALTH')
-GLYPHS = ('FLOW', 'BRIMSTONE')
+GLYPHS = ('FLOW', 'BRIMSTONE', 'OBFUSCATION', 'ANTIMAGIC')
 TCP = ('key', 'fuse', 'more-darts', 'stances', 'upper', 'armband', 'darts',
-       'passage', 'transmutation', 'reading', 'recycle')
+       'passage', 'transmutation', 'reading', 'recycle', 'shared-keys')
 COLUMNS = ('test', 'suite', 'form', 'seat', 'language', 'feature', 'game')
 
 
@@ -59,7 +59,7 @@ def stages(feature, form):
     if feature.startswith('prisonitemstance'):
         return ['applied']
     if feature in ('prisonitemmakebomb', 'prisonitemkitbomb', 'prisonitemfusion',
-                   'prisonitemrecycle', 'prisonitemrecyclekit', 'prisonitemgrab', 'prisonitemgrabkit'):
+                   'prisonitemphase', 'prisonitemphasekit', 'prisonitemrecycle', 'prisonitemrecyclekit', 'prisonitemgrab', 'prisonitemgrabkit'):
         return ['preview', 'confirm', 'applied']
     if feature.startswith('readingmorph') or feature in ('prisonitemfusioncast', 'prisonitemrecyclecast'):
         return ['target', 'applied']

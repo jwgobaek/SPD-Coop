@@ -23,7 +23,9 @@ public final class SharedKeyWire extends HeadlessDungeon {
             var other=game.hero(1-seat);
             var tracker=Buff.affect(other,KeyReplacementTracker.class);
             int pos=game.hero(seat).pos;
-            Level.set(pos-1,Terrain.LOCKED_DOOR);
+            if (type==1) Dungeon.level.drop(new com.shatteredpixel.shatteredpixeldungeon.items.food.Food(),pos-1).type=
+                    com.shatteredpixel.shatteredpixeldungeon.items.Heap.Type.LOCKED_CHEST;
+            else Level.set(pos-1,type==0 ? Terrain.LOCKED_DOOR : Terrain.CRYSTAL_DOOR);
             var item=type==0 ? new IronKey(1) : type==1 ? new GoldenKey(1) : new CrystalKey(1);
             Dungeon.level.drop(item,pos);
             game.observe(seat);
@@ -47,8 +49,8 @@ public final class SharedKeyWire extends HeadlessDungeon {
             System.out.printf("WIRE_PICK_UP %s seat=%d handle=%d result=%s before=%d after=%d%n",
                     item.getClass().getSimpleName(),seat,visible.id,status,before,Notes.keyCount(item));
             assertEquals(response,room.action(seat,fields));
-            assertEquals(type==0?"APPLIED":"REJECT_INVALID",status);
-            assertEquals(before+(type==0?1:0),Notes.keyCount(item));
+            assertEquals("APPLIED",status);
+            assertEquals(before+1,Notes.keyCount(item));
             assertSame(tracker,KeyReplacementTracker.forLocks(game.hero(seat)));
             game.checkpoint();
         }

@@ -123,7 +123,7 @@ public final class PublicDungeon {
             case "LULLABY_SCROLL": return "READ_LULLABY";
             case "RECHARGING_SCROLL": return "READ_RECHARGING";
             case "THROW_STONE": case "SLEEP_STONE": case "MISSILE": case "SPIKE": case "DART": case "KNIFE": case "STONE": return "THROW";
-            case "GRAB": case "RECYCLE": case "INFUSE": case "ENCHANT_BOW": case "UPGRADE": case "IDENTIFY": return item.kind;
+            case "PHASE_SHIFT": case "GRAB": case "RECYCLE": case "INFUSE": case "ENCHANT_BOW": case "UPGRADE": case "IDENTIFY": return item.kind;
             case "BOW": return "SHOOT";
             case "UNIDENTIFIED_WAND": case "WAND": return "ZAP";
             case "SANDALS": return item.slot.equals("BAG") ? "EQUIP" : "FEED_SEED";
@@ -203,7 +203,7 @@ public final class PublicDungeon {
         if (source.rows.containsKey("ability"+item.id)) verbs.add("ARMOR_ABILITY");
         if(item.slot.equals("BAG")) {
             if (source.rows.containsKey("crown"+item.id)) verbs.add("USE_CROWN");
-            if(item.kind.equals("GRAB") || item.kind.equals("RECYCLE") || item.kind.equals("INFUSE") || item.kind.equals("DETECT_MAGIC") || item.kind.equals("GUESS_ITEM") || item.kind.equals("AUGMENT_GEAR") || item.kind.equals("ENCHANT_BOW") || item.kind.equals("UPGRADE") || item.kind.equals("IDENTIFY")) verbs.add(item.kind);
+            if(item.kind.equals("PHASE_SHIFT") || item.kind.equals("GRAB") || item.kind.equals("RECYCLE") || item.kind.equals("INFUSE") || item.kind.equals("DETECT_MAGIC") || item.kind.equals("GUESS_ITEM") || item.kind.equals("AUGMENT_GEAR") || item.kind.equals("ENCHANT_BOW") || item.kind.equals("UPGRADE") || item.kind.equals("IDENTIFY")) verbs.add(item.kind);
             if(item.kind.equals("READ_SCROLL")) verbs.add("READ_SCROLL");
             if(item.kind.equals("LULLABY_SCROLL")) verbs.add("READ_LULLABY");
             if(item.kind.equals("RECHARGING_SCROLL")) verbs.add("READ_RECHARGING");
@@ -258,7 +258,9 @@ public final class PublicDungeon {
                 || (!monsters.containsKey(cell) && com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero.mineableTerrain(terrain(cell)))))
             return c.act(source,"MINE",cell,0);
         if(monsters.containsKey(cell)) return c.act(source,"ATTACK",cell,0);
-        if(terrain(cell)==com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.LOCKED_DOOR || terrain(cell)==com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.LOCKED_EXIT) return c.act(source,"UNLOCK",cell,0);
+        if(terrain(cell)==com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.LOCKED_DOOR
+                || terrain(cell)==com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.CRYSTAL_DOOR
+                || terrain(cell)==com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.LOCKED_EXIT) return c.act(source,"UNLOCK",cell,0);
         if(chest(cell)) return c.act(source,"OPEN",cell,0);
         if(cell==pos) return floor.containsKey(cell) && c.act(source,"PICK_UP",cell,floor.get(cell).id);
         return c.act(source,"MOVE",cell,0);
