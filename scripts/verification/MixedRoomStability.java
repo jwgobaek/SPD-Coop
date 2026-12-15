@@ -379,6 +379,29 @@ public final class MixedRoomStability {
                 } else if(!game.knowledge(h).visible(impact)) reason="sight.impact";
                 else if(!CoopSession.supportedLanding(impact)) reason="landing.impact";
             }
+            if (move.action.equals("MOVE")) {
+                int cell=move.cell;
+                var level=Dungeon.level;
+                var heap=level.heaps.get(cell);
+                var safe=CoopSession.class.getDeclaredMethod("safeFloor",int.class,boolean.class);
+                safe.setAccessible(true);
+                if (!view.current.rows.containsKey("t"+cell)) reason="sight.tile";
+                else if (!level.insideMap(cell) || !level.adjacent(h.pos,cell)) reason="path.distance";
+                else if (!(boolean)safe.invoke(game,cell,true)) reason="landing.terrain";
+                else if (Actor.findChar(cell)!=null) reason="landing.occupied";
+                else if (h.rooted) reason="state.rooted";
+                else if (heap!=null && !heap.type.name().matches("HEAP|FOR_SALE")) reason="landing.heap";
+            }
+            if (move.action.equals("PICK_UP")) {
+                var heap=Dungeon.level.heaps.get(h.pos);
+                if (item==null) reason="ownership.handle";
+                else if (move.cell!=h.pos || heap==null || heap.hidden || heap.peek()!=item) reason="state.heap";
+                else if (game.ownership.owner(item)!=0 && game.ownership.owner(item)!=game.player(seat))
+                    reason="ownership.peer";
+                else if (item.getClass().getSimpleName().matches("Guidebook|CrystalKey|GoldenKey|Stylus"))
+                    reason="policy.unsupported";
+                else if (!h.belongings.backpack.canHold(item)) reason="state.capacity";
+            }
             String state="version="+view.current.version+" turn="+game.turn()+" time="+Actor.now()
                     +" delay="+h.cooldown()+" pos="+h.pos+" qty="+(item==null?0:item.quantity())
                     +" hp="+h.HP+" rng="+Arrays.hashCode(com.watabou.utils.Random.worldState());
@@ -397,6 +420,7 @@ public final class MixedRoomStability {
             DisplayReplica[] images=new DisplayReplica[2];
             SeatActions[] actions=new SeatActions[2];
             VaultPublicRoute.Guide[] guides={new VaultPublicRoute.Guide(),new VaultPublicRoute.Guide()};
+            Set<String> stalledThrows=new HashSet<>();
             UUID epoch=null;
             for(int i=0;i<2;i++) {
                 assertTrue(clients[i].request(i==0?room.hostJoinCommand():"JOIN").startsWith("JOINED "));
@@ -513,6 +537,9 @@ public final class MixedRoomStability {
                 }
                 if(receipt.endsWith(" APPLIED") || receipt.endsWith(" PARTY_DEFEATED")) {
                     record(move.action,start);
+                    if (diagnose && move.action.equals("THROW") && stalledThrows.remove(seat+"/"+move.item))
+                        System.out.printf("RETRY_APPLIED stage=%s n=%d seat=%d handle=%d from=%d target=%d%n",
+                                stage,n,seat,move.item,v.pos,move.cell);
                 } else {
                     rejected++;
                     if (Boolean.getBoolean("stability.traceRejections")) {
@@ -521,6 +548,7 @@ public final class MixedRoomStability {
                                 stage,n,seat,move.action,move.cell,v.pos,v.monsters.get(move.cell),words[words.length-1]);
                     }
                     if(diagnose) {
+                        if (move.action.equals("THROW")) stalledThrows.add(seat+"/"+move.item);
                         String after=probe(room,seat,move);
                         System.out.printf("PROBE stage=%s n=%d seat=%d action=%s target=%d requestVersion=%d before=[%s] after=[%s] same=%s%n",
                                 stage,n,seat,move.action,move.cell,v.source.version,before,after,before.equals(after));
