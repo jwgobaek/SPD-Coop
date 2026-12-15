@@ -31,6 +31,7 @@ def main():
             System.out.printf("YOG_HP seed=%d seat=%d active=%d turn=%d time=%s pos=%d before=%d after=%d source=%s actor=%d victim=%d buffs=%s%n",
                     Dungeon.seed,seat,Dungeon.coop.activeSeat(),Dungeon.coop.turn(),Actor.now(),pos,
                     beforeHit,HP,sourceKind,sourceActor,id(),effects);
+            if (beforeHit>0 && HP<=0) com.shatteredpixel.shatteredpixeldungeon.VaultAscentRoutes.actors("fatal_hit");
         }
         """
     with tempfile.TemporaryDirectory(prefix="spd-yog-diagnostic-") as folder:

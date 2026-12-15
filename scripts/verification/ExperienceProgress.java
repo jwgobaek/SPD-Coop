@@ -215,6 +215,7 @@ public final class ExperienceProgress {
                         }
                     }
                 }
+                VaultPublicRoute.Input combat=input;
                 input=guides[seat].selectSwarmOpponent(v,input);
                 input=guides[seat].approachBossTogether(v,seat,input);
                 input=guides[seat].respondToVisibleGoo(v,input);
@@ -255,6 +256,17 @@ public final class ExperienceProgress {
                     input=guides[seat].escortExit(v,input);
                     if (input!=original) System.out.printf("ESCORT n=%d seat=%d pos=%d ally=%d exit=%d from=%s/%d to=%s/%d%n",
                             n,seat,v.pos,v.ally,guides[seat].knownExit,original.action,original.cell,input.action,input.cell);
+                }
+                if (Boolean.getBoolean("trial.coverGoo") && v.depth==5 && v.offered) {
+                    input=coverGoo(v,combat,input,seat,declined);
+                    if (Boolean.getBoolean("trial.traceRecovery")) {
+                        PublicDungeon self=v;
+                        System.out.printf("SUPPORT n=%d seat=%d wet=%s food=%b healing=%b starving=%b shield=%d%n",
+                                n,seat,v.terrain(v.pos)==Terrain.WATER,
+                                v.belongings.stream().anyMatch(x->self.actions(x).contains("EAT")),
+                                v.belongings.stream().anyMatch(x->x.kind.equals("HEALING")&&self.actions(x).contains("DRINK")),
+                                v.buffs.contains(com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator.STARVATION),v.shield);
+                    }
                 }
                 if (Boolean.getBoolean("trial.adjacentExit") && input.action.equals("MOVE")
                         && (VaultPublicRoute.Guide.downstairs(v.terrain(input.cell)) || v.terrain(input.cell)==com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.ENTRANCE))
@@ -370,6 +382,30 @@ public final class ExperienceProgress {
                 Math.abs(view.pos % view.width - cell % view.width), Math.abs(view.pos / view.width - cell / view.width)))
                 .thenComparingInt(Integer::intValue));
         return targets;
+    }
+
+    // Use only this seat's current display. Leave charged attacks to the ordinary escape guide.
+    static VaultPublicRoute.Input coverGoo(PublicDungeon v,VaultPublicRoute.Input combat,VaultPublicRoute.Input planned,
+                                         int seat,java.util.Set<String> declined) {
+        if (combat.action.matches("DRINK|EAT|REVIVE")) return combat;
+        for (var mob:v.monsters.entrySet()) {
+            int cell=mob.getKey();
+            if (!"Goo".equals(mob.getValue()) || !v.visible(cell)) continue;
+            int gap=Math.max(Math.abs(cell%v.width-v.pos%v.width),Math.abs(cell/v.width-v.pos/v.width));
+            if (gap<=2 && v.source.rows.containsKey("charge"+cell)) return planned;
+            if (v.heroClass.equals("CLERIC") && !declined.contains(seat+"/"+v.depth+"/"+v.pos+"/"+cell+"/GUIDING_LIGHT")) {
+                for (PublicDungeon.Loot tome:v.belongings) {
+                    if (tome.charges>0 && v.actions(tome).contains("CAST"))
+                        return new VaultPublicRoute.Input("GUIDING_LIGHT",cell,tome.id);
+                }
+            }
+            if (v.heroClass.equals("CLERIC") && v.hp*2<v.maxHp && gap>1 && v.ally>=0 && v.visible(v.ally)) {
+                int cover=Math.max(Math.abs(cell%v.width-v.ally%v.width),Math.abs(cell/v.width-v.ally/v.width));
+                if (cover<gap && planned.action.equals("MOVE"))
+                    return new VaultPublicRoute.Input("WAIT",v.pos,0);
+            }
+        }
+        return planned;
     }
 
     public static void main(String[] args) throws Exception {

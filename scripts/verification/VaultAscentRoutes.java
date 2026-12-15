@@ -9,6 +9,15 @@ import static org.junit.Assert.*;
 
 /** Continuous seed on branch zero. Staged stair placement and boosted boss combat. */
 public class VaultAscentRoutes extends HeadlessDungeon {
+    public static void actors(String phase) {
+        String living=Dungeon.level.mobs.stream().map(m -> m.getClass().getSimpleName()+"@"+m.pos+"/"+m.HP)
+                .sorted().collect(java.util.stream.Collectors.joining(","));
+        System.out.printf("YOG_BOUNDARY phase=%s seed=%d active=%d turn=%d time=%s actors=%d residents=%s%n",
+                phase,Dungeon.seed,Dungeon.coop.activeSeat(),Dungeon.coop.turn(),
+                com.shatteredpixel.shatteredpixeldungeon.actors.Actor.now(),
+                com.shatteredpixel.shatteredpixeldungeon.actors.Actor.all().size(),living);
+    }
+
     static boolean seededRoute(int seed) {
         try (CoopSession game=CavesInteriorTest.open(seed)) {
             try {
@@ -25,7 +34,9 @@ public class VaultAscentRoutes extends HeadlessDungeon {
                             seed,seat,game.activeSeat(),game.turn(),com.shatteredpixel.shatteredpixeldungeon.actors.Actor.now(),
                             game.life(seat),h.HP,h.pos);
                 }
+                actors("before_exit_setup");
                 YogArenaTest.awaitExit(game);
+                actors("after_exit_setup");
                 CoopFloorsTest.cross(game);
                 assertEquals(26,Dungeon.depth);
                 YogArenaTest.takeAmulet(game);
