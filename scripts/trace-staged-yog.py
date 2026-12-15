@@ -11,6 +11,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("classpath", help="core test runtime, using absolute paths")
     parser.add_argument("seeds", nargs="+", type=int)
+    parser.add_argument("--orders", action="store_true", help="log actor and input order with world state digests")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
     assets = repo / "core/src/main/assets"
@@ -37,8 +38,33 @@ def main():
     with tempfile.TemporaryDirectory(prefix="spd-yog-diagnostic-") as folder:
         probe = Path(folder) / "Char.java"
         probe.write_text(original.replace(boundary, trace + boundary))
-        subprocess.run(["javac", "--release", "11", "-cp", args.classpath, "-d", folder,
-                        str(probe), str(repo / "scripts/verification/VaultAscentRoutes.java")], check=True)
+        route = repo / "scripts/verification/VaultAscentRoutes.java"
+        inputs = [str(probe)]
+        if args.orders:
+            root = source.parent.parent
+            fixtures = repo / "core/src/test/java" / package.replace(".", "/")
+            state = "java.util.Arrays.hashCode(com.watabou.utils.Random.worldState())"
+            actor = root / "actors/Actor.java"
+            # Use the stored field rather than id() to avoid allocating an ID.
+            for file, key, statement in (
+                (actor, "doNext = acting.act();",
+                 'if (Dungeon.coop != null) System.out.printf("ORDER D%d %d %s %s %d %d%n",'
+                 'Dungeon.depth,Dungeon.coop.turn(),now(),acting.getClass().getSimpleName(),acting.id,' + state + ');'),
+                (fixtures / "CoopFloorsTest.java", "return game.act(game.player(game.activeSeat()),game.turn(),verb,cell,item);",
+                 'System.out.printf("INPUT D%d %d %d %s %d %d %d %d %d %d%n",'
+                 'Dungeon.depth,game.turn(),game.activeSeat(),verb,cell,game.hero(0).pos,game.hero(1).pos,'
+                 'game.hero(0).HP,game.hero(1).HP,' + state + ');'),
+                (route, "YogArenaTest.start(game);", 'actors("before_start");')
+            ):
+                code = file.read_text()
+                if code.count(key) != 1:
+                    raise ValueError(file)
+                staged = Path(folder) / file.name
+                staged.write_text(code.replace(key, statement + "\n" + key))
+                inputs.append(str(staged))
+        else:
+            inputs.append(str(route))
+        subprocess.run(["javac", "--release", "11", "-cp", args.classpath, "-d", folder, *inputs], check=True)
         print("Diagnostic classes only. Original damage, route, seeds and assertions retained.", flush=True)
         result = subprocess.run(["java", "-Xmx512m", "-cp", folder + os.pathsep + args.classpath,
                                  package + ".VaultAscentRoutes", *map(str, args.seeds)], cwd=assets)

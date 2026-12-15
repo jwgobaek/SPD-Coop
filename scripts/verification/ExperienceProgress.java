@@ -110,6 +110,15 @@ public final class ExperienceProgress {
                                 || !current.source.rows.get("turn").equals(f[3]))
                             throw new IllegalStateException("Replay offer diverged at request "+count);
                         var input=new VaultPublicRoute.Input(f[4],Integer.parseInt(f[5]),Long.parseLong(f[6]));
+                        if (Boolean.getBoolean("trial.traceLedger")) {
+                            // Log only the public state returned to the seat submitting this action.
+                            System.out.printf("PUBLIC %d %d %d %d %d %d %d %b %b %b %s %s%n",
+                                    count,seat,current.depth,current.pos,current.hp,current.ally,current.stair,
+                                    current.buffs.contains(com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator.STARVATION),
+                                    current.belongings.stream().anyMatch(i->current.actions(i).contains("EAT")),
+                                    current.belongings.stream().anyMatch(i->i.kind.equals("HEALING") && current.actions(i).contains("DRINK")),
+                                    input.action,current.monsters);
+                        }
                         String result=send(room,current,seat,game.player(seat),seq[seat],input);
                         if (!result.equals(f[7])) throw new IllegalStateException("Replay receipt diverged at request "+count);
                         if (game.life(0)==CoopSession.Life.ALIVE && game.life(1)==CoopSession.Life.ALIVE)
