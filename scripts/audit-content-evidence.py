@@ -27,10 +27,18 @@ def features(ui, flag, *names):
 
 
 def cases(ui, commit):
-    for suite in (('armband',) if ui else TCP) + RINGS + GLYPHS:
+    previous = commit == 'bf39b5a6f23ede773daddee487f07b4515fee046'
+    suites = (('armband',) if ui else TCP) + RINGS + GLYPHS
+    # The SYNC60 proof predates the shared key suite and the last two glyphs.
+    excluded = set(features(False, 'shared-keys')) if previous else set()
+    for suite in suites:
+        if previous and suite in ('shared-keys', 'OBFUSCATION', 'ANTIMAGIC'):
+            continue
         form = suite if suite in RINGS + GLYPHS else ''
         flag = ('memory' if ui else 'spirit-ring') if suite in RINGS else 'glyph' if form else suite
         for feature in features(ui, flag, *([form] if form else [])):
+            if previous and feature in excluded:
+                continue
             for seat in range(2):
                 for lang in (('ko', 'en') if ui else ('',)):
                     yield ('Desktop' if ui else 'TCP', flag, form, seat, lang, feature, commit)
@@ -124,6 +132,9 @@ def main():
     ui = args.mode == 'desktop'
     expected = list(cases(ui, args.commit))
     assert len(set(expected)) == len(expected) and expected
+    target = (180 if args.commit == 'bf39b5a6f23ede773daddee487f07b4515fee046'
+              else 224 if ui else 206)
+    assert len(expected) == target, (len(expected), target)
     if args.list_only:
         writer = csv.writer(sys.stdout)
         writer.writerow(COLUMNS)

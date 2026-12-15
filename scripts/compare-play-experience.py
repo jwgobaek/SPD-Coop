@@ -30,6 +30,7 @@ parser.add_argument('--avoid-bones', action='store_true', help='Step out of a dy
 parser.add_argument('--prison-pair', action='store_true', help='Save the cloak on ranged attacks and bless the cleric weapon when skeletons are visible in prison.')
 parser.add_argument('--fight-from-water', action='store_true', help='Fight visible Goo from shallow water and bless the cleric’s weapon when possible.')
 parser.add_argument('--wash-ooze', action='store_true', help='Use visible adjacent water to clear the original ooze status during the sewer boss fight.')
+parser.add_argument('--ambush-goo', action='store_true', help='Cloak for adjacent strikes and reposition a wounded cleric behind the visible front line.')
 parser.add_argument('--cover-goo', action='store_true', help='Keep a wounded cleric behind a visible partner and preserve direct ranged casts against Goo.')
 parser.add_argument('--camp-goo', action='store_true', help='Spend up to 60 safe turns per seat recovering together before the sewer boss.')
 parser.add_argument('--lure-goo', action='store_true', help='Draw visible Goo off healing water before returning to melee.')
@@ -102,6 +103,8 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.followPastShop=true')
     if args.guard_partner:
         guide_options.append('-Dtrial.guardPartner=true')
+    if args.ambush_goo:
+        guide_options.extend(['-Dtrial.ambushGoo=true', '-Dtrial.coverGoo=true'])
     if args.save_last_meal:
         guide_options.append('-Dtrial.saveLastMeal=true')
     if args.escort_exit:

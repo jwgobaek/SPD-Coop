@@ -294,6 +294,38 @@ public final class VaultPublicRoute {
             return choice;
         }
 
+        // Each instance serves one player. Never use a hidden partner to aim, move or select cover.
+        private int coveredTurns;
+        Input ambushGoo(PublicDungeon v,Input choice) {
+            if (choice.action.matches("EAT|DRINK|REVIVE|TRAVEL|CONSENT|INVEST_TALENT")) return choice;
+            for (var seen:v.monsters.entrySet()) {
+                int target=seen.getKey();
+                if (!"Goo".equals(seen.getValue()) || !v.visible(target)) continue;
+                int gap=distance(v.pos,target,v.width);
+                if (v.source.rows.containsKey("charge"+target)) return choice;
+                if (v.heroClass.equals("ROGUE") && gap==1 && v.terrain(target)!=Terrain.WATER) {
+                    for (var it:v.belongings) {
+                        if (!it.kind.equals("CLOAK")) continue;
+                        if (v.source.rows.containsKey("cloaked"+it.id)) return new Input("ATTACK",target,0);
+                        if (it.charges>0 && v.actions(it).contains("CLOAK")) return new Input("CLOAK",0,it.id);
+                    }
+                    return new Input("ATTACK",target,0);
+                }
+                if (v.heroClass.equals("CLERIC") && v.hp*2<v.maxHp && !choice.action.equals("GUIDING_LIGHT")) {
+                    if (gap<3) {
+                        int cell=escapeGoo(v,target);
+                        if (cell>=0 && distance(cell,target,v.width)>gap) return new Input("MOVE",cell,0);
+                    }
+                    if (gap>1 && v.ally>=0 && v.visible(v.ally) && distance(v.ally,target,v.width)<gap && coveredTurns<6) {
+                        coveredTurns++;
+                        return new Input("WAIT",v.pos,0);
+                    }
+                }
+            }
+            coveredTurns=0;
+            return choice;
+        }
+
         private boolean openStep(PublicDungeon view,int cell) {
             int tile=view.terrain(cell);
             return view.visible(cell) && tile>=0 && (Terrain.flags[tile]&Terrain.PASSABLE)!=0

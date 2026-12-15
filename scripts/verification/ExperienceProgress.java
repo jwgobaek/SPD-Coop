@@ -268,6 +268,7 @@ public final class ExperienceProgress {
                 }
                 if (Boolean.getBoolean("trial.coverGoo") && v.depth==5 && v.offered) {
                     input=coverGoo(v,combat,input,seat,declined);
+                    if (Boolean.getBoolean("trial.ambushGoo")) input=guides[seat].ambushGoo(v,input);
                     if (Boolean.getBoolean("trial.traceRecovery")) {
                         PublicDungeon self=v;
                         System.out.printf("SUPPORT n=%d seat=%d wet=%s food=%b healing=%b starving=%b shield=%d%n",

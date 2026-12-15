@@ -33,13 +33,23 @@ def patch(source, before, after):
         raise RuntimeError('Trace location changed '+before)
     return source.replace(before,after)
 
-def overlay(out, cp):
+def overlay(out, cp, pulse=False):
     files=[]
-    for name in ('LanTransport','LanRoom','CoopSaves','RoomSync','RestartClient'):
+    for name in ('LanTransport','LanRoom','CoopSaves','RoomSync','RestartHost','RestartClient'):
         code=next((ROOT/'core/src').rglob(name+'.java')).read_text()
         def mark(label):
             return 'System.out.println("TRACE "+System.nanoTime()+" '+label+'");'
+        if name=='RestartHost':
+            start='long[] samples=new long[21];'
+            code=patch(code,start,'long batchStart=System.nanoTime();'+start)
+            end='long disk=0,size=0;'
+            code=patch(code,end,'System.out.println("BENCH explicit_saves_us="+(System.nanoTime()-batchStart)/1000);'+end)
+            if pulse:
+                needle='samples[i]=System.nanoTime()-start;'
+                code=patch(code,needle,needle+'room.pump();')
         if name=='LanTransport':
+            close='if (now - peer.lastFrame > 10000000000L) {'
+            code=patch(code,close,close+'System.out.println("BENCH frame_idle_us="+(now-peer.lastFrame)/1000);')
             before='String[] fields = line.split(" ", -1);'
             code=patch(code,before,before+'''
             if (fields.length>=4) {
@@ -70,6 +80,18 @@ def overlay(out, cp):
                                  ('barrier.reached("AFTER_HEAD");','HEAD')]:
                 code=patch(code,needle,needle+mark(label))
         if name=='RestartClient':
+            if pulse:
+                before='while (!Files.exists(done) && System.nanoTime()<until) Thread.sleep(10);'
+                code=patch(code, before, """
+                long pingAt=System.nanoTime();
+                while (!Files.exists(done) && System.nanoTime()<until) {
+                    if (System.nanoTime() >= pingAt) {
+                        for (int s=0;s<2;s++) assertEquals("PONG",clients[s].request("PING"));
+                        System.out.println("BENCH live_peers=2");
+                        pingAt=System.nanoTime()+1000000000L;
+                    }
+                    Thread.sleep(10);
+                }""")
             marker='if (RestartHost.measureBoundary(mode) || mode.equals("tengu-read-dm-devices")) {'
             code=patch(code,marker,'if (mode.equals("tengu-read-city-19")) {'+PROBE+'}\n'+marker)
         f=out/(name+'.java')
@@ -105,12 +127,20 @@ def summarize(lines):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('classpath')
+    parser.add_argument('--pulse',action='store_true',
+        help='Compare serving normal PING frames between explicit saves. No change to measured waits or transport limits.')
     args=parser.parse_args()
     with tempfile.TemporaryDirectory() as d:
         temp=Path(d)
         room=temp/'room'
         room.mkdir()
-        overlay(temp,args.classpath)
-        for mode,status in [('setup',0),('commit',78),('read',0)]:
-            run(ROOT,str(temp)+':'+args.classpath,room,'tengu-'+mode+'-city-19',expected_exit=status)
+        overlay(temp,args.classpath,args.pulse)
+        try:
+            for mode,status in [('setup',0),('commit',78),('read',0)]:
+                run(ROOT,str(temp)+':'+args.classpath,room,'tengu-'+mode+'-city-19',expected_exit=status)
+        finally:
+            if (room/'host.log').exists():
+                for line in (room/'host.log').read_text().splitlines():
+                    if line.startswith('BENCH '):
+                        print(line)
         summarize((room/'host.log').read_text().splitlines())
