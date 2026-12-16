@@ -255,6 +255,8 @@ public class ScrollOfTransmutation extends InventoryScroll {
 
 		n.level(0);
 		n.quantity(w.quantity());
+		if (Dungeon.coop != null && w instanceof MissileWeapon)
+			Dungeon.coop.ownership.bindReplacement((MissileWeapon)w, (MissileWeapon)n);
 		int level = w.trueLevel();
 		if (level > 0 && w instanceof MissileWeapon && Dungeon.coop != null) {
 			((MissileWeapon)n).inheritSetLevel(owner, (MissileWeapon)w);

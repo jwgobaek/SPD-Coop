@@ -101,6 +101,28 @@ public class Bundle {
 		return result;
 	}
 
+	/** Read a scalar field anywhere in an archived tree without instantiating its Bundlables. */
+	public void collectNestedLongs(String field, java.util.Set<Long> result) {
+		java.util.ArrayDeque<JSONObject> todo = new java.util.ArrayDeque<>();
+		if (data != null) todo.add(data);
+		while (!todo.isEmpty()) {
+			JSONObject obj = todo.removeLast();
+			if (obj.has(field)) result.add(obj.optLong(field));
+			Iterator<String> keys = obj.keys();
+			while (keys.hasNext()) {
+				Object value = obj.opt(keys.next());
+				if (value instanceof JSONObject) todo.add((JSONObject)value);
+				if (value instanceof JSONArray) {
+					JSONArray array = (JSONArray)value;
+					for (int i=0; i<array.length(); i++) {
+						JSONObject part = array.optJSONObject(i);
+						if (part != null) todo.add(part);
+					}
+				}
+			}
+		}
+	}
+
 	public boolean getBoolean( String key ) {
 		return data.optBoolean( key );
 	}

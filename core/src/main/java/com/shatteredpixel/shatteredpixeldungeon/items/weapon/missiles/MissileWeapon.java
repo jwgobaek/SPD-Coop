@@ -74,8 +74,22 @@ abstract public class MissileWeapon extends Weapon {
 		usesTargeting = true;
 	}
 
-	//TODO maybe make this like actor IDs, instead of random? collisions unlikely, but it's messy
-	public long setID = new SecureRandom().nextLong();
+	// Keep native single-player construction. In co-op this is provisional until
+	// physical registration. A split, virtual copy or restored legacy set is never new.
+	private final long initialSet = new SecureRandom().nextLong();
+	public long setID = initialSet;
+	private boolean boundSet;
+
+	public boolean needsSetBinding() {
+		return !boundSet && setID == initialSet && !(this instanceof Dart)
+				&& !(this instanceof PlaceHolder) && !spawnedForEffect && setID != 0;
+	}
+
+	public void bindSet(long value) {
+		if (!needsSetBinding() || value == 0) throw new IllegalStateException("Missile set binding");
+		setID = value;
+		boundSet = true;
+	}
 
 	//whether or not this instance of the item exists purely to trigger its effect. i.e. no dropping
 	public boolean spawnedForEffect = false;
@@ -438,6 +452,7 @@ abstract public class MissileWeapon extends Weapon {
 		Item item = super.virtual();
 
 		((MissileWeapon)item).setID = setID;
+		((MissileWeapon)item).boundSet = true;
 
 		return item;
 	}
@@ -698,6 +713,7 @@ abstract public class MissileWeapon extends Weapon {
 	
 	@Override
 	public Item split(int amount) {
+		boundSet = true;
 		bundleRestoring = true;
 		Item split = super.split(amount);
 		bundleRestoring = false;
@@ -854,6 +870,7 @@ abstract public class MissileWeapon extends Weapon {
 	
 	@Override
 	public void restoreFromBundle(Bundle bundle) {
+		boundSet = true;
 		bundleRestoring = true;
 		super.restoreFromBundle(bundle);
 		bundleRestoring = false;

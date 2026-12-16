@@ -26,6 +26,7 @@ public class WeaponFamilyTest extends HeadlessDungeon {
 
     static MeleeWeapon weapon(String feature) {
         switch (feature.replace("prisonitem","").replaceAll("[01]$","")) {
+            case "stancewhip": return new Whip();
             case "katana": return new Katana();
             case "runic": return new RunicBlade();
             case "furyaxe": return new Greataxe();
@@ -106,6 +107,35 @@ public class WeaponFamilyTest extends HeadlessDungeon {
         }
     }
 
+    @Test public void whipUsesOneChargeAndOnlyReachesVisibleEnemies() throws Exception {
+        for(int seat=0;seat<2;seat++) {
+            Bundle state;
+            String outcome;
+            try (var g=open()) {
+                stage(g,seat,"stancewhip");
+                var hero=g.hero(seat);
+                var whip=hero.belongings.weapon();
+                var pool=hero.buff(MeleeWeapon.Charger.class);
+                int old=pool.charges;
+                var peer=g.hero(1-seat);
+                var hp=peer.HP;
+                assertFalse(step(g,WEAPON_ABILITY,hero.pos+1,whip));
+                assertFalse(step(g,WEAPON_ABILITY,hero.pos,peer.belongings.weapon()));
+                assertEquals(old,pool.charges);
+                assertTrue(step(g,WEAPON_ABILITY,hero.pos,whip));
+                assertEquals(old-1,pool.charges);
+                assertTrue(published(g,seat,"stancewhip"));
+                assertNull(hero.belongings.abilityWeapon);
+                assertEquals(hp,peer.HP);
+                outcome=signature(g,seat);
+                state=g.checkpoint();
+            }
+            try (var g=CoopSession.restore(state)) {
+                assertEquals(outcome,signature(g,seat));
+            }
+        }
+    }
+
     private CoopSession open() {
         var game=CoopSession.open(572,11,HeroClass.DUELIST);
         game.join(22,HeroClass.DUELIST);
@@ -129,6 +159,11 @@ public class WeaponFamilyTest extends HeadlessDungeon {
 
     static boolean published(CoopSession game,int seat,String feature) {
         var hero=game.hero(seat);
+        if (feature.contains("stancewhip")) {
+            var rat=Actor.findChar(hero.pos+1);
+            return rat instanceof Rat && rat.HP<rat.HT && hero.belongings.weapon instanceof Whip
+                    && game.ownership.owner(hero.belongings.weapon)==game.player(seat);
+        }
         if (feature.contains("stance")) {
             Class<? extends com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff> effect=
                     feature.contains("dance")?Scimitar.SwordDance.class:RoundShield.GuardTracker.class;

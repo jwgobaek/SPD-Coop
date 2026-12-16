@@ -38,7 +38,7 @@ public final class CoopRenderSmoke {
             return;
         }
         if(args[0].equals("guest")) { guest(new File(args[1]),args.length>2); return; }
-        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|swordcleave(regular|long|great)?-input|hornsnack-input|bookadd-input|hourstasis-input|physical(rage|dread)-input|reading(begin|morphstart|morphtier|morphart|morphspent|passoffer|blocked|bookdraw|mirror|siren)-input|prisonitem(lock(pickgold|pickcrystal|gold|crystal|door|linkgold|linkcrystal)|mint(kit|one|all|energy|batch)?|ember(kit|call|recall)?|katana|curse(kit|cast)?|phase(kit|cast)?|runic|furyaxe|insert|shot(star|back|cube)|makebomb|kitbomb|fusion(cast)?|grab(kit|cast|pins)?|recycle(kit|cast)?|dagger|assassin|scythe|steal|stance(dance|guard)|dart[a-z]+|combo[a-z]+|blow[a-z]+|reach[a-z]+)-input|rose(summon|direct|outfit)-input|prisonitem(chain|blind|dirk|sickle|stamina)-input|hornstore-input|sandalsfeed-input|scry-input|shielddrink-input|prick-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
+        if(args.length>1 && args[1].matches("selector-(intuition|recall|body|mind|spirit)|cache-input|bow-enchant-input|scroll-enchant-input|detectstone-input|guessstone-input|swordcleave(regular|long|great)?-input|hornsnack-input|bookadd-input|hourstasis-input|physical(rage|dread)-input|reading(begin|morphstart|morphtier|morphart|morphspent|passoffer|blocked|bookdraw|mirror|siren)-input|prisonitem(lock(pickgold|pickcrystal|gold|crystal|door|linkgold|linkcrystal)|mint(kit|one|all|energy|batch)?|ember(kit|call|recall|bind(fire|ice|shock|chaos))?|katana|curse(kit|cast)?|phase(kit|cast)?|runic|furyaxe|insert|shot(star|back|cube)|makebomb|kitbomb|fusion(cast)?|grab(kit|cast|pins)?|recycle(kit|cast)?|dagger|assassin|scythe|steal|stance(dance|guard|whip)|dart[a-z]+|combo[a-z]+|blow[a-z]+|reach[a-z]+)-input|rose(summon|direct|outfit)-input|prisonitem(chain|blind|dirk|sickle|stamina)-input|hornstore-input|sandalsfeed-input|scry-input|shielddrink-input|prick-input|chalice-input|wearwealth-input|kit(brew|vision|stones|seeds)-input|fearstone-input|visiondrink-input|corruptzap-input|regrowth-input|earthtrap-input|wardzap-input|seedbrew-input|cauldron-input|eagle-input|(stasis|earthhold|wardhold)-input|beacon-vote-input|strength-input|recharging-input|lullaby-input|intuition-input|seal-input|ration-input|frost-input|sunray-input|lunge-input|tome-input|volley-input|hawk-input|wand-input|upper-input|combo-input|crown-input|vault-dart|growth-input|ascent-vote|ascent-surface|vault-warning|vault-elemental|yog-warning|yog-first|yog-amulet|yog-finish|imp-vault|halls-21|mine-crystal|mine-gnoll|smith-services|city-market|king-shield|king-crown")) regionShot=args[1];
         knife=args.length>1 && args[1].equals("knife");
         scribe=knife || args.length>1 && args[1].equals("scrolls");
         market=args.length>1 && args[1].equals("market");
@@ -526,7 +526,7 @@ public final class CoopRenderSmoke {
     }
 
     private static boolean newContentInput() {
-        return regionShot.matches("(hourstasis|physicalrage|physicaldread|readingbegin|readingmorphstart|readingmorphtier|readingmorphart|readingmorphspent|readingpassoffer|readingblocked|readingbookdraw|readingmirror|readingsiren|prisonitem(lock(pickgold|pickcrystal|gold|crystal|door|linkgold|linkcrystal)|mint(kit|one|all|energy|batch)?|ember(kit|call|recall)?|katana|curse(kit|cast)?|phase(kit|cast)?|runic|furyaxe|insert|shot(star|back|cube)|makebomb|kitbomb|fusion(cast)?|grab(kit|cast|pins)?|recycle(kit|cast)?)|prisonitemsteal|prisonitemdart[a-z]+|prisonitemstance[a-z]+|prisonitemcombo[a-z]+|prisonitemblow[a-z]+|prisonitemreach[a-z]+|prisonitemdagger|prisonitemassassin|prisonitemscythe)-input");
+        return regionShot.matches("(hourstasis|physicalrage|physicaldread|readingbegin|readingmorphstart|readingmorphtier|readingmorphart|readingmorphspent|readingpassoffer|readingblocked|readingbookdraw|readingmirror|readingsiren|prisonitem(lock(pickgold|pickcrystal|gold|crystal|door|linkgold|linkcrystal)|mint(kit|one|all|energy|batch)?|ember(kit|call|recall|bind(fire|ice|shock|chaos))?|katana|curse(kit|cast)?|phase(kit|cast)?|runic|furyaxe|insert|shot(star|back|cube)|makebomb|kitbomb|fusion(cast)?|grab(kit|cast|pins)?|recycle(kit|cast)?)|prisonitemsteal|prisonitemdart[a-z]+|prisonitemstance[a-z]+|prisonitemcombo[a-z]+|prisonitemblow[a-z]+|prisonitemreach[a-z]+|prisonitemdagger|prisonitemassassin|prisonitemscythe)-input");
     }
 
     private static PublicDungeon.Loot stagedItem(PublicDungeon view, String action, int weaponSprite) {
@@ -652,7 +652,8 @@ public final class CoopRenderSmoke {
 
     private static void exerciseFieldSpell() throws Exception {
         boolean mint=regionShot.startsWith("prisonitemmint"), recall=regionShot.contains("recall");
-        String action=mint?"ALCHEMIZE":"CALL_ELEMENTAL";
+        boolean bind=regionShot.contains("emberbind");
+        String action=bind?"IMBUE":mint?"ALCHEMIZE":"CALL_ELEMENTAL";
         int image=mint?ItemSpriteSheet.ALCHEMIZE:ItemSpriteSheet.SUMMON_ELE;
         await(()-> {
             var v=frame().dungeon;
@@ -664,7 +665,22 @@ public final class CoopRenderSmoke {
         var spell=stagedItem(view,action,image);
         long seq=frame().lastAction;
         shot("ready");
-        if (mint) {
+        if (bind) {
+            var target=view.belongings.stream().filter(i->view.source.rows.containsKey("elementtarget"+i.id)).findFirst().orElseThrow();
+            bagAction(spell.kind,"imbue_elemental");
+            await(CoopRenderSmoke::selectorOpen);
+            shot("cancel");
+            java.awt.Robot keys=new java.awt.Robot();
+            keys.keyPress(java.awt.event.KeyEvent.VK_ESCAPE);
+            keys.keyRelease(java.awt.event.KeyEvent.VK_ESCAPE);
+            await(()->!selectorOpen());
+            if (frame().image!=view.source || frame().lastAction!=seq) throw new AssertionError("IMBUE cancel");
+            bagAction(spell.kind,"imbue_elemental");
+            await(CoopRenderSmoke::selectorOpen);
+            openInventoryTab(target.bagIndex);
+            shot("target");
+            press(inventoryPoint(target.id));
+        } else if (mint) {
             var target=view.belongings.stream().filter(i->i.quantity==3
                     && view.source.rows.containsKey("convert"+i.id)).findFirst().orElseThrow();
             boolean energy=regionShot.contains("energy") || regionShot.contains("batch");
@@ -687,6 +703,14 @@ public final class CoopRenderSmoke {
         await(()->frame().lastAction>seq && frame().image.version>view.source.version && frame().pending==0
                 && "APPLIED".equals(frame().lastResult));
         var after=frame().dungeon;
+        if (bind) {
+            int result=com.shatteredpixel.shatteredpixeldungeon.ElementBindingTest.image(regionShot);
+            if (after.belongings.stream().noneMatch(i->i.id==spell.id && i.quantity==6 && i.sprite==result)
+                    || after.belongings.stream().anyMatch(i->after.source.rows.containsKey("elementtarget"+i.id)))
+                throw new AssertionError("Imbue stack or material");
+            shot("applied");
+            return;
+        }
         if (after.belongings.stream().noneMatch(i->i.id==spell.id && i.quantity==(mint?7:5)))
             throw new AssertionError("Field spell consumption");
         if (!mint && !after.monsters.containsValue("AllyNewBornElemental")) throw new AssertionError("Invisible elemental");
@@ -694,7 +718,7 @@ public final class CoopRenderSmoke {
     }
 
     private static void exerciseNewContent() throws Exception {
-        if (regionShot.matches("prisonitem(mint(one|all|energy|batch)|ember(call|recall))-input")) {
+        if (regionShot.matches("prisonitem(mint(one|all|energy|batch)|ember(call|recall|bind(fire|ice|shock|chaos)))-input")) {
             exerciseFieldSpell();
             return;
         }
@@ -794,6 +818,7 @@ public final class CoopRenderSmoke {
             case "prisonitemcombosai-input": sprite=ItemSpriteSheet.SAI; break;
             case "prisonitemcombogauntlet-input": sprite=ItemSpriteSheet.GAUNTLETS; break;
             case "prisonitemblowcudgel-input": sprite=ItemSpriteSheet.CUDGEL; break;
+            case "prisonitemstancewhip-input": sprite=ItemSpriteSheet.WHIP; break;
             case "prisonitemstancedance-input": sprite=ItemSpriteSheet.SCIMITAR; break;
             case "prisonitemstanceguard-input": sprite=ItemSpriteSheet.GREATSHIELD; break;
             case "prisonitemblowaxe-input": sprite=ItemSpriteSheet.HAND_AXE; break;
@@ -1868,7 +1893,7 @@ public final class CoopRenderSmoke {
                     break;
                 }
             }
-        } else click(regionShot.equals("cache-input")?"rogueClass":(regionShot.equals("lunge-input") || regionShot.startsWith("swordcleave") || regionShot.matches("prisonitem(katana|runic|furyaxe|dirk|sickle|dagger|assassin|scythe|stance(dance|guard)|combo[a-z]+|blow[a-z]+|reach[a-z]+)-input"))?"duelistClass":(regionShot.matches("(stasis|earthhold|wardhold)-input") || regionShot.equals("tome-input") || regionShot.equals("recharging-input") || regionShot.equals("lullaby-input") || regionShot.startsWith("selector-") || regionShot.equals("intuition-input") || regionShot.equals("sunray-input"))?"clericClass":kit || regionShot.equals("scroll-enchant-input") || regionShot.equals("eagle-input") || regionShot.equals("bow-enchant-input") || regionShot.equals("hawk-input")?"huntressClass":mage?"mageClass":"warriorClass");
+        } else click(regionShot.equals("cache-input")?"rogueClass":(regionShot.equals("lunge-input") || regionShot.startsWith("swordcleave") || regionShot.matches("prisonitem(katana|runic|furyaxe|dirk|sickle|dagger|assassin|scythe|stance(dance|guard|whip)|combo[a-z]+|blow[a-z]+|reach[a-z]+)-input"))?"duelistClass":(regionShot.matches("(stasis|earthhold|wardhold)-input") || regionShot.equals("tome-input") || regionShot.equals("recharging-input") || regionShot.equals("lullaby-input") || regionShot.startsWith("selector-") || regionShot.equals("intuition-input") || regionShot.equals("sunray-input"))?"clericClass":kit || regionShot.equals("scroll-enchant-input") || regionShot.equals("eagle-input") || regionShot.equals("bow-enchant-input") || regionShot.equals("hawk-input")?"huntressClass":mage?"mageClass":"warriorClass");
         if(mage) shot("mage-selected");
         File root=java.nio.file.Files.createTempDirectory("spd-render-seat").toFile();
         java.nio.file.Files.writeString(new File(root,"port").toPath(),Integer.toString(testPort));

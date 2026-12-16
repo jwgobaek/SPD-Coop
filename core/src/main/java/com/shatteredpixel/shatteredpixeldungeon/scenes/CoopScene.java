@@ -143,9 +143,6 @@ public class CoopScene extends PixelScene {
             case "AFFIX_SEAL":
                 selectSealArmor(view,item);
                 break;
-            case "IMBUE":
-                chooseWand(view,item);
-                break;
             case "USE_CROWN":
                 crownWindow(view,item);
                 break;
@@ -193,6 +190,19 @@ public class CoopScene extends PixelScene {
                 break;
             case "AUGMENT_GEAR":
                 chooseAugment(view,item);
+                break;
+            case "IMBUE":
+                if (!item.kind.equals("CALL_ELEMENTAL")) { chooseWand(view,item); break; }
+                add(WndSeatInventory.select(view,controller,new WndSeatInventory.Selection() {
+                    public String prompt() { return Messages.get("items.spells.summonelemental.imbue_prompt"); }
+                    public boolean accepts(PublicDungeon.Loot reagent) {
+                        return view.source.rows.containsKey("elementtarget"+reagent.id);
+                    }
+                    public void select(PublicDungeon.Loot reagent) {
+                        if (accepts(reagent) && controller.frame().image==view.source)
+                            controller.act(view.source,action,Integer.parseInt(view.source.rows.get("elementtarget"+reagent.id)),item.id);
+                    }
+                }));
                 break;
             case "ALCHEMIZE":
                 selectConversion(view,item);

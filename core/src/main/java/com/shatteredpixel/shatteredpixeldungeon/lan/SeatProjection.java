@@ -567,7 +567,9 @@ final class SeatProjection {
                         int energy=item.energyVal();
                         if (value>0 || energy>0) rows.put("convert"+ids.get(item),selection+","+value+","+energy);
                     }
-                    if (game.elementalTrial() && item instanceof SummonElemental)
+                    if (game.elementalTrial() && SummonElemental.reagent(item))
+                        rows.put("elementtarget"+ids.get(item),Integer.toString(selection));
+                    if (game.elementalTrial() && item instanceof SummonElemental && ((SummonElemental)item).validForm())
                         rows.put("call"+ids.get(item),"1");
                     if (CurseInfusion.supported(hero,item)) rows.put("cursegear"+ids.get(item), Integer.toString(selection));
                     if (MagicalInfusion.supported(item)) rows.put("infusegear"+ids.get(item), Integer.toString(selection));

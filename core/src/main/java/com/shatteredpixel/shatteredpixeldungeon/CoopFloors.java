@@ -392,10 +392,10 @@ public final class CoopFloors {
         Bundle leaving=new Bundle();
         leaving.put("branch",Dungeon.branch);
         leaving.put("depth",Dungeon.depth);
-        leaving.put("level",old);
         if (game.sealIdentities) leaving.put("seal_parts",true);
         if (game.wandIdentities) leaving.put("wand_parts",true);
         leaving.put("items",game.itemState(CoopSession.floorItems(old, game.wandIdentities, game.sealIdentities)));
+        leaving.put("level",old);
         for(int i=0;i<2;i++) leaving.put("sight"+i,game.knowledge(game.hero(i)).save());
         validateFloor(leaving, Dungeon.depth, Dungeon.branch);
         int from=floorKey(Dungeon.depth,Dungeon.branch);

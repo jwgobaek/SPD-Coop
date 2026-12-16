@@ -54,46 +54,56 @@ public class Whip extends MeleeWeapon {
 	@Override
 	protected void duelistAbility(Hero hero, Integer target) {
 
+		lash(hero, false);
+	}
+
+	public boolean lashForSeat(Hero hero) {
+		return Dungeon.coop != null && lash(hero, true);
+	}
+
+	private boolean lash(Hero hero, boolean coop) {
 		ArrayList<Char> targets = new ArrayList<>();
 		Char closest = null;
-
 		hero.belongings.abilityWeapon = this;
-		for (Char ch : Actor.chars()){
-			if (ch.alignment == Char.Alignment.ENEMY
-					&& !hero.isCharmedBy(ch)
-					&& Dungeon.level.heroFOV[ch.pos]
-					&& hero.canAttack(ch)){
-				targets.add(ch);
-				if (closest == null || Dungeon.level.trueDistance(hero.pos, closest.pos) > Dungeon.level.trueDistance(hero.pos, ch.pos)){
-					closest = ch;
+		try {
+			for (Char ch : Actor.chars()){
+				if (ch.alignment == Char.Alignment.ENEMY && !hero.isCharmedBy(ch)
+						&& (coop ? Dungeon.coop.knowledge(hero).visible(ch.pos) : Dungeon.level.heroFOV[ch.pos])
+						&& hero.canAttack(ch)){
+					targets.add(ch);
+					if (closest == null || Dungeon.level.trueDistance(hero.pos, closest.pos) > Dungeon.level.trueDistance(hero.pos, ch.pos))
+						closest = ch;
 				}
 			}
+		} finally {
+			hero.belongings.abilityWeapon = null;
 		}
-		hero.belongings.abilityWeapon = null;
-
 		if (targets.isEmpty()) {
-			GLog.w(Messages.get(this, "ability_no_target"));
-			return;
+			if (!coop) GLog.w(Messages.get(this, "ability_no_target"));
+			return false;
 		}
 
-		throwSound();
 		Char finalClosest = closest;
-		hero.sprite.attack(hero.pos, new Callback() {
+		Callback resolve = new Callback() {
 			@Override
 			public void call() {
 				beforeAbilityUsed(hero, finalClosest);
 				for (Char ch : targets) {
-					//ability does no extra damage
 					hero.attack(ch, 1, 0, Char.INFINITE_ACCURACY);
-					if (!ch.isAlive()){
-						onAbilityKill(hero, ch);
-					}
+					if (!ch.isAlive()) onAbilityKill(hero, ch);
 				}
-				Invisibility.dispel();
+				if (coop) Invisibility.dispel(hero);
+				else Invisibility.dispel();
 				hero.spendAndNext(hero.attackDelay());
 				afterAbilityUsed(hero);
 			}
-		});
+		};
+		if (coop) resolve.call();
+		else {
+			throwSound();
+			hero.sprite.attack(hero.pos, resolve);
+		}
+		return true;
 	}
 
 	@Override

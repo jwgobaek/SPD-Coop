@@ -380,6 +380,7 @@ final class CoopBoard extends Group {
                     case "DKGolem": case "Golem": sprite=new GolemSprite();break;
                     case "Imp": sprite=new ImpSprite();break;
                     case "VaultFire": case "FireElemental": sprite=new ElementalSprite.Fire();break;
+                    case "ChaosElemental": sprite=new ElementalSprite.Chaos();break;
                     case "ShockElemental": sprite=new ElementalSprite.Shock();break;
                     case "DKGhoul": case "Ghoul": sprite=new GhoulSprite();break;
                     case "DKWarlock": case "Warlock": sprite=new WarlockSprite();break;

@@ -156,9 +156,15 @@ public final class WndSeatInventory extends WndTabbed {
         String seed=view.source.rows.get("seedtype"+item.id);
         if (seed!=null) key="plants."+seed+"$seed";
         if (key==null && view.source.rows.containsKey("affixseal"+item.id)) key="items.brokenseal";
+        if (item.kind.equals("CALL_ELEMENTAL")) key="items.spells.summonelemental";
         String name=key==null ? Messages.NO_TEXT_FOUND : Messages.get(key+".name");
         if (Messages.NO_TEXT_FOUND.equals(name)) name=msg("kind_"+item.kind.toLowerCase(Locale.ROOT));
         String description=key==null ? Messages.NO_TEXT_FOUND : Messages.get(key+".desc");
+        if (item.kind.equals("CALL_ELEMENTAL")) {
+            String[] suffix = {"newborn","fire","frost","shock","chaos"};
+            int form=item.sprite-com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.SUMMON_ELE;
+            if (form>=0 && form<suffix.length) description+="\n\n"+Messages.get(key+".desc_"+suffix[form]);
+        }
         String info=msg("quantity",item.quantity);
         if (!item.upgrade.equals("NA") && !item.upgrade.equals("0")) info+="  "+(item.upgrade.startsWith("-")?"":"+")+item.upgrade;
         String curse = view.source.rows.get("curseknown"+item.id);
@@ -188,7 +194,8 @@ public final class WndSeatInventory extends WndTabbed {
             verbs.remove("ROSE_RETURN_ARMOR");
         }
         String[] options=new String[verbs.size()+1];
-        for (int i=0;i<verbs.size();i++) options[i]=msg(verbs.get(i).toLowerCase(Locale.ROOT));
+        for (int i=0;i<verbs.size();i++) options[i]=msg(verbs.get(i).equals("IMBUE") && item.kind.equals("CALL_ELEMENTAL")
+                ? "imbue_elemental" : verbs.get(i).toLowerCase(Locale.ROOT));
         options[verbs.size()]=msg("back");
         Game.scene().add(new WndOptions(new ItemSprite(item.sprite),Messages.titleCase(name),info,options) {
             @Override protected void onSelect(int i) {

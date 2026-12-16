@@ -94,7 +94,7 @@ public class SummonElemental extends Spell {
 
 	public boolean useFor(Hero hero) {
 		if (Dungeon.coop == null || !Dungeon.coop.elementalTrial() || quantity() < 1
-				|| summonClass != Elemental.AllyNewBornElemental.class
+				|| !validForm()
 				|| hero.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune.class) != null) return false;
 		return castFor(hero, true);
 	}
@@ -117,8 +117,7 @@ public class SummonElemental extends Spell {
 
 			for (Char ch : Actor.chars()){
 				if (ch instanceof Elemental && ch.buff(InvisAlly.class) != null){
-					if (coop && (!(ch instanceof Elemental.AllyNewBornElemental)
-							|| !((Elemental.AllyNewBornElemental) ch).belongsTo(hero))) continue;
+					if (coop && !((Elemental) ch).belongsTo(hero)) continue;
 					ScrollOfTeleportation.appear( ch, Random.element(spawnPoints) );
 					((Elemental) ch).state = ((Elemental) ch).HUNTING;
 					hero.spendAndNext(Actor.TICK);
@@ -127,7 +126,7 @@ public class SummonElemental extends Spell {
 			}
 
 			Elemental elemental = Reflection.newInstance(summonClass);
-			if (coop) ((Elemental.AllyNewBornElemental)elemental).bind(hero);
+			if (coop) elemental.bind(hero);
 			GameScene.add( elemental );
 			Buff.affect(elemental, InvisAlly.class);
 			elemental.setSummonedALly();
@@ -187,6 +186,46 @@ public class SummonElemental extends Spell {
 		super.restoreFromBundle(bundle);
 		if (bundle.contains(SUMMON_CLASS)) summonClass = bundle.getClass(SUMMON_CLASS);
 
+		updateForm();
+	}
+
+	public boolean validForm() {
+		return summonClass == Elemental.AllyNewBornElemental.class || summonClass == Elemental.FireElemental.class
+				|| summonClass == Elemental.FrostElemental.class || summonClass == Elemental.ShockElemental.class
+				|| summonClass == Elemental.ChaosElemental.class;
+	}
+
+	public static boolean reagent(Item item) {
+		return item != null && item.isIdentified() && (item instanceof PotionOfLiquidFlame
+				|| item instanceof PotionOfFrost || item instanceof ScrollOfRecharging
+				|| item instanceof ScrollOfTransmutation);
+	}
+
+	/** Selection changes the entire stack immediately. Native IMBUE spends no actor time. */
+	public boolean imbueFor(Hero hero, int selection) {
+		if (Dungeon.coop == null || !Dungeon.coop.elementalTrial() || quantity() < 1 || !validForm()
+				|| !hero.belongings.backpack.contains(this) || selection < 1
+				|| Dungeon.coop.ownership.owner(this) != Dungeon.coop.playerOf(hero)) return false;
+		for (Item item : hero.belongings) {
+			if (--selection != 0) continue;
+			if (!reagent(item) || item.quantity() < 1 || !hero.belongings.backpack.contains(item)
+					|| Dungeon.coop.ownership.owner(item) != Dungeon.coop.playerOf(hero)) return false;
+			if (item.detach(hero.belongings.backpack) == null) return false;
+			imbue(item);
+			return true;
+		}
+		return false;
+	}
+
+	private void imbue(Item item) {
+		if (item instanceof PotionOfLiquidFlame) summonClass = Elemental.FireElemental.class;
+		else if (item instanceof PotionOfFrost) summonClass = Elemental.FrostElemental.class;
+		else if (item instanceof ScrollOfRecharging) summonClass = Elemental.ShockElemental.class;
+		else if (item instanceof ScrollOfTransmutation) summonClass = Elemental.ChaosElemental.class;
+		updateForm();
+	}
+
+	private void updateForm() {
 		if (summonClass == Elemental.AllyNewBornElemental.class)    image = ItemSpriteSheet.SUMMON_ELE;
 		if (summonClass == Elemental.FireElemental.class)           image = ItemSpriteSheet.SUMMON_ELE_FIRE;
 		if (summonClass == Elemental.FrostElemental.class)          image = ItemSpriteSheet.SUMMON_ELE_FROST;
@@ -202,10 +241,7 @@ public class SummonElemental extends Spell {
 
 		@Override
 		public boolean itemSelectable(Item item) {
-			return item.isIdentified() && (item instanceof PotionOfLiquidFlame
-					|| item instanceof PotionOfFrost
-					|| item instanceof ScrollOfRecharging
-					|| item instanceof ScrollOfTransmutation);
+			return reagent(item);
 		}
 
 		@Override
@@ -216,29 +252,22 @@ public class SummonElemental extends Spell {
 			}
 
 			item.detach(Dungeon.hero.belongings.backpack);
+			imbue(item);
 			if (item instanceof PotionOfLiquidFlame) {
 				Sample.INSTANCE.play(Assets.Sounds.BURNING);
 				curUser.sprite.emitter().burst( FlameParticle.FACTORY, 12 );
-				summonClass = Elemental.FireElemental.class;
-				image = ItemSpriteSheet.SUMMON_ELE_FIRE;
 
 			} else if (item instanceof PotionOfFrost){
 				Sample.INSTANCE.play(Assets.Sounds.SHATTER);
 				curUser.sprite.emitter().burst( MagicMissile.MagicParticle.FACTORY, 12 );
-				summonClass = Elemental.FrostElemental.class;
-				image = ItemSpriteSheet.SUMMON_ELE_FROST;
 
 			} else if (item instanceof ScrollOfRecharging){
 				Sample.INSTANCE.play(Assets.Sounds.ZAP);
 				curUser.sprite.emitter().burst( ShaftParticle.FACTORY, 12 );
-				summonClass = Elemental.ShockElemental.class;
-				image = ItemSpriteSheet.SUMMON_ELE_SHOCK;
 
 			} else if (item instanceof ScrollOfTransmutation){
 				Sample.INSTANCE.play(Assets.Sounds.READ);
 				curUser.sprite.emitter().burst( RainbowParticle.BURST, 12 );
-				summonClass = Elemental.ChaosElemental.class;
-				image = ItemSpriteSheet.SUMMON_ELE_CHAOS;
 			}
 
 			curUser.sprite.operate(curUser.pos);

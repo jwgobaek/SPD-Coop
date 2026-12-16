@@ -40,6 +40,14 @@ public class FieldSpellTest extends HeadlessDungeon {
         boolean kit=scenario.contains("kit");
         int cell=KeyAlchemyTest.station(g,seat,kit);
         var h=g.hero(seat);
+        if (scenario.contains("emberbind")) {
+            g.beginElementalTrial();
+            var material=ElementBindingTest.reagent(scenario);
+            material.identify();
+            pick(g,seat,material);
+            pick(g,seat,new SummonElemental().quantity(6));
+            return new StagedInput(g,"IMBUE",RoseCompanionTest.index(h,material));
+        }
         if (scenario.contains("ember")) {
             g.beginElementalTrial();
             pick(g,seat,new EnergyCrystal().quantity(10));
@@ -66,6 +74,12 @@ public class FieldSpellTest extends HeadlessDungeon {
     static boolean published(CoopSession g,int seat,String mode) {
         var bag=g.hero(seat).belongings;
         int kit=mode.contains("kit")?2:0;
+        if (mode.contains("emberbind")) {
+            var spell=bag.getItem(SummonElemental.class);
+            return spell!=null && spell.quantity()==6 && g.ownership.owner(spell)==g.player(seat)
+                    && spell.image()==ElementBindingTest.image(mode)
+                    && bag.getItem(ElementBindingTest.reagent(mode).getClass())==null;
+        }
         if (mode.contains("ember")) {
             var spell=bag.getItem(SummonElemental.class);
             boolean call=mode.contains("call");
@@ -89,6 +103,7 @@ public class FieldSpellTest extends HeadlessDungeon {
         var s=new StringBuilder().append(g.turn()).append('/').append(Dungeon.energy).append('/').append(Dungeon.gold);
         for(Item i:h.belongings) if (i instanceof Alchemize || i instanceof Firebloom.Seed || i instanceof SummonElemental)
             s.append('/').append(g.ownership.identity(i)).append(':').append(i.quantity());
+        for(Item i:h.belongings) if (i instanceof SummonElemental) s.append(':').append(i.image());
         if (ally!=null) s.append('/').append(ally.id()).append(':').append(ally.HP).append(':').append(ally.pos)
                 .append(':').append(ally.buff(SummonElemental.InvisAlly.class).id());
         return s.toString();

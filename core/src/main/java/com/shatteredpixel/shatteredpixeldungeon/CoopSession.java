@@ -348,7 +348,7 @@ public final class CoopSession implements AutoCloseable {
         for (int seat = 0; seat < 2; seat++) {
             Hero owner = Dungeon.coop.hero(seat);
             if (owner == null) continue;
-            if (ally instanceof Elemental.AllyNewBornElemental && ((Elemental.AllyNewBornElemental)ally).belongsTo(owner)
+            if (ally instanceof Elemental && ((Elemental)ally).belongsTo(owner)
                     || ally instanceof PrismaticImage && ((PrismaticImage)ally).belongsTo(owner)
                     || ally instanceof MirrorImage && ((MirrorImage)ally).belongsTo(owner)
                     || ally instanceof DriedRose.GhostHero && ((DriedRose.GhostHero)ally).commander() == owner
@@ -1022,6 +1022,10 @@ public final class CoopSession implements AutoCloseable {
 
     public static boolean basicMob(Actor actor) {
         Class<?> type = actor.getClass();
+        if (actor instanceof Elemental && ((Elemental)actor).hasSummonState()
+                && Dungeon.coop!=null && Dungeon.coop.elementalTrial() && summonerOf((Elemental)actor)!=null
+                && (type==Elemental.FireElemental.class || type==Elemental.FrostElemental.class
+                || type==Elemental.ShockElemental.class || type==Elemental.ChaosElemental.class)) return true;
         if (type==Elemental.AllyNewBornElemental.class || type==PrismaticImage.class || type==MirrorImage.class || type==DriedRose.GhostHero.class || type==WandOfWarding.Ward.class || type==WandOfRegrowth.Lotus.class || type==WandOfLivingEarth.EarthGuardian.class || type==SmokeBomb.NinjaLog.class || type==Feint.AfterImage.class || type==PowerOfMany.LightAlly.class || type==ShadowClone.ShadowAlly.class || type==SpiritHawk.HawkAlly.class) return true;
         if (Dungeon.branch==1 && CoopFloors.vaultDepth(Dungeon.depth)) return CoopVault.resident(actor.getClass());
         if (Dungeon.branch == 1) {
@@ -1351,7 +1355,8 @@ public final class CoopSession implements AutoCloseable {
     public static boolean supportedWeaponAbility(Item item) {
         return item instanceof MeleeWeapon.TargetedAbility || item instanceof Rapier || item instanceof CleavingWeapon && basicWeaponType(item)
                 || item instanceof Crossbow || item instanceof Quarterstaff || item instanceof RoundShield
-                || item instanceof Scimitar || item instanceof Greatshield;
+                || item instanceof Scimitar || item instanceof Greatshield
+                || item instanceof Whip && ((Whip)item).enchantment==null;
     }
 
     // Native ordinary attacks. Ability admission remains a separate, narrower check.
@@ -1802,6 +1807,8 @@ public final class CoopSession implements AutoCloseable {
                         } else if (weapon instanceof Scimitar) {
                             ((Scimitar)weapon).duelistAbility(hero,cell);
                             return true; // native instant ability, like Defensive Stance
+                        } else if (weapon instanceof Whip) {
+                            if (!((Whip)weapon).lashForSeat(hero)) return false;
                         } else if (weapon instanceof Greatshield) {
                             ((Greatshield)weapon).duelistAbility(hero,cell);
                         } else ((RoundShield)weapon).duelistAbility(hero,cell);
@@ -1839,6 +1846,7 @@ public final class CoopSession implements AutoCloseable {
                     return false;
                 }
                 case IMBUE: {
+                    if (item instanceof SummonElemental) return elementalTrial && ((SummonElemental)item).imbueFor(hero,cell);
                     if (!(item instanceof MagesStaff) || ownership.owner(item) != player
                             || !hero.belongings.contains(item)) return false;
                     int index = 0;
@@ -2618,6 +2626,8 @@ public final class CoopSession implements AutoCloseable {
             if (elementalTrial) b.put("elemental_trial",true);
             if (fuseTrial) b.put("fuse_trial",true);
         }
+        // Bind newly registered physical sets before serializing their native items.
+        Bundle committedItems=itemState(physicalItems(wandIdentities || stairs.schema()>=12));
         b.put("world",Dungeon.worldState());
         b.put("documents",Document.coopState());
         b.put("guest",heroes[1]);
@@ -2639,7 +2649,7 @@ public final class CoopSession implements AutoCloseable {
                 b.put("hit"+i,attackTurn[i]);
             }
         }
-        b.put("items",itemState(physicalItems(wandIdentities || stairs.schema()>=12)));
+        b.put("items",committedItems);
         b.put("nextItem",ownership.sequence());
         return b;
     }
@@ -2661,7 +2671,8 @@ public final class CoopSession implements AutoCloseable {
         HashSet<Hero> poweredOwners = new HashSet<>();
         java.util.HashSet<Hero> elementOwners = new java.util.HashSet<>();
         for (Mob mob:Dungeon.level.mobs) {
-            if (mob instanceof Elemental.AllyNewBornElemental) {
+            if (mob instanceof Elemental && (mob instanceof Elemental.AllyNewBornElemental
+                    || ((Elemental)mob).hasSummonState() || mob.buff(SummonElemental.InvisAlly.class)!=null)) {
                 Hero caster=summonerOf(mob);
                 if (!elementalTrial || caster==null || !elementOwners.add(caster)
                         || mob.buff(SummonElemental.InvisAlly.class)==null || mob.alignment!=Char.Alignment.ALLY)
@@ -2934,6 +2945,7 @@ public final class CoopSession implements AutoCloseable {
     }
 
     private void load(Bundle b,Bundle world) {
+        ownership.reserveSets(b);
         sealIdentities = growthSchema(b) == 21;
         extendedGrowth = sealIdentities || growthSchema(b) == 20;
         wandIdentities = extendedGrowth || growthSchema(b) == 19;

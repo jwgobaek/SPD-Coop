@@ -79,6 +79,11 @@ public abstract class Elemental extends Mob {
 	}
 
 	protected boolean summonedALly;
+	private int caster;
+
+	public void bind(Hero owner) { caster = owner.id(); }
+	public boolean belongsTo(Hero owner) { return summonedALly && caster > 0 && owner.id() == caster; }
+	public boolean hasSummonState() { return caster != 0 || summonedALly; }
 	
 	@Override
 	public int damageRoll() {
@@ -211,6 +216,7 @@ public abstract class Elemental extends Mob {
 		super.storeInBundle( bundle );
 		bundle.put( COOLDOWN, rangedCooldown );
 		bundle.put( SUMMONED_ALLY, summonedALly);
+		if (caster > 0) bundle.put("coop_element_owner", caster);
 	}
 	
 	@Override
@@ -219,6 +225,7 @@ public abstract class Elemental extends Mob {
 		if (bundle.contains( COOLDOWN )){
 			rangedCooldown = bundle.getInt( COOLDOWN );
 		}
+		caster = bundle.getInt("coop_element_owner");
 		summonedALly = bundle.getBoolean( SUMMONED_ALLY );
 		if (summonedALly){
 			setSummonedALly();
@@ -471,20 +478,6 @@ public abstract class Elemental extends Mob {
 
 	//not a miniboss, no ranged attack, otherwise a newborn elemental
 	public static class AllyNewBornElemental extends NewbornFireElemental {
-
-		private int caster;
-		public void bind(Hero owner) { caster = owner.id(); }
-		public boolean belongsTo(Hero owner) { return summonedALly && caster > 0 && owner.id() == caster; }
-
-		@Override public void storeInBundle(Bundle bundle) {
-			super.storeInBundle(bundle);
-			if (caster > 0) bundle.put("coop_element_owner", caster);
-		}
-
-		@Override public void restoreFromBundle(Bundle bundle) {
-			super.restoreFromBundle(bundle);
-			caster = bundle.getInt("coop_element_owner");
-		}
 
 		{
 			rangedCooldown = Integer.MAX_VALUE;
