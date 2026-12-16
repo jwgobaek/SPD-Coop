@@ -383,6 +383,11 @@ public final class MixedRoomStability {
         kit.activate(user);
         kit.charge(user,24);
         Dungeon.energy+=40;
+        for (int i=0;i<2;i++) {
+            var food=new com.shatteredpixel.shatteredpixeldungeon.items.food.Food().quantity(16);
+            room.ownership.claim(food,room.player(i));
+            assertTrue(food.collect(room.hero(i).belongings.backpack));
+        }
         for (Item item:new Item[]{new com.shatteredpixel.shatteredpixeldungeon.plants.Firebloom.Seed().quantity(100),
                 new com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfBlink().quantity(10)}) {
             assertTrue(item.collect(user.belongings.backpack));
@@ -425,6 +430,11 @@ public final class MixedRoomStability {
             int p=v.pos+(i%3-1)+(i/3-1)*v.width;
             if (p!=v.pos && "LOCKED_CHEST".equals(v.source.rows.get("h"+p)))
                 return new VaultPublicRoute.Input("OPEN",p,0);
+        }
+        if (v.buffs.contains(com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator.HUNGER)
+                || v.buffs.contains(com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator.STARVATION)) {
+            for (var it:v.belongings) if ("FOOD".equals(it.kind) && v.actions(it).contains("EAT"))
+                return new VaultPublicRoute.Input("EAT",v.pos,it.id);
         }
         long stone=0,spell=0;
         int ingredient=0;
@@ -598,7 +608,10 @@ public final class MixedRoomStability {
                 }
                 images[seat].refresh(clients[seat]);
                 int active=Integer.parseInt(images[seat].image().rows.get("active"));
-                if(active<0) break;
+                if(active<0) {
+                    System.out.printf("NO_OFFER n=%d stage=%s%n",n,stage);
+                    break;
+                }
                 if(seat!=active) {
                     seat=active;
                     images[seat].refresh(clients[seat]);
@@ -616,7 +629,7 @@ public final class MixedRoomStability {
                 }
                 boolean compound=Boolean.getBoolean("stability.compound") && "timed-mine".equals(stage);
                 boolean warp=v.source.rows.containsKey("warpdestination");
-                boolean returning=compound && v.branch==1 && v.stair>=0 && n>=38;
+                boolean returning=compound && v.branch==1 && v.stair>=0 && n>=1;
                 if(!v.consent && (returning || warp || n==0 && first!=null && first.action.equals("TRAVEL"))) {
                     int other=1-seat;
                     images[other].refresh(clients[other]);
@@ -780,6 +793,11 @@ public final class MixedRoomStability {
             }
             run.get();
             if (profile && Dungeon.coop != null) {
+                if (Boolean.getBoolean("stability.compound")) {
+                    System.out.printf("TERMINAL depth=%d branch=%d partyDefeated=%b reason=%s hp=%d/%d%n",
+                            Dungeon.depth,Dungeon.branch,Dungeon.coop.defeated(),Dungeon.coop.stopReason(),
+                            Dungeon.coop.hero(0).HP,Dungeon.coop.hero(1).HP);
+                }
                 long elapsed = System.nanoTime()-opened;
                 com.watabou.utils.Bundle snapshot = Dungeon.coop.checkpoint();
                 int parked = snapshot.contains("parked") ? 1 : snapshot.contains("dormant")

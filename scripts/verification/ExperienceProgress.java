@@ -292,6 +292,7 @@ public final class ExperienceProgress {
                 }
                 if (Boolean.getBoolean("trial.pincer")) input=guides[seat].pincer(v,input);
                 String sweep=System.getProperty("trial.survey");
+                if(v.depth==6) sweep=System.getProperty("trial.prisonSurvey");
                 if(sweep!=null) input=guides[seat].survey(v,input,sweep);
                 int footwork=Integer.getInteger("trial.footwork",-1);
                 if (footwork>=0) input=guides[seat].formation(v,input,footwork);

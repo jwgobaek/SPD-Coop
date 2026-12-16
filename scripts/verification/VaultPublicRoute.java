@@ -366,8 +366,11 @@ public final class VaultPublicRoute {
         // is known. Stand BESIDE it; the transition itself rejects MOVE.
         private int watch;
         Input survey(PublicDungeon v,Input normal,String sweep) {
-            if (v.depth!=5 || v.branch!=0 || !v.offered || !calm(v)
+            if (v.branch!=0 || !v.offered || !calm(v)
                     || !normal.action.matches("MOVE|WAIT|SEARCH|UNLOCK")) return normal;
+            if (v.depth==6) {
+                if (v.source.rows.keySet().stream().anyMatch(k -> k.startsWith("quote"))) return normal;
+            } else if (v.depth!=5) return normal;
             int total=v.width*v.height;
             int[] steps=new int[total],first=new int[total];
             Arrays.fill(steps,-1);
@@ -395,7 +398,7 @@ public final class VaultPublicRoute {
                     first[at]=p==v.pos ? at:first[p];
                     queue.add(at);
                 }
-                if (near<0 && (unexplored==0 || p==v.pos || !v.source.rows.containsKey("wornkeys") && gate>=0)) continue;
+                if (near<0 && (unexplored==0 || p==v.pos || gate>=0)) continue;
                 int rank=near>=0 ? 100000-steps[p]
                         : unexplored*5+4*(dx*(p%v.width)+dy*(p/v.width))-steps[p]-20*visits.getOrDefault(p,0);
                 if (rank>score) {score=rank;destination=p;gate=near;}

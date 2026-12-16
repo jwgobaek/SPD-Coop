@@ -56,7 +56,7 @@ def run(args):
     def allowed_argument(index, value):
         if index and guide[index-1] == '--third-rally':
             return value in {'off','trail','recall','pair'}
-        if index and guide[index-1] == '--survey':
+        if index and guide[index-1] in ('--survey', '--prison-survey'):
             return value in {'east','west','north','south','nearest'}
         if index and guide[index-1] == '--sewer-rally':
             return value in {'meet','cover','recall'}
