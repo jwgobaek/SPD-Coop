@@ -393,6 +393,16 @@ public final class MixedRoomStability {
             assertTrue(item.collect(user.belongings.backpack));
             room.ownership.claim(item,room.player(1));
         }
+        if (Boolean.getBoolean("stability.partyCare")) {
+            // Staged supplies, issued before the first network action only.
+            for (int i=0;i<2;i++) {
+                for (Item extra:new Item[]{new com.shatteredpixel.shatteredpixeldungeon.items.Ankh(),
+                        new PotionOfHealing().identify(false).quantity(6)}) {
+                    assertTrue(extra.collect(room.hero(i).belongings.backpack));
+                    room.ownership.claim(extra,room.player(i));
+                }
+            }
+        }
         var ring=new com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfEnergy();
         ring.identify(false);
         assertTrue(ring.collect(room.hero(0).belongings.backpack));
@@ -422,7 +432,20 @@ public final class MixedRoomStability {
     }
 
     private int swaps, casts, stases, attempts;
+    private boolean triedRescue;
     private VaultPublicRoute.Input activity(PublicDungeon v,int request) {
+        if (Boolean.getBoolean("stability.partyCare")) {
+            if (!triedRescue && v.ally>=0 && v.visible(v.ally)
+                    && VaultPublicRoute.adjacent(v.pos,v.ally,v.width)
+                    && "DOWNED".equals(v.source.rows.get("allylife"))) {
+                triedRescue=true;
+                return new VaultPublicRoute.Input("REVIVE",v.ally,0);
+            }
+            if (v.hp*2<v.maxHp) for (var item:v.belongings) {
+                if ("HEALING".equals(item.kind) && v.actions(item).contains("DRINK"))
+                    return new VaultPublicRoute.Input("DRINK",v.pos,item.id);
+            }
+        }
         for(int p:v.monsters.keySet()) if(VaultPublicRoute.Guide.enemy(v,p)
                 && VaultPublicRoute.adjacent(v.pos,p,v.width))
             return new VaultPublicRoute.Input("ATTACK",p,0);
@@ -651,6 +674,10 @@ public final class MixedRoomStability {
                 else if (compound) move=activity(v,n);
                 else if ("timed-mine".equals(stage) && v.branch==1) move=mineInput(v,n);
                 else move=input(v,guides[seat]);
+                if (compound && Boolean.getBoolean("stability.partyCare") && (n<24 || n%100==0 || !move.action.equals("WAIT"))) {
+                    System.out.printf("OFFER n=%d seat=%d cell=%d hp=%d/%d peer=%s visible=%s verb=%s%n",n,
+                            seat,v.pos,v.hp,v.maxHp,v.source.rows.get("allylife"),v.monsters,move.action);
+                }
                 final PublicDungeon selected=v;
                 SeatActions.Pending action=move.action.equals("BREW_SEEDS")
                         ? actions[seat].prepare(v.source,move.action,move.cell,move.item+"_"+move.item+"_"+move.item)
