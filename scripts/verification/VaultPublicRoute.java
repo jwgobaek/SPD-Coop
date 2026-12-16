@@ -14,6 +14,7 @@ public final class VaultPublicRoute {
         final String action;
         final int cell;
         final long item;
+        public String toString() { return action+"/"+cell+"/"+item; }
         Input(String action, int cell, long item) { this.action=action; this.cell=cell; this.item=item; }
     }
 
@@ -148,14 +149,24 @@ public final class VaultPublicRoute {
         static boolean hostile(String kind) {
             // Original player summons appear in the public mob map alongside enemies.
             return !(kind.equals("Ward") || kind.equals("EarthGuardian") || kind.equals("Lotus") ||
+                    kind.equals("LightAlly") || kind.equals("ShadowAlly") || kind.equals("HawkAlly") ||
+                    kind.equals("AfterImage") || kind.equals("NinjaLog") ||
                     kind.equals("GhostHero") || kind.equals("MirrorImage") || kind.equals("PrismaticImage") ||
                     kind.equals("VaultLaser") || kind.equals("VaultSentry") || kind.equals("VaultMirror") ||
                     kind.equals("VaultTokenDoor") || kind.equals("RatKing") || kind.equals("Ghost") || kind.equals("Shopkeeper") || kind.equals("Sheep"));
         }
-        private int dangerDistance(PublicDungeon v,int cell) {
+        static boolean enemy(PublicDungeon view,int cell) {
+            return hostile(view.monsters.get(cell)) && !view.source.rows.containsKey("friendly"+cell);
+        }
+
+        static boolean calm(PublicDungeon view) {
+            return view.monsters.keySet().stream().noneMatch(cell -> enemy(view,cell));
+        }
+
+        int dangerDistance(PublicDungeon v,int cell) {
             int closest=v.width+v.height;
             for (Map.Entry<Integer,String> m:v.monsters.entrySet()) {
-                if (hostile(m.getValue())) closest=Math.min(closest,distance(m.getKey(),cell,v.width));
+                if (enemy(v,m.getKey())) closest=Math.min(closest,distance(m.getKey(),cell,v.width));
             }
             return closest;
         }
@@ -202,7 +213,7 @@ public final class VaultPublicRoute {
             if (Boolean.getBoolean("trial.defensivePair") && v.hp*2<=v.maxHp && dangerDistance(v,v.pos)<=2
                     && (v.ally<0 || !lastAllyAlive || distance(v.pos,v.ally,v.width)>2)) return true;
             if (!Boolean.getBoolean("trial.avoidOutnumbered") || v.ally>=0 || v.hp*3>v.maxHp*2) return false;
-            return v.monsters.entrySet().stream().filter(m -> hostile(m.getValue()) && v.visible(m.getKey())
+            return v.monsters.entrySet().stream().filter(m -> enemy(v,m.getKey()) && v.visible(m.getKey())
                     && distance(v.pos,m.getKey(),v.width)<=4).limit(2).count()==2;
         }
 
@@ -211,7 +222,7 @@ public final class VaultPublicRoute {
                     || !lastAllyAlive || !view.heroClass.equals("CLERIC") || view.hp<=12
                     || !Arrays.asList("WAIT","MOVE","SEARCH","ATTACK").contains(choice.action)) return choice;
             for (int target : new TreeSet<>(view.monsters.keySet())) {
-                if (!hostile(view.monsters.get(target)) || !adjacent(view.ally,target,view.width)) continue;
+                if (!enemy(view,target) || !adjacent(view.ally,target,view.width)) continue;
                 int gap=distance(view.pos,target,view.width);
                 if (gap==1) return new Input("ATTACK",target,0);
                 int best=-1, score=Integer.MIN_VALUE;
@@ -269,7 +280,7 @@ public final class VaultPublicRoute {
             if (!Boolean.getBoolean("trial.faceGoo") || view.depth != 5
                     || choice.action.equals("REVIVE") || choice.action.equals("DRINK"))
                 return choice;
-            if (Boolean.getBoolean("trial.campGoo") && bossCampTurns<60 && view.monsters.isEmpty()
+            if (Boolean.getBoolean("trial.campGoo") && bossCampTurns<60 && Guide.calm(view)
                     && view.ally>=0 && lastAllyAlive && !view.source.rows.containsKey("trap"+view.pos)
                     && view.source.rows.entrySet().stream().noneMatch(e -> e.getKey().matches("b[0-9]+")
                     && e.getValue().startsWith(BuffIndicator.STARVATION+","))) {
@@ -345,6 +356,46 @@ public final class VaultPublicRoute {
                     return new Input("WAIT",view.pos,0);
             }
             return choice;
+        }
+
+        // Stay on this seat's last sighting for at most three decisions, never
+        // follow through unexplored cells or occupy a companion's escape tile.
+        private int sight=-1, age;
+        Input pincer(PublicDungeon v, Input original) {
+            if (v.depth!=5 || !v.offered || original.action.matches("REVIVE|EAT|DRINK|TRAVEL|CONSENT|CLOAK|GUIDING_LIGHT|HOLY_WEAPON"))
+                return original;
+            int boss=-1;
+            for (var e:v.monsters.entrySet())
+                if ("Goo".equals(e.getValue()) && v.visible(e.getKey())) boss=e.getKey();
+            if (boss>=0) { sight=boss; age=0; }
+            else if (sight<0 || v.visible(sight) || ++age>3) return original;
+            int gap=distance(v.pos,sight,v.width);
+            boolean duck=boss>=0 && v.source.rows.containsKey("charge"+boss);
+            if (!duck && gap==1 && boss>=0) return new Input("ATTACK",boss,0);
+            if (duck && gap>2) return new Input("WAIT",v.pos,0);
+            boolean wide=Boolean.getBoolean("trial.wide");
+            int best=-1, score=Integer.MIN_VALUE;
+            for (int dy=-1;dy<=1;dy++) for (int dx=-1;dx<=1;dx++) {
+                int x=v.pos%v.width+dx, y=v.pos/v.width+dy;
+                if (x<0 || y<0 || x>=v.width || y>=v.height) continue;
+                int p=y*v.width+x;
+                if (p==v.pos || !openStep(v,p) || downstairs(v.terrain(p)) || v.terrain(p)==Terrain.ENTRANCE) continue;
+                int d=distance(p,sight,v.width);
+                if (duck ? d<=gap : d>=gap) continue;
+                int space=0;
+                for (int k=-1;k<=1;k++) for (int l=-1;l<=1;l++) {
+                    int next=p+k*v.width+l;
+                    if (next>0 && next<v.width*v.height && v.visible(next) && openStep(v,next)
+                            && distance(next,sight,v.width)>d) space++;
+                }
+                int value=space*3 + (v.terrain(p)==Terrain.WATER ? 8 : 0);
+                if (v.ally>=0 && v.visible(v.ally))
+                    value+=(wide?3:-3)*distance(p,v.ally,v.width);
+                if (value>score) { best=p; score=value; }
+            }
+            if (duck && gap==1 && "2".equals(v.source.rows.get("charge"+boss))
+                    && Boolean.getBoolean("trial.counter")) return new Input("ATTACK",boss,0);
+            return best<0 ? original : new Input("MOVE",best,0);
         }
 
         // Each instance serves one player. Never use a hidden partner to aim, move or select cover.
@@ -427,7 +478,7 @@ public final class VaultPublicRoute {
 
         Input approachBossTogether(PublicDungeon view, int seat, Input choice) {
             if (Boolean.getBoolean("trial.fightFromWater") && view.depth==5 && lastAllyAlive
-                    && knownExit<0 && view.monsters.isEmpty() && lastAlly>=0
+                    && knownExit<0 && Guide.calm(view) && lastAlly>=0
                     && (choice.action.equals("MOVE") || choice.action.equals("SEARCH") || choice.action.equals("WAIT"))) {
                 int gap=distance(view.pos,lastAlly,view.width);
                 if (seat==1 && missingTurns<=6) {
@@ -439,7 +490,7 @@ public final class VaultPublicRoute {
             }
             if (!Boolean.getBoolean("trial.approachTogether") || view.depth!=5
                     || !choice.action.equals("MOVE") || view.ally<0 || !lastAllyAlive
-                    || !view.visible(view.ally) || !view.monsters.isEmpty()) return choice;
+                    || !view.visible(view.ally) || !Guide.calm(view)) return choice;
             int gap=distance(view.pos,view.ally,view.width);
             if (seat==1 && gap>1) {
                 int step=-1, best=gap;
@@ -508,7 +559,7 @@ public final class VaultPublicRoute {
 
         Input recoverInShop(PublicDungeon view, Input choice) {
             if (view.depth != 6 || view.ally < 0 || !lastAllyAlive || !view.monsters.containsValue("Shopkeeper")
-                    || view.monsters.values().stream().anyMatch(Guide::hostile) || !recentShooters.isEmpty()
+                    || !calm(view) || !recentShooters.isEmpty()
                     || view.source.rows.containsKey("trap"+view.pos) || view.source.rows.containsKey("aim"+view.pos)
                     || !(choice.action.equals("MOVE") || choice.action.equals("SEARCH") || choice.action.equals("WAIT"))) return choice;
             if (view.hp*5 >= view.maxHp*4) return choice;
@@ -523,7 +574,7 @@ public final class VaultPublicRoute {
         Input wardBeforeApproach(PublicDungeon view, Input choice) {
             if (view.depth < 6 || view.depth > 9 || !view.heroClass.equals("CLERIC")
                     || !choice.action.equals("MOVE") || dangerDistance(view, view.pos) <= 1
-                    || dangerDistance(view, choice.cell) > 3 || view.monsters.isEmpty()) return choice;
+                    || dangerDistance(view, choice.cell) > 3 || Guide.calm(view)) return choice;
             boolean warded = view.source.rows.entrySet().stream().anyMatch(e -> e.getKey().matches("b[0-9]+")
                     && e.getValue().startsWith(BuffIndicator.HOLY_ARMOR+","));
             if (!warded) for (PublicDungeon.Loot tome : view.belongings) {
@@ -537,7 +588,7 @@ public final class VaultPublicRoute {
             if (view.depth < 6 || view.depth > 9 || view.ally >= 0 || view.hp * 2 > view.maxHp
                     || !choice.action.equals("ATTACK") || !view.heroClass.equals("ROGUE")
                     || view.monsters.entrySet().stream().filter(e -> view.visible(e.getKey())
-                    && hostile(e.getValue())).limit(2).count() < 2) return choice;
+                    && enemy(view,e.getKey())).limit(2).count() < 2) return choice;
             boolean concealed = view.source.rows.entrySet().stream().anyMatch(e -> e.getKey().matches("b[0-9]+")
                     && e.getValue().startsWith(BuffIndicator.INVISIBLE + ","))
                     || view.belongings.stream().anyMatch(item -> view.source.rows.containsKey("cloaked"+item.id));
@@ -657,7 +708,7 @@ public final class VaultPublicRoute {
         Input followPastShop(PublicDungeon view, Input choice) {
             if (view.depth != 6 || !view.heroClass.equals("ROGUE") || knownExit>=0 || lastAlly<0
                     || !lastAllyAlive || missingTurns>3 || !view.monsters.containsValue("Shopkeeper")
-                    || view.monsters.values().stream().anyMatch(Guide::hostile) || !choice.action.equals("MOVE"))
+                    || !calm(view) || !choice.action.equals("MOVE"))
                 return choice;
             int gap = distance(view.pos,lastAlly,view.width);
             if (distance(choice.cell,lastAlly,view.width)<=Math.max(1,gap-1)) return choice;
@@ -674,7 +725,7 @@ public final class VaultPublicRoute {
             // Keep the cleric's target and position private unless this seat can actually see both.
             int enemy = -1;
             for (var target : new TreeMap<>(view.monsters).entrySet()) {
-                if (view.visible(target.getKey()) && hostile(target.getValue())
+                if (view.visible(target.getKey()) && enemy(view,target.getKey())
                         && distance(view.ally,target.getKey(),view.width) == 1
                         && (enemy < 0 || distance(target.getKey(),view.pos,view.width) < distance(enemy,view.pos,view.width)))
                     enemy = target.getKey();
@@ -691,7 +742,7 @@ public final class VaultPublicRoute {
                             || distance(cell,enemy,view.width)!=1 || distance(cell,view.ally,view.width)>1) continue;
                     int adjacent = 0;
                     for (var mob : view.monsters.entrySet()) {
-                        if (hostile(mob.getValue()) && distance(cell,mob.getKey(),view.width)==1) adjacent++;
+                        if (enemy(view,mob.getKey()) && distance(cell,mob.getKey(),view.width)==1) adjacent++;
                     }
                     if (adjacent==1) return new Input("MOVE",cell,0);
                 }
@@ -729,7 +780,7 @@ public final class VaultPublicRoute {
                 if (next>Math.max(1,gap-1)) continue;
                 int risk=0;
                 for (var mob:v.monsters.entrySet()) {
-                    if (!hostile(mob.getValue())) continue;
+                    if (!enemy(v,mob.getKey())) continue;
                     int range=distance(cell,mob.getKey(),v.width);
                     if (range==1) risk+=16;
                     else if (range==2) risk+=2;
@@ -745,7 +796,7 @@ public final class VaultPublicRoute {
             if (best!=v.pos) return new Input("MOVE",best,0);
             if (choice.action.equals("ATTACK") || choice.action.equals("GUIDING_LIGHT")) return choice;
             for (var mob:v.monsters.entrySet()) {
-                if (hostile(mob.getValue()) && distance(mob.getKey(),v.pos,v.width)==1)
+                if (enemy(v,mob.getKey()) && distance(mob.getKey(),v.pos,v.width)==1)
                     return new Input("ATTACK",mob.getKey(),0);
             }
             return new Input("WAIT",0,0);
@@ -786,15 +837,79 @@ public final class VaultPublicRoute {
             return rallyAlongKnownPath(view, choice, 6, 24, -1);
         }
 
+        // Own sight only. Stop following a stale observation after reaching it,
+        // losing the path or spending the small local detour budget.
+        int rallyDistance=-1, detourCount;
+        private int rallyPrevious=-1, lastReturn=-1;
+        private boolean staleContact;
+
+        Input thirdRally(PublicDungeon v, Input original, String mode) {
+            rallyDistance=-1;
+            if (v.depth!=3 || v.branch!=0 || !v.offered) return original;
+            boolean visible=v.ally>=0 && v.visible(v.ally);
+            if (visible) {
+                detourCount=0;
+                staleContact=false;
+                lastReturn=-1;
+            }
+            int previous=rallyPrevious;
+            rallyPrevious=v.pos;
+            if (lastAlly<0 || !lastAllyAlive || staleContact || missingTurns>12) return original;
+            int goal=lastAlly;
+            if (v.pos==goal) {
+                rallyDistance=0;
+                staleContact=true;
+                return original;
+            }
+            int[] step=new int[v.width*v.height], length=new int[step.length];
+            Arrays.fill(step,-1);
+            step[v.pos]=v.pos;
+            ArrayDeque<Integer> path=new ArrayDeque<>();
+            path.add(v.pos);
+            while(!path.isEmpty() && step[goal]<0) {
+                int c=path.remove();
+                for (int dy=-1;dy<=1;dy++) for(int dx=-1;dx<=1;dx++) {
+                    int x=c%v.width+dx,y=c/v.width+dy;
+                    if (x<0 || y<0 || x>=v.width || y>=v.height) continue;
+                    int k=x+y*v.width, t=v.terrain(k);
+                    if (step[k]>=0 || t<0 || (Terrain.flags[t]&Terrain.PASSABLE)==0
+                            || downstairs(t) || t==Terrain.ENTRANCE || blocked.contains(k)
+                            || v.monsters.containsKey(k) || v.source.rows.containsKey("trap"+k)
+                            || v.source.rows.containsKey("aim"+k) || c==v.pos && !v.visible(k)) continue;
+                    step[k]=c==v.pos ? k : step[c];
+                    length[k]=length[c]+1;
+                    path.addLast(k);
+                }
+            }
+            if(step[goal]<0) return original;
+            rallyDistance=length[goal];
+            if(mode.equals("off") || !calm(v) || v.stair>=0 || knownExit>=0
+                    || !(original.action.equals("MOVE") || original.action.equals("SEARCH"))
+                    || v.source.rows.containsKey("aim"+v.pos)) return original;
+            boolean follower=v.heroClass.equals("CLERIC");
+            if(mode.equals("trail") && !follower) return original;
+            if(visible && (!follower || mode.equals("recall") || rallyDistance<3)) return original;
+            if(!visible && (detourCount>=6 || missingTurns<(follower?1:4))) return original;
+            int next=step[goal];
+            if(!openStep(v,next) || next==v.ally || next==previous && lastReturn==v.pos) {
+                if (!visible) staleContact=true;
+                return original;
+            }
+            lastReturn=next;
+            detourCount++;
+            return new Input("MOVE",next,0);
+        }
+
         private boolean reunited;
-        int rallyDecisions;
+        int rallyDecisions, fourthEligible;
         Input sewerRally(PublicDungeon view, Input choice, boolean cover, int observed) {
             if (view.depth != 4 || view.branch != 0 || knownExit >= 0 || view.stair >= 0) return choice;
+            fourthEligible++;
             if (view.ally >= 0 && view.visible(view.ally)) reunited=true;
             if (!reunited && observed==view.pos) reunited=true;
             if (Boolean.getBoolean("trial.delayRally") && ++rallyDecisions <= 8) return choice;
             if (!reunited) return rallyAlongKnownPath(view, choice, 4, 36, observed);
-            if (cover && view.ally >= 0 && view.visible(view.ally) && view.monsters.isEmpty()) {
+            if (cover && view.ally >= 0 && view.visible(view.ally) && Guide.calm(view)) {
                 return followVisiblePartner(view, choice);
             }
             return choice;
@@ -816,7 +931,7 @@ public final class VaultPublicRoute {
                 int cell = fringe.remove();
                 if (observed>=0 ? cell==observed : view.terrain(cell)==Terrain.ENTRANCE) {
                     rallyActions++;
-                    if (cell == view.pos) return view.monsters.isEmpty() ? new Input("WAIT",0,0) : choice;
+                    if (cell == view.pos) return Guide.calm(view) ? new Input("WAIT",0,0) : choice;
                     return new Input("MOVE",first[cell],0);
                 }
                 for (int y=Math.max(0,cell/view.width-1); y<=Math.min(view.height-1,cell/view.width+1); y++) {
@@ -1022,7 +1137,7 @@ public final class VaultPublicRoute {
         }
         final Set<Integer> investigated = new HashSet<>();
         private boolean investigateWalls(PublicDungeon v) {
-            if (v.branch!=0 || !v.monsters.isEmpty()) return false;
+            if (v.branch!=0 || !Guide.calm(v)) return false;
             List<Integer> walls=new ArrayList<>();
             for (int dy=-1;dy<=1;dy++) for (int dx=-1;dx<=1;dx++) {
                 int x=v.pos%v.width+dx,y=v.pos/v.width+dy;
@@ -1114,7 +1229,7 @@ public final class VaultPublicRoute {
             // Remember a threatened exit only after this seat has already crossed another observed door.
             if (team && escortFollower && (regroup.equals("handoff") || regroup.equals("safeexit"))) {
                 if (visibleDoor(v,v.pos)) walkedDoor=v.pos;
-                if (v.hp*3<v.maxHp && !v.monsters.isEmpty() && walkedDoor>=0 && v.ally!=walkedDoor
+                if (v.hp*3<v.maxHp && !Guide.calm(v) && walkedDoor>=0 && v.ally!=walkedDoor
                         && visibleDoor(v,v.ally) && adjacent(v.pos,v.ally,v.width)) {
                     crossingDoor=v.ally;
                     crossingTurns=4;
@@ -1141,7 +1256,7 @@ public final class VaultPublicRoute {
                 previousPos=v.pos;
             }
             if (trail && !escortFollower && regroupSteps>0 && recentlyExited>=0 && v.ally>=0
-                    && distance(v.pos,v.ally,v.width)>1 && v.monsters.isEmpty() && exposedTo(v,v.pos)==0) {
+                    && distance(v.pos,v.ally,v.width)>1 && Guide.calm(v) && exposedTo(v,v.pos)==0) {
                 regroupSteps--;
                 return new Input("WAIT",0,0);
             }
@@ -1166,21 +1281,21 @@ public final class VaultPublicRoute {
                 if (v.chest(c) && c!=v.pos && adjacent(v.pos,c,v.width) && !rejectedChests.contains(c)) return new Input("OPEN",c,0);
             }
             boolean quietShop = Boolean.getBoolean("trial.restAtShop") && v.depth == 6
-                    && v.monsters.containsValue("Shopkeeper") && v.monsters.values().stream().noneMatch(Guide::hostile)
+                    && v.monsters.containsValue("Shopkeeper") && calm(v)
                     && recentShooters.isEmpty() && !v.source.rows.containsKey("trap"+v.pos)
                     && !v.source.rows.containsKey("aim"+v.pos);
             Meals meals = new Meals(v);
             boolean hungry = meals.hungryForRest();
             for (PublicDungeon.Loot i : v.belongings) {
-                if (meals.eat(i.kind, v.monsters.isEmpty() || quietShop) && v.actions(i).contains("EAT"))
+                if (meals.eat(i.kind, Guide.calm(v) || quietShop) && v.actions(i).contains("EAT"))
                     return new Input("EAT",0,i.id);
-                if (v.hp * 3 < v.maxHp && !v.monsters.isEmpty() && !rejectedItems.contains(i.id) && v.actions(i).contains("VAULT_RECALL")) return new Input("VAULT_RECALL",0,i.id);
+                if (v.hp * 3 < v.maxHp && !Guide.calm(v) && !rejectedItems.contains(i.id) && v.actions(i).contains("VAULT_RECALL")) return new Input("VAULT_RECALL",0,i.id);
                 if (v.hp * 2 < v.maxHp && v.actions(i).contains("DRINK") && (!Boolean.getBoolean("trial.defensivePair") || i.kind.equals("HEALING"))) return new Input("DRINK", 0, i.id);
                 if (!rejectedItems.contains(i.id) && v.actions(i).contains("EQUIP")
                         && (i.kind.equals("MELEE") || i.kind.equals("ARMOR"))
                         && v.belongings.stream().noneMatch(e -> e.slot.equals(i.kind.equals("MELEE")?"WEAPON":"ARMOR"))) return new Input("EQUIP",0,i.id);
             }
-            if (Boolean.getBoolean("trial.defensivePair") && v.monsters.isEmpty()) {
+            if (Boolean.getBoolean("trial.defensivePair") && Guide.calm(v)) {
                 for (PublicDungeon.Loot stone : v.belongings) {
                     if (!v.actions(stone).contains("GUESS_ITEM") || rejectedItems.contains(stone.id)) continue;
                     for (PublicDungeon.Loot bottle : v.belongings) {
@@ -1264,7 +1379,7 @@ public final class VaultPublicRoute {
             }
             if (Boolean.getBoolean("trial.restTogether")) {
                 boolean onGuard = v.ally>=0 && lastAllyAlive && distance(v.pos,v.ally,v.width)<=4
-                        && !hungry && v.monsters.isEmpty() && !v.source.rows.containsKey("trap"+v.pos);
+                        && !hungry && Guide.calm(v) && !v.source.rows.containsKey("trap"+v.pos);
                 if (onGuard && v.hp*5<v.maxHp*4 && recoveryWaits<32) {
                     recoveryWaits++;
                     return new Input("WAIT",0,0);
@@ -1272,8 +1387,8 @@ public final class VaultPublicRoute {
                 if (!onGuard || v.hp*5>=v.maxHp*4) recoveryWaits=0;
             }
             if (restUnderCover) {
-                if (!v.monsters.isEmpty()) recoveryWaits = 0;
-                if (!hungry && v.monsters.isEmpty() && recentShooters.isEmpty() && v.ally >= 0
+                if (!Guide.calm(v)) recoveryWaits = 0;
+                if (!hungry && Guide.calm(v) && recentShooters.isEmpty() && v.ally >= 0
                         && distance(v.pos,v.ally,v.width) <= 2 && v.hp * 4 < v.maxHp * 3
                         && !visibleDoor(v,v.pos) && !v.source.rows.containsKey("aim"+v.pos) && recoveryWaits < 32) {
                     recoveryWaits++;
@@ -1292,7 +1407,7 @@ public final class VaultPublicRoute {
                 return new Input("BUY",v.pos,handle);
             }
             PublicDungeon.Loot feet = v.floor.get(v.pos);
-            if (crossing && !v.monsters.isEmpty() && (v.hp*2 < v.maxHp || returning)) feet = null;
+            if (crossing && !Guide.calm(v) && (v.hp*2 < v.maxHp || returning)) feet = null;
             if (feet!=null && !(feet.sprite==com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.DEWDROP && v.hp==v.maxHp) && !rejectedItems.contains(feet.id) && !v.chest(v.pos)) return new Input("PICK_UP",v.pos,feet.id);
             for (Map.Entry<Integer,String> monster : new TreeMap<>(v.monsters).entrySet()) {
                 int cell=monster.getKey();
@@ -1314,7 +1429,7 @@ public final class VaultPublicRoute {
             if (retreatCell>=0) return new Input("MOVE",retreatCell,0);
             for (Map.Entry<Integer,String> monster : new TreeMap<>(v.monsters).entrySet()) {
                 String kind=monster.getValue();
-                if (!hostile(kind)) continue;
+                if (!enemy(v,monster.getKey())) continue;
                 int cell=monster.getKey();
                 if (adjacent(v.pos,cell,v.width) && !v.source.rows.containsKey("aim"+v.pos) && !(avoidGolem && cell==golemCell)) return new Input("ATTACK",cell,0);
                 for (PublicDungeon.Loot item : v.belongings) {
@@ -1324,9 +1439,9 @@ public final class VaultPublicRoute {
                     }
                 }
             }
-            if (escort && escortFollower && v.ally>=0 && !returning && v.monsters.isEmpty() && v.floor.isEmpty())
+            if (escort && escortFollower && v.ally>=0 && !returning && Guide.calm(v) && v.floor.isEmpty())
                 return new Input("WAIT",0,0);
-            if (returning && v.pos==meetingCell && v.monsters.isEmpty()) return new Input("WAIT",0,0);
+            if (returning && v.pos==meetingCell && Guide.calm(v)) return new Input("WAIT",0,0);
             boolean adjacentExit=Boolean.getBoolean("trial.adjacentExit") && campaignGuide && v.branch==0;
             if (adjacentExit) {
                 for (int cell=0;cell<v.width*v.height;cell++) {
@@ -1337,7 +1452,7 @@ public final class VaultPublicRoute {
                 }
             }
             boolean seekStairs=rendezvousAtStairs && campaignGuide && v.branch==0
-                    && (waitAtVisibleExit ? v.monsters.values().stream().noneMatch(Guide::hostile) : v.monsters.isEmpty());
+                    && (calm(v));
             boolean stayAtExit = meetOnStair && (!hungry || Boolean.getBoolean("trial.holdKnownExit"));
             if (seekStairs && stayAtExit && knownExit>=0 && v.visible(knownExit)
                     && distance(v.pos,knownExit,v.width)<=1) {
@@ -1438,7 +1553,7 @@ public final class VaultPublicRoute {
                     if (returning) value=-100*distance(c,meetingCell,v.width)-dist[c]-20*exposedTo(v,c);
                     if (protectExit && lastAlly>=0 && (v.ally>=0 || missingTurns<=6))
                         value-=35*Math.max(0,distance(c,lastAlly,v.width)-1);
-                    if (trail && !escortFollower && c==recentlyExited && v.pos!=recentlyExited && v.monsters.isEmpty())
+                    if (trail && !escortFollower && c==recentlyExited && v.pos!=recentlyExited && Guide.calm(v))
                         value-=75;
                     if (avoidBacktrack) {
                         int backward = v.pos == doorEntry ? lastDoorSide : doorEntry;
@@ -1456,7 +1571,7 @@ public final class VaultPublicRoute {
                         if (Boolean.getBoolean("trial.retracePartner") && v.ally < 0 && lastAlly >= 0
                                 && (!Boolean.getBoolean("trial.safeRetrace") || v.hp*3>=v.maxHp*2
                                 && dangerDistance(v,first[c])>2 && exposedTo(v,first[c])==0
-                                && v.monsters.values().stream().noneMatch(kind -> hostile(kind)))
+                                && calm(v))
                                 && missingTurns < 12 && v.pos != lastAlly && c == lastAlly && !v.visible(c))
                             value += 320 / (1 + visits.getOrDefault(first[c],0));
                         if (lookingForPartner) {
@@ -1530,9 +1645,9 @@ public final class VaultPublicRoute {
                 int seat=game.activeSeat();
                 PublicDungeon v=view(room,replica[seat],seat);
                 String savePath=System.getProperty("vault.guide.checkpoint");
-                if (savePath!=null && v.hp>0 && v.ally>=0 && v.monsters.isEmpty()) {
+                if (savePath!=null && v.hp>0 && v.ally>=0 && Guide.calm(v)) {
                     PublicDungeon partner=view(room,replica[1-seat],1-seat);
-                    if (partner.hp>0 && partner.monsters.isEmpty()) {
+                    if (partner.hp>0 && Guide.calm(partner)) {
                         // Record an observer-only save; neither guide receives the partner image.
                         java.nio.file.Path file=java.nio.file.Paths.get(savePath);
                         try (java.io.OutputStream out=java.nio.file.Files.newOutputStream(file)) {

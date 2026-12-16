@@ -60,6 +60,13 @@ public class Alchemize extends Spell {
 	}
 
 	private static WndBag parentWnd;
+
+	// A spell use is independent of the shop. No merchant receives this item.
+	public void consumeFor(Hero hero) {
+		if (quantity() == 1) detachAll(hero.belongings.backpack);
+		else detach(hero.belongings.backpack);
+		if (Random.Float() < talentChance) Talent.onScrollUsed(hero, hero.pos, talentFactor, getClass());
+	}
 	
 	@Override
 	protected void onCast(Hero hero) {
@@ -79,7 +86,7 @@ public class Alchemize extends Spell {
 
 	public static class Recipe extends com.shatteredpixel.shatteredpixeldungeon.items.Recipe {
 
-		private static final int OUT_QUANTITY = 8;
+		public static final int OUT_QUANTITY = 8;
 
 		@Override
 		public boolean testIngredients(ArrayList<Item> ingredients) {

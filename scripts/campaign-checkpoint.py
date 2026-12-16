@@ -54,6 +54,8 @@ def run(args):
     if guide and guide[0]=='--':
         guide=guide[1:]
     def allowed_argument(index, value):
+        if index and guide[index-1] == '--third-rally':
+            return value in {'off','trail','recall','pair'}
         if index and guide[index-1] == '--sewer-rally':
             return value in {'meet','cover','recall'}
         if index and guide[index-1] == '--corridor-after':

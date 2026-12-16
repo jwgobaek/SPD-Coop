@@ -177,7 +177,7 @@ public final class RestartClient {
                 if (mode.startsWith("tengu-setup-growth-")) {
                     character=i==0?"WARRIOR":"HUNTRESS";
                     if (mode.matches(".*-(warppropose|warpreturn)[01]")) character="MAGE";
-                    if (mode.matches(".*-(swordcleave(regular|long|great)?|prisonitemdagger|prisonitemassassin|prisonitemscythe|prisonitemdirk|prisonitemsickle|prisonitemstance[a-z]+|prisonitemrunic|prisonitemfuryaxe|prisonitemcombo[a-z]+|prisonitemblow[a-z]+|prisonitemreach[a-z]+)[01]")) character="DUELIST";
+                    if (mode.matches(".*-(swordcleave(regular|long|great)?|prisonitemdagger|prisonitemassassin|prisonitemscythe|prisonitemdirk|prisonitemsickle|prisonitemstance[a-z]+|prisonitemkatana|prisonitemrunic|prisonitemfuryaxe|prisonitemcombo[a-z]+|prisonitemblow[a-z]+|prisonitemreach[a-z]+)[01]")) character="DUELIST";
                     if (mode.matches(".*-(earthhold|earthfree|wardhold|wardfree|mapread|maprecall|stasisfloor|stasisorder|stasisexpiry|stasisblocked|stasisrank|stasishold|stasisrelease|divineshield|beamingray|lifelink|bookward|paladinheal|paladinaura|prayer|hallow|wall|holylance|cleanse|trinitymindwardhistory|trinitymindwardcast|trinitymindgrowhistory|trinitymindgrowcast|trinitymindearthhistory|trinitymindearthcast|trinitymindrayhistory|trinitymindraycast|trinitymindprismhistory|trinitymindmissilehistory|recallid|readrecharge|recallrecharge|readlullaby|recalllullaby|trinitymind|trinityspirit|trinitybodyhistory|trinitymindhistory|trinityspirithistory|trinitybloomhistory|trinityfirehistory|trinityblockhistory|trinitymindselect|trinityspiritselect|intuition|bless|trinityselect|trinity|ascendform|lightally|lightorder|radiance|smite|sunray|divinesense|lightshield|light|blessweapon|ward)[01]")) character="CLERIC";
                     if (mode.matches(".*-(monkflurry|monkdash|monkmeditate|monkdragonkick|strikeshock|strikeblock|strikevenom|strikekinetic|strikebloom|heroicenergy|challenge|elestrike|feint|swap|monkfocus|guardshield|stance|lunge|spike|charged)[01]")) character="DUELIST";
                     if (mode.matches(".*-(cacheinvest|cachepickup)[01]")) character=i==mode.charAt(mode.length()-1)-'0'?"ROGUE":"MAGE";
@@ -661,7 +661,16 @@ public final class RestartClient {
                     handle=view.belongings.stream().filter(item->view.source.rows.getOrDefault("forge"+item.id,"").startsWith(index)).findFirst().get().id;
                 }
                 String pair = null;
-                if (verb.equals("BREW_CURSE")) {
+                if (verb.equals("BREW_ALCHEMIZE")) {
+                    long stone=view.belongings.stream().filter(it -> view.source.rows.containsKey("alstone"+it.id)).findFirst().orElseThrow().id;
+                    long seed=view.belongings.stream().filter(it -> view.source.rows.containsKey("alseed"+it.id)).findFirst().orElseThrow().id;
+                    pair=seat==0 ? seed+"_"+stone : stone+"_"+seed;
+                } else if (verb.equals("BREW_ELEMENTAL")) {
+                    handle=view.belongings.stream().filter(it -> view.source.rows.containsKey("embercost"+it.id)).findFirst().orElseThrow().id;
+                } else if (verb.matches("(CASH|ENERGY)_(ALL|ONE)|CALL_ELEMENTAL")) {
+                    String action=verb.equals("CALL_ELEMENTAL") ? verb : "ALCHEMIZE";
+                    handle=view.belongings.stream().filter(it -> view.actions(it).contains(action)).findFirst().orElseThrow().id;
+                } else if (verb.equals("BREW_CURSE")) {
                     long shard=view.belongings.stream().filter(it -> view.source.rows.containsKey("curseshard"+it.id)).findFirst().orElseThrow().id;
                     long page=view.belongings.stream().filter(it -> view.source.rows.containsKey("cursepage"+it.id)).findFirst().orElseThrow().id;
                     pair=shard+"_"+page;

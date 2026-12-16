@@ -90,7 +90,7 @@ public final class PublicDungeon {
                     if (appearance==null || !appearance.matches("(WARRIOR|MAGE|ROGUE|HUNTRESS|DUELIST|CLERIC),[0-6]"))
                         throw new IllegalArgumentException("Image appearance");
                 } else if (appearance!=null) throw new IllegalArgumentException("Unexpected image appearance");
-                if(!mob[1].matches("MirrorImage|PrismaticImage|GhostHero|Ward|Lotus|EarthGuardian|NinjaLog|AfterImage|LightAlly|ShadowAlly|HawkAlly|Rat|Albino|Snake|Gnoll|Sentry|Piranha|Ghost|FetidRat|Bee|Mimic|CrystalMimic|GoldenMimic|Sheep|Statue|ArmoredStatue|GnollExile|PhantomPiranha|Crab|HermitCrab|Swarm|Slime|CausticSlime|Thief|Bandit|GnollTrickster|GreatCrab|RatKing|Goo|Tengu|Brute|ArmoredBrute|RedShaman|BlueShaman|PurpleShaman|Spinner|Blacksmith|DM200|DM201|DM300|Pylon|Succubus|DemonSpawner|YogDzewa|BurningFist|SoiledFist|RottingFist|RustedFist|BrightFist|DarkFist|Larva|YogRipper|RipperDemon|Eye|Scorpio|Acidic|VaultShaman|VaultFire|VaultFrost|VaultBossElemental|VaultDM100|VaultDM200|VaultGhoul|VaultGolem|VaultLaser|VaultMirror|VaultSentry|VaultSkeleton|VaultTokenDoor|DwarfKing|DKGhoul|DKMonk|DKWarlock|DKGolem|Monk|Golem|Imp|FireElemental|ShockElemental|Ghoul|Warlock|FrostElemental|GnollGeomancer|GnollSapper|GnollGuard|CrystalSpire|CrystalWisp|CrystalGuardian|Skeleton|Necromancer|NecroSkeleton|SpectralNecromancer|Bat|DM100|Guard|Shopkeeper|RotHeart|RotLasher|Wandmaker|DustWraith|Wraith|TormentedSpirit|NewbornFireElemental")) throw new IllegalArgumentException("Monster");
+                if(!mob[1].matches("MirrorImage|PrismaticImage|GhostHero|Ward|Lotus|EarthGuardian|NinjaLog|AfterImage|LightAlly|ShadowAlly|HawkAlly|Rat|Albino|Snake|Gnoll|Sentry|Piranha|Ghost|FetidRat|Bee|Mimic|CrystalMimic|GoldenMimic|Sheep|Statue|ArmoredStatue|GnollExile|PhantomPiranha|Crab|HermitCrab|Swarm|Slime|CausticSlime|Thief|Bandit|GnollTrickster|GreatCrab|RatKing|Goo|Tengu|Brute|ArmoredBrute|RedShaman|BlueShaman|PurpleShaman|Spinner|Blacksmith|DM200|DM201|DM300|Pylon|Succubus|DemonSpawner|YogDzewa|BurningFist|SoiledFist|RottingFist|RustedFist|BrightFist|DarkFist|Larva|YogRipper|RipperDemon|Eye|Scorpio|Acidic|VaultShaman|VaultFire|VaultFrost|VaultBossElemental|VaultDM100|VaultDM200|VaultGhoul|VaultGolem|VaultLaser|VaultMirror|VaultSentry|VaultSkeleton|VaultTokenDoor|DwarfKing|DKGhoul|DKMonk|DKWarlock|DKGolem|Monk|Golem|Imp|FireElemental|ShockElemental|Ghoul|Warlock|FrostElemental|GnollGeomancer|GnollSapper|GnollGuard|CrystalSpire|CrystalWisp|CrystalGuardian|Skeleton|Necromancer|NecroSkeleton|SpectralNecromancer|Bat|DM100|Guard|Shopkeeper|RotHeart|RotLasher|Wandmaker|DustWraith|Wraith|TormentedSpirit|AllyNewBornElemental|NewbornFireElemental")) throw new IllegalArgumentException("Monster");
                 enemies.put(number(mob[0],0,65535),mob[1]); break;
             case 'b': effects.add(number(value.split(",")[0],0,255)); break;
             case 't': number(value,0,63); break;
@@ -123,7 +123,7 @@ public final class PublicDungeon {
             case "LULLABY_SCROLL": return "READ_LULLABY";
             case "RECHARGING_SCROLL": return "READ_RECHARGING";
             case "THROW_STONE": case "SLEEP_STONE": case "MISSILE": case "SPIKE": case "DART": case "KNIFE": case "STONE": return "THROW";
-            case "PHASE_SHIFT": case "GRAB": case "RECYCLE": case "CURSE_INFUSE": case "INFUSE": case "ENCHANT_BOW": case "UPGRADE": case "IDENTIFY": return item.kind;
+            case "PHASE_SHIFT": case "GRAB": case "RECYCLE": case "ALCHEMIZE": case "CALL_ELEMENTAL": case "CURSE_INFUSE": case "INFUSE": case "ENCHANT_BOW": case "UPGRADE": case "IDENTIFY": return item.kind;
             case "BOW": return "SHOOT";
             case "UNIDENTIFIED_WAND": case "WAND": return "ZAP";
             case "SANDALS": return item.slot.equals("BAG") ? "EQUIP" : "FEED_SEED";
@@ -203,6 +203,7 @@ public final class PublicDungeon {
         if (source.rows.containsKey("ability"+item.id)) verbs.add("ARMOR_ABILITY");
         if(item.slot.equals("BAG")) {
             if (source.rows.containsKey("crown"+item.id)) verbs.add("USE_CROWN");
+            if (item.kind.equals("ALCHEMIZE") || source.rows.containsKey("call"+item.id)) verbs.add(item.kind);
             if(item.kind.equals("PHASE_SHIFT") || item.kind.equals("GRAB") || item.kind.equals("RECYCLE") || item.kind.equals("CURSE_INFUSE") || item.kind.equals("INFUSE") || item.kind.equals("DETECT_MAGIC") || item.kind.equals("GUESS_ITEM") || item.kind.equals("AUGMENT_GEAR") || item.kind.equals("ENCHANT_BOW") || item.kind.equals("UPGRADE") || item.kind.equals("IDENTIFY")) verbs.add(item.kind);
             if(item.kind.equals("READ_SCROLL")) verbs.add("READ_SCROLL");
             if(item.kind.equals("LULLABY_SCROLL")) verbs.add("READ_LULLABY");

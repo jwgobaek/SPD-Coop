@@ -145,6 +145,11 @@ public final class ExperienceProgress {
             PublicDungeon[] lastObservation=new PublicDungeon[2];
             String result="budget";
             boolean defensivePair=Boolean.getBoolean("trial.defensivePair");
+            String third=System.getProperty("trial.thirdRally","off");
+            boolean tracePolicy=Boolean.getBoolean("trial.mealTrace");
+            if(tracePolicy) System.out.printf("POLICY third=%s face=%b cover=%b screen=%b ambush=%b%n",
+                    third,Boolean.getBoolean("trial.faceGoo"),Boolean.getBoolean("trial.coverGoo"),
+                    Boolean.getBoolean("trial.screenWounded"),Boolean.getBoolean("trial.ambushGoo"));
             int highestArrival=Dungeon.depth;
             for (int n=0;n<budget;++n) {
                 if (game.activeSeat()<0) {result=game.defeated()?"defeat":"stopped"; break;}
@@ -169,6 +174,7 @@ public final class ExperienceProgress {
                     guides[1]=new VaultPublicRoute.Guide();
                 }
                 VaultPublicRoute.Input input=guides[seat].choose(v);
+                var baseChoice=input;
                 if (defensivePair && seat==1) input=guides[seat].followVisiblePartner(v,input);
                 boolean keepRecovery = input.action.equals("REVIVE") || input.action.equals("DRINK") || input.action.equals("EAT")
                         || input.action.equals("MOVE") && guides[seat].isolatedAndOutnumbered(v);
@@ -228,6 +234,7 @@ public final class ExperienceProgress {
                 input=guides[seat].selectSwarmOpponent(v,input);
                 input=guides[seat].approachBossTogether(v,seat,input);
                 input=guides[seat].respondToVisibleGoo(v,input);
+                var faceChoice=input;
                 input=guides[seat].supportPrisonPartner(v,input);
                 input=guides[seat].avoidSkeletonExplosion(v,input);
                 input=guides[seat].retreatUnderCloak(v,input);
@@ -242,6 +249,8 @@ public final class ExperienceProgress {
                 if (Boolean.getBoolean("trial.avoidIsolatedSwarm")) input=guides[seat].avoidIsolatedSwarm(v,input);
                 if (Boolean.getBoolean("trial.withdrawSwarm")) input=guides[seat].withdrawFromSwarm(v,input);
                 if (Boolean.getBoolean("trial.withdrawInvisible")) input=guides[seat].withdrawWhileInvisible(v,input);
+                var beforeChoice=input;
+                if (tracePolicy || !third.equals("off")) input=guides[seat].thirdRally(v,input,third);
                 String rally=System.getProperty("trial.sewerRally");
                 if (rally!=null) {
                     VaultPublicRoute.Input beforeRally=input;
@@ -250,6 +259,7 @@ public final class ExperienceProgress {
                     if (beforeRally!=input) System.out.printf("RALLY n=%d seat=%d pos=%d ally=%d original=%s/%d chosen=%s/%d%n",
                             n,seat,v.pos,v.ally,beforeRally.action,beforeRally.cell,input.action,input.cell);
                 }
+                var proposed=input;
                 if (Boolean.getBoolean("trial.entranceRally")) input=guides[seat].rallyAtEntrance(v,input);
                 if (Boolean.getBoolean("trial.guardPartner")) input=guides[seat].guardVisiblePartner(v,input);
                 if (Boolean.getBoolean("trial.followPastShop")) input=guides[seat].followPastShop(v,input);
@@ -266,8 +276,10 @@ public final class ExperienceProgress {
                     if (input!=original) System.out.printf("ESCORT n=%d seat=%d pos=%d ally=%d exit=%d from=%s/%d to=%s/%d%n",
                             n,seat,v.pos,v.ally,guides[seat].knownExit,original.action,original.cell,input.action,input.cell);
                 }
+                var covered=input;
                 if (Boolean.getBoolean("trial.coverGoo") && v.depth==5 && v.offered) {
                     input=coverGoo(v,combat,input,seat,declined);
+                    covered=input;
                     if (Boolean.getBoolean("trial.ambushGoo")) input=guides[seat].ambushGoo(v,input);
                     if (Boolean.getBoolean("trial.traceRecovery")) {
                         PublicDungeon self=v;
@@ -278,6 +290,7 @@ public final class ExperienceProgress {
                                 v.buffs.contains(com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator.STARVATION),v.shield);
                     }
                 }
+                if (Boolean.getBoolean("trial.pincer")) input=guides[seat].pincer(v,input);
                 if (Boolean.getBoolean("trial.adjacentExit") && input.action.equals("MOVE")
                         && (VaultPublicRoute.Guide.downstairs(v.terrain(input.cell)) || v.terrain(input.cell)==com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.ENTRANCE))
                     input = new VaultPublicRoute.Input("WAIT",0,0);
@@ -294,7 +307,7 @@ public final class ExperienceProgress {
                     VaultPublicRoute.Meals m=new VaultPublicRoute.Meals(v);
                     System.out.printf("MEAL n=%d d=%d seat=%d pos=%d hp=%d/%d ally=%d missing=%d hungry=%b starving=%b units=%d sprites=%s horn=%d eatHorn=%b snack=%b defer=%b restHungry=%b danger=%b stair=%d exit=%d action=%s/%d/%d%n",
                             n,v.depth,seat,v.pos,v.hp,v.maxHp,v.ally,guides[seat].missingTurns,m.hungry,m.starving,m.units,m.food,
-                            m.horn,m.hornMeal,m.snack,m.defer("FOOD"),m.hungryForRest(),!v.monsters.isEmpty(),v.stair,guides[seat].knownExit,input.action,input.cell,input.item);
+                            m.horn,m.hornMeal,m.snack,m.defer("FOOD"),m.hungryForRest(),!VaultPublicRoute.Guide.calm(v),v.stair,guides[seat].knownExit,input.action,input.cell,input.item);
                 }
                 if (Boolean.getBoolean("trial.traceRecovery") && (v.hp<=v.maxHp/2 || v.depth>=2)) {
                     PublicDungeon observed=v;
@@ -317,6 +330,10 @@ public final class ExperienceProgress {
                     }
                 }
                 String status=send(room,v,seat,game.player(seat),++seq[seat],input);
+                if(tracePolicy) System.out.printf("DECISION n=%d d=%d seat=%d goal=%d dist=%d missing=%d direct=%b exit=%b offered=%b danger=%b base=%s face=%s before=%s rally=%s cover=%s final=%s result=%s fourth=%d delay=%d%n",
+                        n,v.depth,seat,guides[seat].lastAlly,guides[seat].rallyDistance,guides[seat].missingTurns,
+                        v.ally>=0,guides[seat].knownExit>=0 || v.stair>=0,v.offered,!VaultPublicRoute.Guide.calm(v),
+                        baseChoice,faceChoice,beforeChoice,proposed,covered,input,status,guides[seat].fourthEligible,guides[seat].rallyDecisions);
                 if (input.action.equals("BUY")) {
                     if (status.equals("APPLIED")) guides[seat].boughtSupply(v, input.cell);
                     var after = view(clients[seat],room,seat);
@@ -391,9 +408,9 @@ public final class ExperienceProgress {
         }
     }
 
-    private static java.util.List<Integer> visibleAttackTargets(PublicDungeon view) {
+    static java.util.List<Integer> visibleAttackTargets(PublicDungeon view) {
         var targets = new java.util.ArrayList<>(view.monsters.keySet());
-        targets.removeIf(cell -> !view.visible(cell) || !VaultPublicRoute.Guide.hostile(view.monsters.get(cell)));
+        targets.removeIf(cell -> !view.visible(cell) || !VaultPublicRoute.Guide.enemy(view,cell));
         targets.sort(java.util.Comparator.comparingInt((Integer cell) -> Math.max(
                 Math.abs(view.pos % view.width - cell % view.width), Math.abs(view.pos / view.width - cell / view.width)))
                 .thenComparingInt(Integer::intValue));

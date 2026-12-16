@@ -472,6 +472,20 @@ public abstract class Elemental extends Mob {
 	//not a miniboss, no ranged attack, otherwise a newborn elemental
 	public static class AllyNewBornElemental extends NewbornFireElemental {
 
+		private int caster;
+		public void bind(Hero owner) { caster = owner.id(); }
+		public boolean belongsTo(Hero owner) { return summonedALly && caster > 0 && owner.id() == caster; }
+
+		@Override public void storeInBundle(Bundle bundle) {
+			super.storeInBundle(bundle);
+			if (caster > 0) bundle.put("coop_element_owner", caster);
+		}
+
+		@Override public void restoreFromBundle(Bundle bundle) {
+			super.restoreFromBundle(bundle);
+			caster = bundle.getInt("coop_element_owner");
+		}
+
 		{
 			rangedCooldown = Integer.MAX_VALUE;
 

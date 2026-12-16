@@ -80,7 +80,7 @@ public final class MealDecisionChecks {
                 assertEquals("WAIT",new VaultPublicRoute.Guide().choose(fed).action);
             }
             // A nearby summon occupies its square but is not an attack target.
-            for (String ally : new String[]{"Ward","EarthGuardian","Lotus"}) {
+            for (String ally : new String[]{"Ward","EarthGuardian","Lotus","LightAlly","ShadowAlly","HawkAlly","AfterImage","NinjaLog"}) {
                 var rows=new TreeMap<>(view(seat,20,-1,0,false,false,false,false).source.rows);
                 rows.put("m1","41,"+ally+",5,8");
                 rows.put("m2","31,Rat,5,8");
@@ -89,7 +89,36 @@ public final class MealDecisionChecks {
                 assertFalse(VaultPublicRoute.Guide.hostile(ally));
                 assertEquals("ATTACK",choice.action);
                 assertEquals(31,choice.cell);
+                for (int friend:new int[]{31,41}) {
+                    int enemy=72-friend;
+                    for (boolean starving:new boolean[]{false,true}) {
+                        var own=new TreeMap<>(view(seat,14,starving?BuffIndicator.STARVATION:-1,1,false,false,false,false).source.rows);
+                        own.put("m1",friend+","+ally+",5,8");
+                        var one=new PublicDungeon(new StateImage(new UUID(1,1),seat,6,own));
+                        var guide=new VaultPublicRoute.Guide();
+                        assertTrue(one.monsters.containsKey(friend));
+                        assertTrue(VaultPublicRoute.Guide.calm(one));
+                        assertTrue(guide.dangerDistance(one,one.pos)>1);
+                        assertTrue(ExperienceProgress.visibleAttackTargets(one).isEmpty());
+                        assertEquals(starving?"EAT":"WAIT",guide.choose(one).action);
+                        own.put("m2",enemy+",Rat,5,8");
+                        var both=new PublicDungeon(new StateImage(new UUID(1,1),seat,7,own));
+                        assertEquals(List.of(enemy),ExperienceProgress.visibleAttackTargets(both));
+                        assertEquals(1,guide.dangerDistance(both,both.pos));
+                        var next=guide.choose(both);
+                        if(!starving) assertEquals("ATTACK",next.action);
+                        if(next.action.equals("ATTACK")) assertEquals(enemy,next.cell);
+                        if(next.action.equals("MOVE")) assertNotEquals(friend,next.cell);
+                    }
+                }
+                System.out.println("PASS paired targets "+ally+" seat="+seat);
             }
+            var twins=new TreeMap<>(view(seat,20,-1,0,false,false,false,false).source.rows);
+            twins.put("m1","31,NewbornFireElemental,5,8");
+            twins.put("friendly31","1");
+            twins.put("m2","41,NewbornFireElemental,5,8");
+            assertEquals(List.of(41),ExperienceProgress.visibleAttackTargets(
+                    new PublicDungeon(new StateImage(new UUID(1,1),seat,7,twins))));
             var mixed=new VaultPublicRoute.Meals(view(seat,14,hungry,0,true,false,false,false));
             assertEquals(3,mixed.units);
             assertEquals(2,mixed.food.size());

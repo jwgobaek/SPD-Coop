@@ -85,6 +85,8 @@ public class SealArtsTest extends HeadlessDungeon {
         switch(stagedBody()) {
             case FLOW: return new Flow();
             case OBFUSCATION: return new Obfuscation();
+            case ENTANGLEMENT: return new com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Entanglement();
+            case THORNS: return new com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Thorns();
             case VISCOSITY: return new com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Viscosity();
             case CAMOUFLAGE: return new com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Camouflage();
             case ANTIMAGIC: return new AntiMagic();

@@ -307,6 +307,10 @@ public final class CoopController {
         return submitAction(offered, verb, cell, Long.toString(item));
     }
 
+    public boolean brewAlchemize(StateImage offered, int cell, long first, long second) {
+        return submitAction(offered, "BREW_ALCHEMIZE", cell, first+"_"+second);
+    }
+
     public boolean brewCurse(StateImage offered, int cell, long shard, long page) {
         return submitAction(offered, "BREW_CURSE", cell, shard+"_"+page);
     }

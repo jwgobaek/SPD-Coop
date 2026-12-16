@@ -21,6 +21,7 @@ meal.add_argument('--save-last-meal', action='store_true', help='Historical cont
 meal.add_argument('--split-meal', action='store_true', help='Defer EAT only, still count the old EAT entries.')
 meal.add_argument('--count-meals', action='store_true', help='Reserve a single edible FOOD unit independently of horn charge.')
 parser.add_argument('--meal-trace', action='store_true')
+parser.add_argument('--third-rally', choices=('off','trail','recall','pair'),default='off')
 parser.add_argument('--delay-rally', action='store_true', help='Start the fourth-floor rally after eight local decisions.')
 parser.add_argument('--campaign-guide', action='store_true', help='Preserve food and close on visible partners near known exits')
 parser.add_argument('--stair-strategy', choices=('scout', 'wait', 'meet'),
@@ -39,6 +40,9 @@ parser.add_argument('--ambush-goo', action='store_true', help='Cloak for adjacen
 parser.add_argument('--cover-goo', action='store_true', help='Keep a wounded cleric behind a visible partner and preserve direct ranged casts against Goo.')
 parser.add_argument('--camp-goo', action='store_true', help='Spend up to 60 safe turns per seat recovering together before the sewer boss.')
 parser.add_argument('--lure-goo', action='store_true', help='Draw visible Goo off healing water before returning to melee.')
+parser.add_argument('--pincer',action='store_true',help='Keep contact with visible Goo and keep both routes out of the charge open.')
+parser.add_argument('--turn-wide',action='store_true',help='When retreating from a charge prefer a wide flank over the shortest line.')
+parser.add_argument('--counter',action='store_true',help='Use a last melee opportunity instead of walking into a charged blast.')
 parser.add_argument('--face-goo', action='store_true', help='Close on visible Goo for a melee attack and withdraw from its public charge warning.')
 parser.add_argument('--screen-wounded', action='store_true', help='Withdraw a wounded hero behind a directly visible living partner during the Goo fight.')
 parser.add_argument('--approach-goo-together', action='store_true', help='Stay close to a directly visible partner while approaching the sewer boss.')
@@ -95,7 +99,7 @@ with TemporaryDirectory() as tmp:
     verify=root/'scripts/verification'
     subprocess.run([java_bin/'javac','-cp',args.core_test_classpath,'-d',tmp,source,
                     verify/'VaultPublicRoute.java',verify/'ExperienceProgress.java'],check=True)
-    guide_options = []
+    guide_options = ['-Dtrial.thirdRally='+args.third_rally]
     if args.record_inputs:
         guide_options.append('-Dtrial.recordInputs='+str(args.record_inputs.resolve()))
     if args.replay_inputs:
@@ -212,6 +216,8 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.approachTogether=true')
     if args.focus_swarm:
         guide_options.append('-Dtrial.focusSwarm=true')
+    for arg, prop in ((args.pincer,'pincer'), (args.turn_wide,'wide'), (args.counter,'counter')):
+        if arg: guide_options.append('-Dtrial.'+prop+'=true')
     if args.face_goo or args.lure_goo or args.camp_goo or args.wash_ooze or args.screen_wounded:
         guide_options.append('-Dtrial.faceGoo=true')
     if args.hold_known_exit:

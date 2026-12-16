@@ -134,7 +134,7 @@ public class CoopScene extends PixelScene {
                         || item.sprite==ItemSpriteSheet.WAR_HAMMER || item.sprite==ItemSpriteSheet.SPEAR
                         || item.sprite==ItemSpriteSheet.GLAIVE || item.sprite==ItemSpriteSheet.DIRK || item.sprite==ItemSpriteSheet.SICKLE
                         || item.sprite==ItemSpriteSheet.DAGGER || item.sprite==ItemSpriteSheet.ASSASSINS_BLADE || item.sprite==ItemSpriteSheet.WAR_SCYTHE
-                        || item.sprite==ItemSpriteSheet.RAPIER || item.sprite==ItemSpriteSheet.WORN_SHORTSWORD
+                        || item.sprite==ItemSpriteSheet.KATANA || item.sprite==ItemSpriteSheet.RAPIER || item.sprite==ItemSpriteSheet.WORN_SHORTSWORD
                         || item.sprite==ItemSpriteSheet.SHORTSWORD || item.sprite==ItemSpriteSheet.SWORD
                         || item.sprite==ItemSpriteSheet.LONGSWORD || item.sprite==ItemSpriteSheet.GREATSWORD) {
                     targetView=view; targetMove=action; targetStaff=item; renderFrame();
@@ -193,6 +193,9 @@ public class CoopScene extends PixelScene {
                 break;
             case "AUGMENT_GEAR":
                 chooseAugment(view,item);
+                break;
+            case "ALCHEMIZE":
+                selectConversion(view,item);
                 break;
             case "RECYCLE": case "CURSE_INFUSE": case "INFUSE": case "ENCHANT_BOW": case "UPGRADE": case "IDENTIFY":
                 add(WndSeatInventory.chooseEquipment(view,controller,item));
@@ -446,10 +449,45 @@ public class CoopScene extends PixelScene {
         if ("SCROLL_AIM".equals(targetMove) && targetView != null) submitEnchant(targetView,"SCROLL_CANCEL",0,0);
         targetView=null; targetStaff=null; targetMove=null; renderFrame();
     }
+    private void selectConversion(PublicDungeon view, PublicDungeon.Loot spell) {
+        add(WndSeatInventory.select(view,controller,new WndSeatInventory.Selection() {
+            public boolean accepts(PublicDungeon.Loot item) {
+                return view.source.rows.containsKey("convert"+item.id);
+            }
+            public void select(PublicDungeon.Loot item) {
+                if (!accepts(item) || controller.frame().image!=view.source) return;
+                String[] quote=view.source.rows.get("convert"+item.id).split(",");
+                java.util.List<String> verbs=new java.util.ArrayList<>(), labels=new java.util.ArrayList<>();
+                for (int i=1; i<=2; i++) {
+                    int total=Integer.parseInt(quote[i]);
+                    if (total<=0) continue;
+                    String verb=i==1 ? "CASH" : "ENERGY";
+                    if (item.quantity>1 && total>=item.quantity) {
+                        verbs.add(verb+"_ONE");
+                        labels.add(Messages.get(CoopScene.class,i==1?"cash_one":"energy_one",total/item.quantity));
+                    }
+                    verbs.add(verb+"_ALL");
+                    labels.add(Messages.get(CoopScene.class,i==1?"cash_all":"energy_all",total));
+                }
+                labels.add(Messages.get(AlchemyScene.class,"cancel"));
+                CoopScene.this.add(new WndOptions(new com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite(item.sprite),
+                        Messages.titleCase(Messages.get("items.spells.alchemize.name")),
+                        Messages.get("items.spells.alchemize.prompt")+" ×"+item.quantity,labels.toArray(new String[0])) {
+                    @Override protected void onSelect(int index) {
+                        if (index>=0 && index<verbs.size() && controller.frame().image==view.source)
+                            controller.act(view.source,verbs.get(index),Integer.parseInt(quote[0]),spell.id);
+                    }
+                });
+            }
+        }));
+    }
+
     private void chooseReagent(PublicDungeon view,int cell,PublicDungeon.Loot base) {
         boolean curse=view.source.rows.containsKey("curseshard"+base.id);
-        String prefix=curse ? "cursepage" : "enhance";
-        int count=curse ? com.shatteredpixel.shatteredpixeldungeon.items.spells.CurseInfusion.Recipe.OUT_QUANTITY : 1;
+        boolean seed=view.source.rows.containsKey("alseed"+base.id);
+        boolean alchemize=seed || view.source.rows.containsKey("alstone"+base.id);
+        String prefix=alchemize ? (seed ? "alstone" : "alseed") : curse ? "cursepage" : "enhance";
+        int count=alchemize ? com.shatteredpixel.shatteredpixeldungeon.items.spells.Alchemize.Recipe.OUT_QUANTITY : curse ? com.shatteredpixel.shatteredpixeldungeon.items.spells.CurseInfusion.Recipe.OUT_QUANTITY : 1;
         add(WndSeatInventory.select(view,controller,new WndSeatInventory.Selection() {
             public boolean accepts(PublicDungeon.Loot item) {
                 return view.source.rows.containsKey(prefix+item.id);
@@ -464,7 +502,8 @@ public class CoopScene extends PixelScene {
                         Messages.get(AlchemyScene.class,"craft"),Messages.get(AlchemyScene.class,"cancel")) {
                     @Override protected void onSelect(int index) {
                         if (index!=0 || controller.frame().image!=view.source) return;
-                        if (curse) controller.brewCurse(view.source,cell,base.id,reagent.id);
+                        if (alchemize) controller.brewAlchemize(view.source,cell,base.id,reagent.id);
+                        else if (curse) controller.brewCurse(view.source,cell,base.id,reagent.id);
                         else controller.brewBomb(view.source,cell,base.id,reagent.id);
                     }
                 });
@@ -475,13 +514,32 @@ public class CoopScene extends PixelScene {
     private void openCauldron(PublicDungeon view, int cell) {
         add(WndSeatInventory.select(view, controller, new WndSeatInventory.Selection() {
             public boolean accepts(PublicDungeon.Loot item) {
-                return view.source.rows.containsKey("curseshard"+item.id) && view.source.rows.keySet().stream().anyMatch(k->k.startsWith("cursepage"))
+                return view.source.rows.containsKey("embercost"+item.id)
+                        || view.source.rows.containsKey("alstone"+item.id) && view.source.rows.keySet().stream().anyMatch(k->k.startsWith("alseed"))
+                        || view.source.rows.containsKey("curseshard"+item.id) && view.source.rows.keySet().stream().anyMatch(k->k.startsWith("cursepage"))
                         || view.source.rows.containsKey("grabcost"+item.id) || view.source.rows.containsKey("basebomb"+item.id) && view.source.rows.keySet().stream().anyMatch(k->k.startsWith("enhance"))
                         || view.source.rows.containsKey("brew" + item.id) || view.source.rows.containsKey("brewseed" + item.id)
                         || view.source.rows.containsKey("exoticrecipe" + item.id);
             }
             public void select(PublicDungeon.Loot item) {
                 if (controller.frame().image != view.source || !accepts(item)) return;
+                if (view.source.rows.containsKey("alstone"+item.id)) {
+                    chooseReagent(view,cell,item);
+                    return;
+                }
+                if (view.source.rows.containsKey("embercost"+item.id)) {
+                    String label=Messages.titleCase(Messages.get("items.spells.summonelemental.name"))+" ×6";
+                    String price=Messages.get(AlchemyScene.class,"energy")+" "+view.source.rows.get("embercost"+item.id);
+                    CoopScene.this.add(new WndOptions(new com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSprite(
+                            com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.SUMMON_ELE),
+                            Messages.get(AlchemyScene.class,"title"),label+"\n"+price,
+                            Messages.get(AlchemyScene.class,"craft"),Messages.get(AlchemyScene.class,"cancel")) {
+                        @Override protected void onSelect(int index) {
+                            if (index==0 && controller.frame().image==view.source) controller.act(view.source,"BREW_ELEMENTAL",cell,item.id);
+                        }
+                    });
+                    return;
+                }
                 if (view.source.rows.containsKey("grabcost"+item.id)) {
                     String label=Messages.titleCase(Messages.get("items.spells.telekineticgrab.name"))+" ×8";
                     String price=Messages.get(AlchemyScene.class,"energy")+" "+view.source.rows.get("grabcost"+item.id);

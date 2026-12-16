@@ -362,7 +362,7 @@ final class CoopBoard extends Group {
                     case "RotLasher": sprite=new RotLasherSprite();break;
                     case "DustWraith": case "Wraith": sprite=new WraithSprite();break;
                     case "TormentedSpirit": sprite=new TormentedSpiritSprite();break;
-                    case "NewbornFireElemental": sprite=new ElementalSprite.NewbornFire();break;
+                    case "AllyNewBornElemental": case "NewbornFireElemental": sprite=new ElementalSprite.NewbornFire();break;
                     case "Shopkeeper": sprite=new ShopkeeperSprite();break;
                     case "RatKing": sprite=new RatKingSprite();break;
                     case "GnollTrickster": sprite=new GnollTricksterSprite();break;

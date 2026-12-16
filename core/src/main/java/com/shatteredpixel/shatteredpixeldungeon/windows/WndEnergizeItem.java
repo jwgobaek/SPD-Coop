@@ -162,13 +162,17 @@ public class WndEnergizeItem extends WndInfoItem {
 
 		} else {
 
-			//energizing items doesn't spend time
-			hero.spend(-hero.cooldown());
-			new EnergyCrystal(item.energyVal()).doPickUp(hero);
-			item.identify();
+			energizeDetached(hero, item);
 			GLog.h("You energized: " + item.name());
 
 		}
+	}
+
+	// Caller validates and detaches the selected units from this hero only.
+	public static void energizeDetached(Hero hero, Item item) {
+		hero.spend(-hero.cooldown());
+		new EnergyCrystal(item.energyVal()).doPickUp(hero);
+		item.identify();
 	}
 
 	public static WndBag openItemSelector(){

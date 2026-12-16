@@ -23,11 +23,12 @@ package com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 
-public class Katana extends MeleeWeapon {
+public class Katana extends MeleeWeapon implements MeleeWeapon.TargetedAbility {
 
 	{
 		image = ItemSpriteSheet.KATANA;
@@ -58,6 +59,13 @@ public class Katana extends MeleeWeapon {
 		//+(8+2*lvl) damage, roughly +67% damage
 		int dmgBoost = augment.damageFactor(8 + Math.round(2f*buffedLvl()));
 		Rapier.lungeAbility(hero, target, 1, dmgBoost, this);
+	}
+
+	@Override
+	public boolean useTargetedAbility(Hero hero, Integer target) {
+		if (target == null || !Dungeon.coop.knowledge(hero).visible(target)) return false;
+		int boost = augment.damageFactor(8 + Math.round(2f*buffedLvlFor(hero)));
+		return Rapier.lungeAbility(hero, target, 1, boost, this);
 	}
 
 	@Override

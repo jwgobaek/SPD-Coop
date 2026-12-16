@@ -89,12 +89,26 @@ public class SummonElemental extends Spell {
 
 	@Override
 	protected void onCast(Hero hero) {
+		castFor(hero, false);
+	}
+
+	public boolean useFor(Hero hero) {
+		if (Dungeon.coop == null || !Dungeon.coop.elementalTrial() || quantity() < 1
+				|| summonClass != Elemental.AllyNewBornElemental.class
+				|| hero.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune.class) != null) return false;
+		return castFor(hero, true);
+	}
+
+	private boolean castFor(Hero hero, boolean coop) {
 
 		ArrayList<Integer> spawnPoints = new ArrayList<>();
 
 		for (int i = 0; i < PathFinder.NEIGHBOURS8.length; i++) {
 			int p = hero.pos + PathFinder.NEIGHBOURS8[i];
 			if (Actor.findChar( p ) == null && Dungeon.level.passable[p]) {
+				// Reject the whole action before RNG if any possible landing is unsafe.
+				if (coop && (!com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(p)
+						|| Dungeon.level.traps.get(p) != null || Dungeon.level.plants.get(p) != null)) return false;
 				spawnPoints.add( p );
 			}
 		}
@@ -103,33 +117,37 @@ public class SummonElemental extends Spell {
 
 			for (Char ch : Actor.chars()){
 				if (ch instanceof Elemental && ch.buff(InvisAlly.class) != null){
+					if (coop && (!(ch instanceof Elemental.AllyNewBornElemental)
+							|| !((Elemental.AllyNewBornElemental) ch).belongsTo(hero))) continue;
 					ScrollOfTeleportation.appear( ch, Random.element(spawnPoints) );
 					((Elemental) ch).state = ((Elemental) ch).HUNTING;
-					curUser.spendAndNext(Actor.TICK);
-					return;
+					hero.spendAndNext(Actor.TICK);
+					return true;
 				}
 			}
 
 			Elemental elemental = Reflection.newInstance(summonClass);
+			if (coop) ((Elemental.AllyNewBornElemental)elemental).bind(hero);
 			GameScene.add( elemental );
 			Buff.affect(elemental, InvisAlly.class);
 			elemental.setSummonedALly();
 			elemental.HP = elemental.HT;
 			ScrollOfTeleportation.appear( elemental, Random.element(spawnPoints) );
-			Invisibility.dispel(curUser);
-			curUser.sprite.operate(curUser.pos);
-			curUser.spendAndNext(Actor.TICK);
+			Invisibility.dispel(hero);
+			if (!coop) hero.sprite.operate(hero.pos);
+			hero.spendAndNext(Actor.TICK);
 
-			detach(Dungeon.hero.belongings.backpack);
-			Catalog.countUse(getClass());
+			detach(hero.belongings.backpack);
+			if (!coop) Catalog.countUse(getClass());
 			if (Random.Float() < talentChance){
-				Talent.onScrollUsed(curUser, curUser.pos, talentFactor, getClass());
+				Talent.onScrollUsed(hero, hero.pos, talentFactor, getClass());
 			}
 
 		} else {
-			GLog.w(Messages.get(SpiritHawk.class, "no_space"));
+			if (!coop) GLog.w(Messages.get(SpiritHawk.class, "no_space"));
+			return false;
 		}
-
+		return true;
 	}
 
 	@Override

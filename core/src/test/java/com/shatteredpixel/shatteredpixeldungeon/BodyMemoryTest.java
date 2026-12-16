@@ -17,6 +17,10 @@ import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfMagicMissile;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Camouflage;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Viscosity;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Entanglement;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Thorns;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding;
+import com.shatteredpixel.shatteredpixeldungeon.plants.Earthroot;
 import org.junit.Test;
 import static com.shatteredpixel.shatteredpixeldungeon.CoopFloorsTest.step;
 import static com.shatteredpixel.shatteredpixeldungeon.CoopSession.Action.*;
@@ -31,6 +35,9 @@ public class BodyMemoryTest extends HeadlessDungeon {
 
     @Test public void camouflageConcealsOnlyTheTramplingReader() throws Exception { verify("CAMOUFLAGE"); }
     @Test public void viscosityDefersOnlyTheReadersDamage() throws Exception { verify("VISCOSITY"); }
+
+    @Test public void entanglementGrantsTheWearerRootArmor() throws Exception { verify("ENTANGLEMENT"); }
+    @Test public void thornsMakesTheHostileAttackerBleed() throws Exception { verify("THORNS"); }
 
     private void verify(String name) throws Exception {
         String old=System.setProperty("spd.selector.glyph",name);
@@ -71,7 +78,20 @@ public class BodyMemoryTest extends HeadlessDungeon {
                     assertEquals(actor,h.buff(BodyFormBuff.class).id());
                     assertTrue(SealArtsTest.published(g,"trinity",seat));
                     var peer=g.hero(1-seat);
-                    if (name.equals("CAMOUFLAGE")) {
+                    if (name.equals("ENTANGLEMENT") || name.equals("THORNS")) {
+                        var foe=new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat();
+                        boolean roots=name.equals("ENTANGLEMENT");
+                        assertTrue(h.glyphLevel(roots?Entanglement.class:Thorns.class)>=0);
+                        for(int i=0; i<100; i++) {
+                            h.belongings.armor().proc(foe,h,6);
+                            if (roots ? h.buff(Earthroot.Armor.class)!=null : foe.buff(Bleeding.class)!=null) break;
+                        }
+                        if (roots) assertNotNull(h.buff(Earthroot.Armor.class));
+                        else assertNotNull(foe.buff(Bleeding.class));
+                        assertNull(peer.buff(Earthroot.Armor.class));
+                        assertNull(peer.buff(Bleeding.class));
+                        assertEquals(-1,peer.glyphLevel(roots?Entanglement.class:Thorns.class));
+                    } else if (name.equals("CAMOUFLAGE")) {
                         assertTrue(h.glyphLevel(Camouflage.class)>=0);
                         assertNull(h.buff(Invisibility.class));
                         Level.set(h.pos,Terrain.HIGH_GRASS);
@@ -120,6 +140,8 @@ public class BodyMemoryTest extends HeadlessDungeon {
                     assertEquals(-1,h.glyphLevel(AntiMagic.class));
                     assertEquals(-1,h.glyphLevel(Camouflage.class));
                     assertEquals(-1,h.glyphLevel(Viscosity.class));
+                    assertEquals(-1,h.glyphLevel(Entanglement.class));
+                    assertEquals(-1,h.glyphLevel(Thorns.class));
                 }
             }
         } finally {

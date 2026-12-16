@@ -3,6 +3,8 @@ package com.shatteredpixel.shatteredpixeldungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.MagicalInfusion;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.CurseInfusion;
+import com.shatteredpixel.shatteredpixeldungeon.items.spells.Alchemize;
+import com.shatteredpixel.shatteredpixeldungeon.items.spells.SummonElemental;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.Recycle;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.TelekineticGrab;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.PhaseShift;
@@ -141,6 +143,61 @@ public final class CoopAlchemy {
     public static boolean cursePage(Item item) {
         return item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRemoveCurse
                 && item.isIdentified();
+    }
+
+    public static boolean alchemizeSeed(Item item) {
+        return isSeed(item) && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.plants.Rotberry.Seed);
+    }
+
+    static boolean brewAlchemize(CoopSession game,Hero hero,int cell,Item[] pair) {
+        return pair!=null && pair.length==2 && (alchemizeSeed(pair[0]) || alchemizeSeed(pair[1]))
+                && brewPair(game,hero,cell,pair,new Alchemize.Recipe());
+    }
+
+    public static boolean embers(Item item) {
+        return item instanceof com.shatteredpixel.shatteredpixeldungeon.items.quest.Embers;
+    }
+
+    static boolean brewElemental(CoopSession game,Hero hero,int cell,Item material) {
+        return embers(material) && craft(game,hero,cell,material,new SummonElemental.Recipe());
+    }
+
+    // A positive index in the same versioned belongings traversal as scroll selection.
+    // Restrict valuation to known loose consumables. No nested bag, gear or quest sales.
+    public static boolean convertible(Hero hero, Item item) {
+        return item!=null && item.quantity()>0 && !item.unique && item.isIdentified()
+                && (item instanceof Potion || item instanceof Scroll || item instanceof Runestone
+                    || alchemizeSeed(item) || item.getClass()==com.shatteredpixel.shatteredpixeldungeon.items.food.Food.class)
+                && hero.belongings.backpack.contains(item) && !item.isEquipped(hero);
+    }
+
+    public static boolean cash(Hero hero, Item item) {
+        return com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Shopkeeper.canSell(hero,item);
+    }
+
+    static boolean convert(CoopSession game,Hero hero,Item spell,int index,boolean energy,boolean all) {
+        if (!(spell instanceof Alchemize) || spell.quantity()<=0 || index<=0
+                || hero.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune.class)!=null
+                || game.ownership.owner(spell)!=game.playerOf(hero) || !hero.belongings.backpack.contains(spell)) return false;
+        Item target=null;
+        for (Item candidate:hero.belongings) if (--index==0) { target=candidate; break; }
+        if (!convertible(hero,target) || game.ownership.owner(target)!=game.playerOf(hero)) return false;
+        if (energy) {
+            if (target.energyVal()<=0 || !all && target.energyVal()<target.quantity()) return false;
+            Item units=all || target.quantity()==1 ? target.detachAll(hero.belongings.backpack)
+                    : target.detach(hero.belongings.backpack);
+            com.shatteredpixel.shatteredpixeldungeon.windows.WndEnergizeItem.energizeDetached(hero,units);
+        } else {
+            if (!cash(hero,target)) return false;
+            if (all || target.quantity()==1) {
+                if (!com.shatteredpixel.shatteredpixeldungeon.windows.WndTradeItem.sell(hero,target,null)) return false;
+            } else {
+                if (!CoopTrade.sellOne(target)) return false;
+                com.shatteredpixel.shatteredpixeldungeon.windows.WndTradeItem.sellOne(hero,target,null);
+            }
+        }
+        ((Alchemize)spell).consumeFor(hero);
+        return true;
     }
 
     static boolean brewCurse(CoopSession game,Hero hero,int cell,Item[] selected) {

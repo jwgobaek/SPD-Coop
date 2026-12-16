@@ -26,6 +26,7 @@ public class WeaponFamilyTest extends HeadlessDungeon {
 
     static MeleeWeapon weapon(String feature) {
         switch (feature.replace("prisonitem","").replaceAll("[01]$","")) {
+            case "katana": return new Katana();
             case "runic": return new RunicBlade();
             case "furyaxe": return new Greataxe();
             case "combogloves": return new Gloves();
@@ -91,6 +92,20 @@ public class WeaponFamilyTest extends HeadlessDungeon {
         }
     }
 
+    @Test public void katanaUsesNativeLungeFromTwoCells() throws Exception {
+        verifySkills(new String[]{"katana"});
+        for(int seat=0;seat<2;seat++) try (var g=open()) {
+            var input=stage(g,seat,"katana");
+            var h=g.hero(seat);
+            var original=h.pos;
+            var record=signature(g,seat);
+            assertFalse(step(g,WEAPON_ABILITY,h.pos+1,h.belongings.weapon));
+            assertEquals(record,signature(g,seat));
+            assertTrue(step(g,WEAPON_ABILITY,input.cell,h.belongings.weapon));
+            assertEquals(original+1,h.pos);
+        }
+    }
+
     private CoopSession open() {
         var game=CoopSession.open(572,11,HeroClass.DUELIST);
         game.join(22,HeroClass.DUELIST);
@@ -107,7 +122,7 @@ public class WeaponFamilyTest extends HeadlessDungeon {
         assertTrue(step(game,EQUIP,0,weapon));
         SewerBeeTest.offer(game,seat);
         if (weapon instanceof Greataxe) hero.HP=(hero.HT-1)/2;
-        rat.pos=hero.pos+(feature.contains("reach")?2:1);
+        rat.pos=hero.pos+(feature.contains("reach") || weapon instanceof Katana ?2:1);
         game.observe(seat);
         return new StagedInput(game,"WEAPON_ABILITY",feature.contains("stance")?hero.pos:rat.pos);
     }
@@ -123,7 +138,7 @@ public class WeaponFamilyTest extends HeadlessDungeon {
         }
         boolean reach=feature.contains("reach");
         var target=Actor.findChar(hero.pos+(reach?3:1));
-        return target instanceof Rat && target.HP<target.HT && (reach || feature.contains("runic") && hero.buff(RunicBlade.RunicSlashTracker.class)==null || feature.contains("furyaxe") || feature.contains("combo") || target.buff(Daze.class)!=null)
+        return target instanceof Rat && target.HP<target.HT && (reach || feature.contains("katana") && hero.belongings.weapon instanceof Katana || feature.contains("runic") && hero.buff(RunicBlade.RunicSlashTracker.class)==null || feature.contains("furyaxe") || feature.contains("combo") || target.buff(Daze.class)!=null)
                 && hero.belongings.weapon.getClass()==weapon(feature).getClass()
                 && game.ownership.owner(hero.belongings.weapon)==game.player(seat);
     }

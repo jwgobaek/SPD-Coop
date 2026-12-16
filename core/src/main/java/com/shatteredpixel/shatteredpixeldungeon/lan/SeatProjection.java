@@ -33,6 +33,8 @@ import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.UnstableSpellboo
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.MagicalInfusion;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.CurseInfusion;
+import com.shatteredpixel.shatteredpixeldungeon.items.spells.Alchemize;
+import com.shatteredpixel.shatteredpixeldungeon.items.spells.SummonElemental;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.Recycle;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.TelekineticGrab;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.PhaseShift;
@@ -407,6 +409,8 @@ final class SeatProjection {
                         if (ownVeiledImage) rows.put("imageveil"+mob.id(),"1");
                         rows.put("imageform"+mob.id(),caster.heroClass.name()+","+armor);
                     }
+                    if (mob.alignment==com.shatteredpixel.shatteredpixeldungeon.actors.Char.Alignment.ALLY)
+                        rows.put("friendly"+mob.pos,"1");
                     rows.put("m"+mob.id(),mob.pos+","+kind+","+mob.HP+","+mob.HT);
                     if (mob instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Eye && ((com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Eye)mob).beamCharged)
                         rows.put("charge"+mob.pos,"1");
@@ -558,6 +562,13 @@ final class SeatProjection {
                         if (type!=null) rows.put("tipseed"+ids.get(item),selection+","+type);
                     }
                     if (Recycle.selectable(hero,item)) rows.put("recycletarget"+ids.get(item), Integer.toString(selection));
+                    if (CoopAlchemy.convertible(hero,item)) {
+                        int value=CoopAlchemy.cash(hero,item) ? item.value() : 0;
+                        int energy=item.energyVal();
+                        if (value>0 || energy>0) rows.put("convert"+ids.get(item),selection+","+value+","+energy);
+                    }
+                    if (game.elementalTrial() && item instanceof SummonElemental)
+                        rows.put("call"+ids.get(item),"1");
                     if (CurseInfusion.supported(hero,item)) rows.put("cursegear"+ids.get(item), Integer.toString(selection));
                     if (MagicalInfusion.supported(item)) rows.put("infusegear"+ids.get(item), Integer.toString(selection));
                     if (item instanceof SkeletonKey && ((SkeletonKey)item).canInsert(hero))
@@ -610,6 +621,11 @@ final class SeatProjection {
                         rows.put("sandalsseed"+ids.get(item), Integer.toString(selection));
                     if (item == portable) rows.put("kitenergy"+ids.get(item), Integer.toString(portable.availableEnergy()));
                     if ((atCauldron || portable != null) && hero.belongings.backpack.contains(item)) {
+                        if (game.elementalTrial() && CoopAlchemy.embers(item))
+                            rows.put("embercost"+ids.get(item),Integer.toString(new SummonElemental.Recipe().cost(null)));
+                        if (CoopAlchemy.alchemizeSeed(item) || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.stones.Runestone)
+                            rows.put((CoopAlchemy.alchemizeSeed(item) ? "alseed" : "alstone")+ids.get(item),
+                                "items.spells.alchemize,"+new Alchemize().image()+","+new Alchemize.Recipe().cost(null));
                         if (CoopAlchemy.shard(item)) rows.put("curseshard"+ids.get(item),"1");
                         if (CoopAlchemy.cursePage(item)) rows.put("cursepage"+ids.get(item),
                                 "items.spells.curseinfusion,"+new CurseInfusion().image()+","+new CurseInfusion.Recipe().cost(null));
@@ -863,6 +879,8 @@ final class SeatProjection {
         if (!slot.startsWith("F") && item instanceof PhaseShift) kind="PHASE_SHIFT";
         if (!slot.startsWith("F") && item instanceof TelekineticGrab) kind="GRAB";
         if (!slot.startsWith("F") && item instanceof Recycle) kind="RECYCLE";
+        if (!slot.startsWith("F") && item instanceof Alchemize) kind="ALCHEMIZE";
+        if (!slot.startsWith("F") && item instanceof SummonElemental) kind="CALL_ELEMENTAL";
         if (!slot.startsWith("F") && item instanceof CurseInfusion) kind="CURSE_INFUSE";
         if (!slot.startsWith("F") && item instanceof MagicalInfusion) kind="INFUSE";
         if (!slot.startsWith("F") && item instanceof SkeletonKey) {
