@@ -240,6 +240,7 @@ public final class MixedRoomStability {
         case "floor":
             cell=Dungeon.level.getTransition(LevelTransition.Type.REGULAR_EXIT).cell();
             SewerSpecialActorTest.atGate(room,cell);
+            if (furnish!=null) provision(room);
             verb="TRAVEL";
             break;
         case "mine":
@@ -372,6 +373,7 @@ public final class MixedRoomStability {
 
     // Isolated load fixture, installed once before the clients are released.
     // The public driver below has no reference back to the fixture or the live world.
+    public static java.util.function.Consumer<CoopSession> furnish;
     private static void provision(CoopSession room) {
         Hero user=room.hero(1);
         var kit=new com.shatteredpixel.shatteredpixeldungeon.items.artifacts.AlchemistsToolkit();
@@ -429,9 +431,11 @@ public final class MixedRoomStability {
             chest=true;
         }
         assertTrue("Missing chest",chest);
+        if (furnish!=null) furnish.accept(room);
     }
 
     private int swaps, casts, stases, attempts;
+    private final int[] nextCall = new int[2];
     private boolean triedRescue;
     private VaultPublicRoute.Input activity(PublicDungeon v,int request) {
         if (Boolean.getBoolean("stability.partyCare")) {
@@ -458,6 +462,22 @@ public final class MixedRoomStability {
                 || v.buffs.contains(com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator.STARVATION)) {
             for (var it:v.belongings) if ("FOOD".equals(it.kind) && v.actions(it).contains("EAT"))
                 return new VaultPublicRoute.Input("EAT",v.pos,it.id);
+        }
+        if (furnish!=null) {
+            int reader=Integer.parseInt(v.source.rows.get("active"));
+            if (request>=nextCall[reader]) {
+                for (var stack:v.belongings) if (v.actions(stack).contains("CALL_ELEMENTAL")) {
+                    for (var it:v.belongings) {
+                        String reagent=v.source.rows.get("elementtarget"+it.id);
+                        if (reagent!=null) {
+                            nextCall[reader]=request+1;
+                            return new VaultPublicRoute.Input("IMBUE",Integer.parseInt(reagent),stack.id);
+                        }
+                    }
+                    nextCall[reader]=request+64;
+                    return new VaultPublicRoute.Input("CALL_ELEMENTAL",0,stack.id);
+                }
+            }
         }
         long stone=0,spell=0;
         int ingredient=0;
@@ -650,9 +670,11 @@ public final class MixedRoomStability {
                         }
                     }
                 }
-                boolean compound=Boolean.getBoolean("stability.compound") && "timed-mine".equals(stage);
+                boolean roundTrips=furnish!=null && "floor".equals(stage);
+                boolean compound=Boolean.getBoolean("stability.compound") && ("timed-mine".equals(stage) || roundTrips);
                 boolean warp=v.source.rows.containsKey("warpdestination");
-                boolean returning=compound && v.branch==1 && v.stair>=0 && n>=1;
+                boolean returning=compound && v.stair>=0 && n>=1
+                        && (v.branch==1 || roundTrips && n%60==1);
                 if(!v.consent && (returning || warp || n==0 && first!=null && first.action.equals("TRAVEL"))) {
                     int other=1-seat;
                     images[other].refresh(clients[other]);
@@ -959,6 +981,10 @@ public final class MixedRoomStability {
                 int seed="mine".equals(stage) || "timed-mine".equals(stage) ? 571 : 570+i%12;
                 if (stage!=null && (stage.startsWith("readingpass") || stage.startsWith("prisonitemfuse"))) seed=572;
                 if ((Boolean.getBoolean("stability.rations") || Boolean.getBoolean("stability.rally")) && !"mine".equals(stage)) seed=572;
+                if (furnish!=null && Boolean.getBoolean("stability.marketStairs")) {
+                    seed=572;
+                    stage="floor";
+                }
                 trial.room(fixture.temporary.getRoot(),seed,Integer.parseInt(args[1]),stage);
                 trial.observe(fixture.temporary.getRoot(),i+1);
             }

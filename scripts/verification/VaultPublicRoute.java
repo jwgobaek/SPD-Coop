@@ -365,11 +365,154 @@ public final class VaultPublicRoute {
         // the level. Search the edges of this hero's own map until the stair
         // is known. Stand BESIDE it; the transition itself rejects MOVE.
         private int watch;
+        // Follow the other seat's trail using only the last two sightings from this replica.
+        // Lose the trail after six decisions. Never wait indefinitely for the leader.
+        private int trailHead=-1, trailTail=-1, trailWait, trailSpent;
+
+        private boolean marching() { return System.getProperty("trial.march") != null; }
+
+        private int kitMoves;
+        private boolean boughtKit;
+
+        // Independent follow-up to the two-ration trial. No inventory is shared.
+        Input afterRations(PublicDungeon v,Input choice) {
+            String kit=System.getProperty("trial.kit","");
+            if (v.depth!=6 || !v.offered || kit.isEmpty() || !kit.startsWith(v.heroClass)
+                    || !choice.action.matches("WAIT|MOVE|PICK_UP|SEARCH") || !calm(v) || kitMoves>=14) return choice;
+            int sprite=kit.endsWith("leather")? ItemSpriteSheet.ARMOR_LEATHER:ItemSpriteSheet.SHURIKEN;
+            for (PublicDungeon.Loot it:v.belongings) if(it.sprite==sprite) {
+                if (sprite==ItemSpriteSheet.ARMOR_LEATHER && it.slot.equals("BAG") && v.actions(it).contains("EQUIP")
+                        && !rejectedItems.contains(it.id)) return new Input("EQUIP",0,it.id);
+                return choice;
+            }
+            if (boughtKit) return choice;
+            int goal=-1;
+            long handle=-1;
+            for (String key:v.source.rows.keySet()) if(key.startsWith("quote")) {
+                int c=Integer.parseInt(key.substring(5));
+                if (!v.visible(c) || !Integer.toString(sprite).equals(v.source.rows.get("sale"+c))) continue;
+                String[] fields=v.source.rows.get(key).split(",");
+                if (fields[3].equals("1") && Integer.parseInt(fields[1])<=Integer.parseInt(v.source.rows.getOrDefault("gold","0"))
+                        && !rejectedItems.contains(Long.parseLong(fields[0])) && (goal<0 || c<goal)) {
+                    goal=c;
+                    handle=Long.parseLong(fields[0]);
+                }
+            }
+            if (goal<0) return choice;
+            if (goal==v.pos) return new Input("BUY",goal,handle);
+            int step=-1, gap=distance(v.pos,goal,v.width);
+            for (int i=-1;i<=1;i++) for(int j=-1;j<=1;j++) {
+                int c=v.pos+i*v.width+j;
+                if (c<=0 || c>=v.width*v.height || distance(v.pos,c,v.width)!=1 || !openStep(v,c)
+                        || v.terrain(c)==Terrain.ENTRANCE || downstairs(v.terrain(c))) continue;
+                int d=distance(c,goal,v.width);
+                if (d<gap) { step=c;gap=d; }
+            }
+            kitMoves++;
+            return step<0 ? choice:new Input("MOVE",step,0);
+        }
+
+        private int shelter, observedStill=-1, stillTurns, withdrawals;
+
+        // A companion standing still is observable. Its health, hunger and intent are not.
+        Input rearGuard(PublicDungeon v, Input choice, int percent) {
+            if (percent==0 || v.depth<6 || v.depth>9 || !v.offered || v.branch!=0
+                    || !choice.action.matches("ATTACK|GUIDING_LIGHT|MOVE|WAIT|PICK_UP|SEARCH")) return choice;
+            int gap=v.ally<0 ? Integer.MAX_VALUE : distance(v.pos,v.ally,v.width);
+            stillTurns=observedStill==v.ally && v.ally>=0 ? stillTurns+1:0;
+            observedStill=v.ally;
+            boolean hurt=v.hp*100<v.maxHp*percent;
+            if (calm(v)) {
+                withdrawals=0;
+                if (knownExit<0 && v.ally>=0 && gap<=3 && shelter<48 && (hurt && !new Meals(v).hungry
+                        || stillTurns>=2 && stillTurns<9 && choice.action.equals("MOVE") && distance(v.ally,choice.cell,v.width)>gap)) {
+                    shelter++;
+                    return new Input("WAIT",0,0);
+                }
+                return choice;
+            }
+            if (!hurt || v.ally<0 || !lastAllyAlive || withdrawals>=5) return choice;
+            int danger=dangerDistance(v,v.pos), best=-1, score=Integer.MIN_VALUE;
+            for (int i=-1;i<=1;i++) for(int j=-1;j<=1;j++) {
+                int c=v.pos+i*v.width+j;
+                if (c<=0 || c>=v.width*v.height || distance(v.pos,c,v.width)!=1 || !openStep(v,c)
+                        || v.terrain(c)==Terrain.ENTRANCE || downstairs(v.terrain(c))) continue;
+                int far=dangerDistance(v,c);
+                if (distance(c,v.ally,v.width)>2 || far<=danger) continue;
+                int merit=far*5-distance(c,v.ally,v.width);
+                if (merit>score) { score=merit;best=c; }
+            }
+            if (best<0) return choice;
+            withdrawals++;
+            return new Input("MOVE",best,0);
+        }
+
+        private int standoff;
+        // Do not march past a visible adjacent threat or charge alone into a distant pack.
+        Input keepContact(PublicDungeon v,Input choice) {
+            if (!v.offered || v.branch!=0 || v.depth<6 || v.depth>9 || !choice.action.matches("ATTACK|MOVE|SEARCH|WAIT|PICK_UP"))
+                return choice;
+            int best=-1, score=Integer.MAX_VALUE;
+            for (int c:v.monsters.keySet()) {
+                if (!v.visible(c) || !enemy(v,c) || distance(v.pos,c,v.width)!=1) continue;
+                int rank=(v.ally>=0 && distance(v.ally,c,v.width)<=1 ? 0:1);
+                if (rank<score || rank==score && c<best) { best=c; score=rank; }
+            }
+            if (best>=0) {
+                standoff=0;
+                return new Input("ATTACK",best,0);
+            }
+            if (calm(v)) { standoff=0; return choice; }
+            if (standoff++<3 && choice.action.equals("MOVE") && dangerDistance(v,v.pos)<=4) {
+                if (v.ally>=0 && distance(v.pos,v.ally,v.width)>1) {
+                    int c=stepToLastPartner(v);
+                    if (c>=0 && openStep(v,c) && !downstairs(v.terrain(c)) && v.terrain(c)!=Terrain.ENTRANCE
+                            && dangerDistance(v,c)>1) return new Input("MOVE",c,0);
+                }
+                if (dangerDistance(v,choice.cell)<dangerDistance(v,v.pos)) return new Input("WAIT",0,0);
+            }
+            return choice;
+        }
+
+        Input march(PublicDungeon v,Input choice) {
+            if (!marching() || !v.offered || v.depth<6 || v.depth>9 || v.branch!=0) return choice;
+            if (v.ally>=0 && v.ally!=trailHead) {
+                trailTail=trailHead;
+                trailHead=v.ally;
+                trailWait=0;
+                trailSpent=0;
+            }
+            if (!calm(v) || knownExit>=0 || !lastAllyAlive || lastAlly<0 || missingTurns>6
+                    || !choice.action.matches("MOVE|WAIT|SEARCH") || trailSpent>=7) return choice;
+            if (v.heroClass.equals(System.getProperty("trial.march"))) {
+                // Let a visible follower catch up, but give way if the passage is blocked.
+                if (v.ally>=0 && distance(v.pos,v.ally,v.width)>2 && trailWait++<2)
+                    return new Input("WAIT",0,0);
+                return choice;
+            }
+            int target=v.ally>=0 && trailTail>=0 && distance(trailTail,v.ally,v.width)==1 ? trailTail:lastAlly;
+            int best=-1, score=Integer.MAX_VALUE;
+            for (int i=-1;i<=1;i++) for(int j=-1;j<=1;j++) {
+                int c=v.pos+i*v.width+j;
+                if (c<=0 || c>=v.width*v.height || c==v.pos || distance(v.pos,c,v.width)!=1 || !openStep(v,c)
+                        || v.terrain(c)==Terrain.ENTRANCE || downstairs(v.terrain(c))) continue;
+                int rank=4*distance(c,target,v.width)+distance(c,lastAlly,v.width);
+                if (rank<score) { score=rank; best=c; }
+            }
+            if (best>=0 && score < 4*distance(v.pos,target,v.width)+distance(v.pos,lastAlly,v.width)) {
+                trailSpent++;
+                return new Input("MOVE", best,0);
+            }
+            if (v.ally>=0 && distance(v.pos,v.ally,v.width)<=2 && trailWait++<2)
+                return new Input("WAIT",0,0);
+            return choice;
+        }
+
         Input survey(PublicDungeon v,Input normal,String sweep) {
             if (v.branch!=0 || !v.offered || !calm(v)
                     || !normal.action.matches("MOVE|WAIT|SEARCH|UNLOCK")) return normal;
-            if (v.depth==6) {
-                if (v.source.rows.keySet().stream().anyMatch(k -> k.startsWith("quote"))) return normal;
+            if (v.depth>=6 && v.depth<=9) {
+                if (!marching() && (v.depth!=6 || v.source.rows.keySet().stream().anyMatch(k -> k.startsWith("quote")))) return normal;
             } else if (v.depth!=5) return normal;
             int total=v.width*v.height;
             int[] steps=new int[total],first=new int[total];
@@ -1134,7 +1277,7 @@ public final class VaultPublicRoute {
         }
 
         Input seekClericSupplies(PublicDungeon view, Input choice) {
-            if (!Boolean.getBoolean("trial.guardCleric") || !view.heroClass.equals("CLERIC") || view.depth!=6
+            if (!Boolean.getBoolean("trial.guardCleric") || (shopping.equals("original") && !view.heroClass.equals("CLERIC")) || view.depth!=6
                     || !Arrays.asList("SEARCH","WAIT","MOVE","PICK_UP").contains(choice.action)
                     || dangerDistance(view,view.pos)<=1) return choice;
             int best=-1,priority=0;
@@ -1162,12 +1305,61 @@ public final class VaultPublicRoute {
             return next<0 ? choice : new Input("MOVE",next,0);
         }
 
-        private boolean boughtPrisonFood;
+        private boolean boughtPrisonFood, atePurchase;
+        private final String shopping = System.getProperty("trial.purchase", "original");
+
+        // action availability disappears when control passes to the other seat.
+        static int carriedFood(PublicDungeon v) {
+            return v.belongings.stream().filter(i -> i.kind.equals("FOOD")).mapToInt(i -> i.quantity).sum();
+        }
+
+        void ateSupply(PublicDungeon before, PublicDungeon after, long handle) {
+            if (boughtPrisonFood && carriedFood(after)<carriedFood(before)
+                    && before.belongings.stream().anyMatch(i -> i.id==handle && i.kind.equals("FOOD")
+                    && (i.sprite==ItemSpriteSheet.RATION || i.sprite==ItemSpriteSheet.OVERPRICED))) atePurchase=true;
+        }
+
+        // No cross-seat signal. Only the buyer can unlock the follow-up purchase.
+        boolean wantsSupply(boolean rogue, boolean food, boolean ankh) {
+            if (shopping.equals("rogue"))
+                return rogue && (food && !boughtPrisonFood || ankh && atePurchase);
+            if (shopping.equals("both")) return food && !boughtPrisonFood;
+            return true;
+        }
+
+        private int detours, yields;
+        private boolean reachedMarket;
+
+        Input escortMarket(PublicDungeon v, Input normal) {
+            if (v.depth!=6 || v.branch!=0 || !v.heroClass.equals("ROGUE") || !v.offered) return normal;
+            if (v.source.rows.keySet().stream().anyMatch(r -> r.startsWith("quote"))) reachedMarket=true;
+            if (reachedMarket || detours>=20 || !lastAllyAlive || lastAlly<0 || missingTurns>6
+                    || !calm(v) || !normal.action.matches("MOVE|WAIT|SEARCH")) return normal;
+            int gap=distance(v.pos,lastAlly,v.width);
+            if (gap==0 || normal.action.equals("MOVE") && distance(normal.cell,lastAlly,v.width)<gap) return normal;
+            int step=stepToLastPartner(v);
+            if (step>=0 && v.terrain(step)!=Terrain.ENTRANCE && !downstairs(v.terrain(step))) {
+                detours++;
+                return new Input("MOVE",step,0);
+            }
+            if (v.ally>=0 && gap==1 && yields<3) {
+                yields++;
+                return new Input("WAIT",0,0);
+            }
+            return normal;
+        }
+
+        Input finishShopping(PublicDungeon v, Input choice) {
+            if (shopping.equals("original") || v.depth!=6 || !calm(v)
+                    || !choice.action.matches("MOVE|WAIT|SEARCH|PICK_UP")) return choice;
+            return seekClericSupplies(v,choice);
+        }
 
         void boughtSupply(PublicDungeon view, int cell) {
             String sale = view.source.rows.get("sale"+cell);
             if (sale == null) return;
             int sprite = Integer.parseInt(sale);
+            if (sprite==ItemSpriteSheet.ARMOR_LEATHER || sprite==ItemSpriteSheet.SHURIKEN) boughtKit=true;
             if (sprite == ItemSpriteSheet.RATION || sprite == ItemSpriteSheet.OVERPRICED) boughtPrisonFood = true;
         }
 
@@ -1180,6 +1372,9 @@ public final class VaultPublicRoute {
             if (!fields[3].equals("1") || Integer.parseInt(fields[1])>gold
                     || rejectedItems.contains(Long.parseLong(fields[0]))) return 0;
             int sprite=Integer.parseInt(view.source.rows.get("sale"+cell));
+            if (!wantsSupply(view.heroClass.equals("ROGUE"),
+                    sprite==ItemSpriteSheet.RATION || sprite==ItemSpriteSheet.OVERPRICED,
+                    sprite==ItemSpriteSheet.ANKH)) return 0;
             if (sprite==ItemSpriteSheet.ANKH && Boolean.getBoolean("trial.clericAnkh")
                     && !view.heroClass.equals("CLERIC") && !"DEAD".equals(view.source.rows.get("allylife"))) return 0;
             if (sprite==ItemSpriteSheet.ANKH && view.belongings.stream().noneMatch(i -> i.sprite==sprite)) return 500;

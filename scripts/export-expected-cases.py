@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+"""Export one frozen game matrix. With --review-root, check every primary proof including the issuer."""
+import argparse
+import csv
+import hashlib
+import runpy
+import subprocess
+from collections import Counter
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+LEGACY_GAME = 'ebc177b2475bf8d66df9802a7a7cc0e65cef4066'
+LEGACY_TOOLS = '0934301c6d784958e5975e71851ebb57adcc8329'
+COLUMNS = ('test,suite,form,seat,language,feature,game,coverage,staged_role,expected_request_seat,'
+           'expected_files,expected_relative_paths,review_status,actual_request_seat,notes,since,'
+           'expected_verb,expected_log,verification_ref').split(',')
+
+
+def export(args):
+    here = (args.legacy_root.resolve() / 'scripts') if args.legacy_root else HERE
+    audit = runpy.run_path(str(here / 'audit-content-evidence.py'))
+    game = LEGACY_GAME if args.legacy_root else args.game
+    revision, ui_count, tcp_count = audit['VERSIONS'][game]
+    git = ['git', '-C', str(here), 'rev-parse']
+    ref = LEGACY_TOOLS if args.legacy_root else subprocess.check_output(git + ['HEAD'], text=True).strip()
+    if args.legacy_root and subprocess.check_output(git + ['HEAD'], text=True).strip() != ref:
+        raise ValueError('Use a detached worktree at ' + ref)
+    with (here / 'content-cases.tsv').open(encoding='utf-8') as f:
+        rows = list(csv.DictReader(f, delimiter='\t'))
+    paths_seen, identities = set(), set()
+    table = []
+    for mode in ('desktop', 'tcp'):
+        ui = mode == 'desktop'
+        cases = list(audit['cases'](ui, game))
+        assert len(cases) == (ui_count if ui else tcp_count)
+        source = {(r['suite'], r['form'], r['feature']): r for r in rows
+                  if r['mode'] == mode and int(r['since']) <= revision}
+        for test, suite, form, seat, lang, feature, build in cases:
+            identity = (test, suite, form, seat, lang, feature, build)
+            if identity in identities:
+                raise ValueError(identity)
+            identities.add(identity)
+            row = source[suite, form, feature]
+            since = int(row['since'])
+            role = ('host', 'guest')[seat]
+            actual = ''
+            if ui:
+                prefix = f"{role}-{form or 'release'}/{lang}/{feature}"
+                stages = audit['stages'](feature, form) + (['guest-restored-next-action'] if seat else [])
+                paths = [prefix + '/' + stage + '.png' for stage in stages]
+                issuer = verb = ''
+                log = prefix + '.log or .txt'
+            else:
+                paths = [f'cloud/{form or suite}/{feature}{seat}.json']
+                issuer = 'either' if feature == 'prisonitemfuseblast' else (
+                    1-seat if feature in ('readingpassaccept', 'readingpassdecline') else seat)
+                verb = row['verb']
+                log = f'checks/{form or suite}.log'
+            if paths_seen.intersection(paths) or len(set(paths)) != len(paths):
+                raise ValueError(paths)
+            paths_seen.update(paths)
+            status = 'UNVERIFIED'
+            if args.review_root:
+                root = args.review_root
+                if ui:
+                    audit['verify_ui'](root, form, seat, lang, feature)
+                else:
+                    _, actual = audit['verify_tcp'](root, form or suite, seat, feature, verb)
+                    assert issuer in ('either', actual)
+                assert all((root / path).is_file() for path in paths)
+                status = 'PASS'
+            coverage = f'SYNC{revision}-new' if since == revision else f'SYNC{revision-1}'
+            table.append([*identity, coverage, role, issuer, len(paths), '|'.join(paths), status,
+                          actual, '', 'SYNC' + str(since), verb, log, ref])
+    with args.out.open('x', encoding='utf-8-sig', newline='') as f:
+        writer = csv.writer(f)
+        writer.writerow(COLUMNS)
+        writer.writerows(table)
+    data = args.out.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    print('cases', len(identities), 'paths', len(paths_seen), 'bytes', len(data), 'sha256', digest)
+    print(Counter((r[0], r[7]) for r in table), Counter(r[13] for r in table if r[0] == 'TCP'))
+    if args.legacy_root and not args.review_root:
+        assert len(data) == 169145 and digest == '7204d3129ba9eab625d6c7658331e5bedfe02780faf8b77c8f8b55a271cbe44d'
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('out', type=Path)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument('--legacy-root', type=Path, help='Pinned SYNC63 verification checkout')
+    group.add_argument('--game', help='Registered full game commit SHA')
+    parser.add_argument('--review-root', type=Path, help='Run the evidence checks on the supplied private root')
+    if not __debug__:
+        parser.error('Assertions must be enabled')
+    export(parser.parse_args())

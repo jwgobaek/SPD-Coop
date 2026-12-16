@@ -34,6 +34,21 @@ parser.add_argument('--avoid-outnumbered', action='store_true',
                     help='Withdraw from multiple visible nearby enemies when hurt and separated.')
 parser.add_argument('--defensive-pair', action='store_true', help='Conserve the last cloak charge and keep the follower near its last directly observed partner.')
 parser.add_argument('--screen-prison', action='store_true', help='Let a healthy cleric engage a visible opponent adjacent to the other hero in prison.')
+safety = parser.add_mutually_exclusive_group()
+for mode,percent in (('low',35),('half',50),('high',65)):
+    safety.add_argument('--shelter-' + mode, dest='shelter', action='store_const', const=percent)
+kit = parser.add_mutually_exclusive_group()
+for hero in ('cleric','rogue'):
+    for supply in ('leather','shuriken'):
+        kit.add_argument('--' + hero + '-' + supply, dest='kit', action='store_const', const=hero.upper()+'-'+supply)
+parser.add_argument('--keep-contact',action='store_true',help='Focus adjacent threats and wait up to three decisions for an approach.')
+march = parser.add_mutually_exclusive_group()
+for leader in ('cleric', 'rogue'):
+    march.add_argument('--lead-' + leader, dest='march', action='store_const', const=leader.upper())
+parser.add_argument('--escort-market', action='store_true', help='Follow the last visible partner to the first shop with a bounded detour.')
+shop = parser.add_mutually_exclusive_group()
+for plan in ('original', 'rogue', 'both'):
+    shop.add_argument('--shop-' + plan, dest='shop_plan', action='store_const', const=plan)
 parser.add_argument('--shop-supplies', action='store_true', help='Buy affordable visible food or an ankh through a real shop quote when safe.')
 parser.add_argument('--retreat-cloaked', action='store_true', help='Let a wounded cloaked rogue retreat before breaking invisibility in prison.')
 parser.add_argument('--avoid-bones', action='store_true', help='Step out of a dying skeleton’s blast and give a visible partner one turn to leave.')
@@ -234,6 +249,18 @@ with TemporaryDirectory() as tmp:
         guide_options.append('-Dtrial.holdKnownExit=true')
     if args.yield_skeleton:
         guide_options.append('-Dtrial.yieldSkeleton=true')
+    if args.shelter:
+        guide_options.append('-Dtrial.shelter=' + str(args.shelter))
+    if args.kit:
+        guide_options.append('-Dtrial.kit=' + args.kit)
+    if args.keep_contact:
+        guide_options.append('-Dtrial.keepContact=true')
+    if args.march:
+        guide_options.append('-Dtrial.march=' + args.march)
+    if args.escort_market:
+        guide_options.append('-Dtrial.escortMarket=true')
+    if args.shop_plan:
+        guide_options.append('-Dtrial.purchase=' + args.shop_plan)
     if args.reserve_ration:
         guide_options.append('-Dtrial.reserveRation=true')
     if args.rest_at_shop:

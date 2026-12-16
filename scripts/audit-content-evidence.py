@@ -14,9 +14,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RINGS = ('FORCE', 'SHARPSHOOTING', 'WEALTH')
-GLYPHS = ('FLOW', 'BRIMSTONE', 'OBFUSCATION', 'ANTIMAGIC', 'CAMOUFLAGE', 'VISCOSITY', 'ENTANGLEMENT', 'THORNS')
+GLYPHS = ('FLOW', 'BRIMSTONE', 'OBFUSCATION', 'ANTIMAGIC', 'CAMOUFLAGE', 'VISCOSITY', 'ENTANGLEMENT', 'THORNS', 'POTENTIAL')
 TCP = ('key', 'fuse', 'more-darts', 'stances', 'upper', 'armband', 'darts',
-       'passage', 'transmutation', 'reading', 'recycle', 'shared-keys', 'rations', 'rally')
+       'passage', 'transmutation', 'reading', 'recycle', 'shared-keys', 'rations', 'rally', 'market')
 COLUMNS = ('test', 'suite', 'form', 'seat', 'language', 'feature', 'game')
 
 
@@ -32,6 +32,7 @@ VERSIONS = {
     'dcf0111dc55ca073ab5bcd35cc9a2a07377f56f2': (61, 224, 206),
     'b0a89abd07ce76f239cc1b490775cf32a3bb3430': (62, 256, 226),
     'ebc177b2475bf8d66df9802a7a7cc0e65cef4066': (63, 308, 256),
+    'fc62901e70c9f91c9c93e222afebf5965c9487c9': (64, 332, 270),
 }
 
 
@@ -50,13 +51,16 @@ def specification(mode, revision):
 def cases(ui, commit):
     revision = VERSIONS[commit][0]
     frozen = specification('desktop' if ui else 'tcp', revision)
-    if revision == 63:
+    if revision >= 63:
+        # Retain the v63 comparison on this checkout without counting later additions.
+        later = set(specification('desktop' if ui else 'tcp', 64)) - set(frozen)
         discovered = []
         for suite in (('armband',) if ui else TCP) + RINGS + GLYPHS:
             form = suite if suite in RINGS + GLYPHS else ''
             flag = ('memory' if ui else 'spirit-ring') if suite in RINGS else 'glyph' if form else suite
             for feature in features(ui, flag, *([form] if form else [])):
-                discovered.append((flag, form, feature))
+                if (flag, form, feature) not in later:
+                    discovered.append((flag, form, feature))
         if Counter(discovered) != Counter(frozen.keys()):
             raise ValueError('Runner drift: ' + str(set(discovered) ^ set(frozen)))
     for flag, form, feature in frozen:
@@ -103,6 +107,8 @@ def stages(feature, form):
     if form:
         return ['discovered-selection', 'discovered-committed'] + (
             ['armor-choice', 'armor-applied'] if form in GLYPHS else [])
+    if feature.startswith('prisonitememberbind'):
+        return ['cancel', 'target', 'applied']
     if feature in ('prisonitemmintone', 'prisonitemmintall', 'prisonitemmintenergy', 'prisonitemmintbatch'):
         return ['cancel', 'confirm', 'applied']
     if feature in ('prisonitemembercall', 'prisonitememberrecall') or feature.startswith('prisonitemstance'):

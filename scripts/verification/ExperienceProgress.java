@@ -292,8 +292,15 @@ public final class ExperienceProgress {
                 }
                 if (Boolean.getBoolean("trial.pincer")) input=guides[seat].pincer(v,input);
                 String sweep=System.getProperty("trial.survey");
-                if(v.depth==6) sweep=System.getProperty("trial.prisonSurvey");
+                if(v.depth==6 || v.depth>6 && v.depth<=9 && System.getProperty("trial.march")!=null) sweep=System.getProperty("trial.prisonSurvey");
                 if(sweep!=null) input=guides[seat].survey(v,input,sweep);
+                input=guides[seat].march(v,input);
+                if (Boolean.getBoolean("trial.keepContact")) input=guides[seat].keepContact(v,input);
+                input=guides[seat].rearGuard(v,input,Integer.getInteger("trial.shelter",0));
+                var beforeShop=input;
+                if (Boolean.getBoolean("trial.escortMarket")) input=guides[seat].escortMarket(v,input);
+                input=guides[seat].finishShopping(v,input);
+                input=guides[seat].afterRations(v,input);
                 int footwork=Integer.getInteger("trial.footwork",-1);
                 if (footwork>=0) input=guides[seat].formation(v,input,footwork);
                 if (Boolean.getBoolean("trial.adjacentExit") && input.action.equals("MOVE")
@@ -335,6 +342,18 @@ public final class ExperienceProgress {
                     }
                 }
                 String status=send(room,v,seat,game.player(seat),++seq[seat],input);
+                if (v.depth>=6 && System.getProperty("trial.purchase")!=null && status.equals("APPLIED") && game.life(seat)==CoopSession.Life.ALIVE) {
+                    var after=view(clients[seat],room,seat);
+                    if (input.action.equals("EAT") && status.equals("APPLIED")) guides[seat].ateSupply(v,after,input.item);
+                    var meal=new VaultPublicRoute.Meals(after);
+                    var quotes=new java.util.TreeMap<String,String>();
+                    for(var r:v.source.rows.entrySet()) if(r.getKey().startsWith("quote")) {
+                        String cell=r.getKey().substring(5);
+                        quotes.put(cell, v.source.rows.get("sale"+cell)+":"+r.getValue());
+                    }
+                    System.out.printf("BUDGET n=%d seat=%d pos=%d gold=%s base=%s before=%s final=%s status=%s afterGold=%s afterHp=%d beforeFood=%d afterFood=%d starving=%b quotes=%s%n",
+                            n,seat,v.pos,v.source.rows.get("gold"),baseChoice,beforeShop,input,status,after.source.rows.get("gold"),after.hp,VaultPublicRoute.Guide.carriedFood(v),VaultPublicRoute.Guide.carriedFood(after),meal.starving,quotes);
+                }
                 // Collect public post-commit observations for the report only. Neither
                 // replica's result is passed to the other seat's action selector.
                 if (tracePolicy && v.depth==5 && (v.monsters.containsValue("Goo")

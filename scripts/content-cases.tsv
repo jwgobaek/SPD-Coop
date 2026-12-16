@@ -204,3 +204,16 @@ since	mode	suite	form	feature	verb
 63	tcp	rally		prisonitemmintenergy	ENERGY_ONE
 63	tcp	rally		prisonitemmintkit	BREW_ALCHEMIZE
 63	tcp	rally		prisonitemmintone	CASH_ONE
+64	desktop	armband		prisonitememberbindchaos	-
+64	desktop	armband		prisonitememberbindfire	-
+64	desktop	armband		prisonitememberbindice	-
+64	desktop	armband		prisonitememberbindshock	-
+64	desktop	armband		prisonitemstancewhip	-
+64	desktop	glyph	POTENTIAL	trinitybodyhistory	-
+64	tcp	market		prisonitememberbindchaos	IMBUE
+64	tcp	market		prisonitememberbindfire	IMBUE
+64	tcp	market		prisonitememberbindice	IMBUE
+64	tcp	market		prisonitememberbindshock	IMBUE
+64	tcp	market		prisonitemstancewhip	WEAPON_ABILITY
+64	tcp	glyph	POTENTIAL	trinity	ARMOR_ABILITY
+64	tcp	glyph	POTENTIAL	trinitybodyhistory	BODY_FORM
