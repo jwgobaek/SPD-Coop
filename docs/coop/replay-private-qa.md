@@ -1,5 +1,36 @@
 # 비공개 캠페인 및 QA 재생
 
+## SYNC63 감옥 재진입 재현
+
+게임 `ebc177b2475bf8d66df9802a7a7cc0e65cef4066`과 도구 `0934301c6d784958e5975e71851ebb57adcc8329`를 구분한다. 정상 진행의 빠른 검증은 QA 복원 루트를 `QA`, 위 게임에서 만든 core 테스트 런타임 클래스 경로를 `CP`로 두고 저장소 루트에서 수행한다. 출력 파일은 새 임시 경로를 사용한다.
+
+```bash
+set -eu
+out=$(mktemp -d)
+python3 scripts/compare-play-experience.py "$CP" --seeds 1105 --policies last \
+  --front ROGUE --partner CLERIC --resume-game "$QA/campaign/normal-1105-depth3.bundle" \
+  --replay-inputs "$QA/checks/bound/requests.tsv" --budget 1737 --save-game "$out/prison.bundle"
+python3 scripts/check-campaign-continuity.py "$CP" \
+  "$QA/campaign/normal-1105-depth3.bundle" "$QA/checks/continuous.tsv" "$out/diagnostic"
+```
+
+첫 명령은 3층부터 6층까지 확정·거부가 기록된 원장을 변경 없이 검사한다. 두 번째는 여러 시작점의 선택 번호를 하나의 연결에서 재구성하는 별도 진단이다. 좌석·차례·행동·목적지와 영수증은 같아야 한다. 자기 화면에서 해당 칸의 맨 위 물품과 유일한 망토·성서만 다시 선택한다. 이후 기존 검사기를 별도 JVM에서 다시 실행한다. 최초 생성된 6층의 바이트 동일성을 전제하지 않는다. 이미 생성된 6층에서 이어가려면 `campaign/prison-nearest.bundle`을 사용한다.
+
+각 구간의 과거 안내기 재생에는 `checks/guides.tsv`의 matching_guide 열을 사용한다. 당시 기록 시점의 HEAD와 실제 소스가 다른 경우가 있어 `checks/guide.py`가 세 파일의 해시를 직접 대조한다. 해당 도구 버전의 별도 작업 트리에서 `scripts/campaign-checkpoint.py replay "$CP" <부모> <경로 디렉터리> <새 출력> --prefix <요청 수>`를 사용한다. prefix는 구간 처음부터 포함할 요청 개수다. 전체 구간의 정규화 해시까지 검사할 때는 prefix를 생략한다. 생성 차이가 났던 survey-nearest의 전체 비교는 실패 자료에 포함했다.
+
+QA 원본을 먼저 검증하고 결과 생성 스크립트는 별도 사본에서 실행한다. `checks/identities.py`는 양쪽 XML을, `checks/index63.py <루트> 20`은 작성기·손상 대조를 검사한다. `checks/paths.py`는 공개 관측의 통계를 만들고 `checks/campaign63.py`는 저장과 원장 해시를 대조한다. 기준 증거를 바꾸지 않고 인덱스를 검증하려면 다음을 사용한다.
+
+```bash
+(cd "$QA" && sha256sum --check --quiet SHA256SUMS.txt && sha256sum -c checks/*-index-digest.txt)
+for suite in desktop tcp; do
+  python3 scripts/audit-content-evidence.py "$QA" ebc177b2475bf8d66df9802a7a7cc0e65cef4066 "$suite" \
+    --verify-index "$QA/checks/$suite-index.json" > "$out/$suite.txt"
+  cmp "$out/$suite.txt" "$QA/checks/$suite-manifest.txt"
+done
+```
+
+`AllyProjectionComparison`과 `FieldSpellBoundaries`는 scripts/verification의 별도 진단이다. 전자는 VaultPublicRoute, ExperienceProgress와 함께 컴파일한다. 각각 lan 및 items.spells 패키지에서 JUnitCore로 실행한다. 후자의 충전 단계 검사는 WildEnergy의 무작위 발사를 실행하지 않는다. 일반 방 검증과 구분한다.
+
 ## SYNC58 재현
 
 게임·시험 클래스 경로 CP58은 `b410a57a5f1f45ee1a2fa0b0372777082074dcb6`에서
