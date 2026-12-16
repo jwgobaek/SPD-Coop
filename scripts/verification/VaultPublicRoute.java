@@ -361,6 +361,58 @@ public final class VaultPublicRoute {
         // Stay on this seat's last sighting for at most three decisions, never
         // follow through unexplored cells or occupy a companion's escape tile.
         private int sight=-1, age;
+        // After a boss fight the two displays may remember different parts of
+        // the level. Search the edges of this hero's own map until the stair
+        // is known. Stand BESIDE it; the transition itself rejects MOVE.
+        private int watch;
+        Input survey(PublicDungeon v,Input normal,String sweep) {
+            if (v.depth!=5 || v.branch!=0 || !v.offered || !calm(v)
+                    || !normal.action.matches("MOVE|WAIT|SEARCH|UNLOCK")) return normal;
+            int total=v.width*v.height;
+            int[] steps=new int[total],first=new int[total];
+            Arrays.fill(steps,-1);
+            steps[v.pos]=0;
+            ArrayDeque<Integer> queue=new ArrayDeque<>();
+            queue.add(v.pos);
+            int destination=-1, score=Integer.MIN_VALUE, gate=-1;
+            int dx=sweep.equals("east")?1:sweep.equals("west")?-1:0;
+            int dy=sweep.equals("south")?1:sweep.equals("north")?-1:0;
+            while(!queue.isEmpty()) {
+                int p=queue.remove();
+                int unexplored=0, near=-1;
+                for (int i=0;i<9;i++) {
+                    int x=p%v.width+i%3-1, y=p/v.width+i/3-1;
+                    if (x<0 || x>=v.width || y<0 || y>=v.height || i==4) continue;
+                    int at=y*v.width+x, t=v.terrain(at);
+                    if (t<0) { unexplored++; continue; }
+                    if (downstairs(t) || t==Terrain.LOCKED_EXIT && v.source.rows.containsKey("wornkeys")) {
+                        near=at; continue;
+                    }
+                    if (steps[at]>=0 || t==Terrain.ENTRANCE || blocked.contains(at) || v.monsters.containsKey(at)
+                            || (Terrain.flags[t]&Terrain.PASSABLE)==0 || v.source.rows.containsKey("trap"+at)
+                            || v.source.rows.containsKey("aim"+at) || v.ally==at || p==v.pos && !v.visible(at)) continue;
+                    steps[at]=steps[p]+1;
+                    first[at]=p==v.pos ? at:first[p];
+                    queue.add(at);
+                }
+                if (near<0 && (unexplored==0 || p==v.pos || !v.source.rows.containsKey("wornkeys") && gate>=0)) continue;
+                int rank=near>=0 ? 100000-steps[p]
+                        : unexplored*5+4*(dx*(p%v.width)+dy*(p/v.width))-steps[p]-20*visits.getOrDefault(p,0);
+                if (rank>score) {score=rank;destination=p;gate=near;}
+            }
+            if (destination<0) return normal;
+            if (gate>=0 && downstairs(v.terrain(gate))) knownExit=gate;
+            if (destination==v.pos) {
+                if (!v.visible(gate)) return normal;
+                if (v.terrain(gate)==Terrain.LOCKED_EXIT) return new Input("UNLOCK",gate,0);
+                if (++watch<36 || v.ally>=0 && adjacent(gate,v.ally,v.width)) return new Input("WAIT",v.pos,0);
+                watch=0;
+                return normal.action.equals("MOVE") && normal.cell==gate ? new Input("WAIT",v.pos,0) : normal;
+            }
+            int next=first[destination];
+            return openStep(v,next) ? new Input("MOVE",next,0) : normal;
+        }
+
         // Bounded, reproducible footwork comparisons. Each policy reads only
         // this seat's replica. Its tie breaks never call the world's RNG.
         private int baits, sidesteps;

@@ -256,6 +256,7 @@ public final class MixedRoomStability {
                 wand.identify(false);
                 assertTrue(wand.collect(summoner.belongings.backpack));
                 room.ownership.claim(wand,room.player(1));
+                if (Boolean.getBoolean("stability.compound")) provision(room);
             }
             verb="TRAVEL";
             break;
@@ -367,6 +368,97 @@ public final class MixedRoomStability {
             if (space>=0) return new VaultPublicRoute.Input("MOVE",space,0);
         }
         return new VaultPublicRoute.Input("WAIT",0,0);
+    }
+
+    // Isolated load fixture, installed once before the clients are released.
+    // The public driver below has no reference back to the fixture or the live world.
+    private static void provision(CoopSession room) {
+        Hero user=room.hero(1);
+        var kit=new com.shatteredpixel.shatteredpixeldungeon.items.artifacts.AlchemistsToolkit();
+        assertNull(user.belongings.artifact);
+        kit.upgrade(10);
+        kit.identify(false);
+        user.belongings.artifact=kit;
+        room.ownership.claim(kit,room.player(1));
+        kit.activate(user);
+        kit.charge(user,24);
+        Dungeon.energy+=40;
+        for (Item item:new Item[]{new com.shatteredpixel.shatteredpixeldungeon.plants.Firebloom.Seed().quantity(100),
+                new com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfBlink().quantity(10)}) {
+            assertTrue(item.collect(user.belongings.backpack));
+            room.ownership.claim(item,room.player(1));
+        }
+        var ring=new com.shatteredpixel.shatteredpixeldungeon.items.rings.RingOfEnergy();
+        ring.identify(false);
+        assertTrue(ring.collect(room.hero(0).belongings.backpack));
+        room.ownership.claim(ring,room.player(0));
+        // A shared key and chest left on the original floor, before it goes dormant.
+        var origin=room.hero(0);
+        boolean chest=false;
+        int enemies=0;
+        for (int offset : com.watabou.utils.PathFinder.NEIGHBOURS8) {
+            int at=origin.pos+offset;
+            if (!Dungeon.level.passable[at] || Actor.findChar(at)!=null || Dungeon.level.traps.get(at)!=null
+                    || Dungeon.level.heaps.get(at)!=null || Dungeon.level.getTransition(at)!=null) continue;
+            if(chest) {
+                var rat=new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat();
+                rat.pos=at;
+                com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.add(rat);
+                if (++enemies==2) break;
+                continue;
+            }
+            Dungeon.level.drop(new com.shatteredpixel.shatteredpixeldungeon.items.food.Food(),at)
+                    .type=com.shatteredpixel.shatteredpixeldungeon.items.Heap.Type.LOCKED_CHEST;
+            com.shatteredpixel.shatteredpixeldungeon.journal.Notes.add(
+                    new com.shatteredpixel.shatteredpixeldungeon.items.keys.GoldenKey(Dungeon.depth));
+            chest=true;
+        }
+        assertTrue("Missing chest",chest);
+    }
+
+    private int swaps, casts, stases, attempts;
+    private VaultPublicRoute.Input activity(PublicDungeon v,int request) {
+        for(int p:v.monsters.keySet()) if(VaultPublicRoute.Guide.enemy(v,p)
+                && VaultPublicRoute.adjacent(v.pos,p,v.width))
+            return new VaultPublicRoute.Input("ATTACK",p,0);
+        if (v.branch==0) for (int i=0;i<9;i++) {
+            int p=v.pos+(i%3-1)+(i/3-1)*v.width;
+            if (p!=v.pos && "LOCKED_CHEST".equals(v.source.rows.get("h"+p)))
+                return new VaultPublicRoute.Input("OPEN",p,0);
+        }
+        long stone=0,spell=0;
+        int ingredient=0;
+        for(var it:v.belongings) {
+            var verbs=v.actions(it);
+            if ((stases==0 || request>=stases*80) && verbs.contains("TIME_STASIS")) {
+                stases++;
+                return new VaultPublicRoute.Input("TIME_STASIS",0,it.id);
+            }
+            if ((casts==0 || request>=casts*53) && verbs.contains("ZAP") && it.charges>0) {
+                int cell=nearbyMineSpace(v);
+                if (cell>=0) {
+                    casts++;
+                    return new VaultPublicRoute.Input("ZAP",cell,it.id);
+                }
+            }
+            if (it.kind.equals("RING") && request>=swaps*17) {
+                String action=it.slot.equals("BAG") ? "EQUIP" : "UNEQUIP";
+                if (verbs.contains(action)) {
+                    swaps++;
+                    return new VaultPublicRoute.Input(action,0,it.id);
+                }
+            }
+            if(v.source.rows.containsKey("alstone"+it.id)) stone=it.id;
+            if(v.source.rows.containsKey("alseed"+it.id) && v.source.rows.containsKey("convert"+it.id))
+                ingredient=Integer.parseInt(v.source.rows.get("convert"+it.id).split(",")[0]);
+            if(verbs.contains("ALCHEMIZE")) spell=it.id;
+        }
+        if(ingredient!=0 && request>=attempts*13 && (stone!=0 || spell!=0)) {
+            attempts++;
+            return spell!=0 ? new VaultPublicRoute.Input("ENERGY_ONE",ingredient,spell)
+                    : new VaultPublicRoute.Input("BREW_ALCHEMIZE",-1,stone);
+        }
+        return new VaultPublicRoute.Input("WAIT",v.pos,0);
     }
 
     private static int nearbyMineSpace(PublicDungeon view) {
@@ -522,11 +614,13 @@ public final class MixedRoomStability {
                         }
                     }
                 }
+                boolean compound=Boolean.getBoolean("stability.compound") && "timed-mine".equals(stage);
                 boolean warp=v.source.rows.containsKey("warpdestination");
-                if(!v.consent && (warp || n==0 && first!=null && first.action.equals("TRAVEL"))) {
+                boolean returning=compound && v.branch==1 && v.stair>=0 && n>=38;
+                if(!v.consent && (returning || warp || n==0 && first!=null && first.action.equals("TRAVEL"))) {
                     int other=1-seat;
                     images[other].refresh(clients[other]);
-                    SeatActions.Pending consent=actions[other].prepare(images[other].image(),"CONSENT",warp ? v.stair : first.cell,0);
+                    SeatActions.Pending consent=actions[other].prepare(images[other].image(),"CONSENT",warp || returning ? v.stair : first.cell,0);
                     long began=System.nanoTime();
                     assertTrue(consent.submit(clients[other]).endsWith(" APPLIED"));
                     record("CONSENT",began);
@@ -539,8 +633,9 @@ public final class MixedRoomStability {
                     images[seat].refresh(clients[seat]);
                     v=new PublicDungeon(images[seat].image());
                     move=new VaultPublicRoute.Input("PASSAGE_ACCEPT",Integer.parseInt(v.source.rows.get("passage")),0);
-                } else if (warp && v.consent) move=new VaultPublicRoute.Input("TRAVEL",v.stair,0);
+                } else if ((returning || warp) && v.consent) move=new VaultPublicRoute.Input("TRAVEL",v.stair,0);
                 else if (n==0 && first!=null) move=fromView(v,first,stage);
+                else if (compound) move=activity(v,n);
                 else if ("timed-mine".equals(stage) && v.branch==1) move=mineInput(v,n);
                 else move=input(v,guides[seat]);
                 final PublicDungeon selected=v;
@@ -568,7 +663,21 @@ public final class MixedRoomStability {
                         (move.action.equals("THROW") || move.action.equals("PICK_UP") || move.action.equals("MOVE"));
                 String before=diagnose?probe(room,seat,move):"";
                 long start=System.nanoTime();
+                CompletableFuture<Long> refresh=null;
+                if(compound && n%31==2) {
+                    refresh=CompletableFuture.supplyAsync(()->{
+                        try {
+                            images[peer].refresh(clients[peer]);
+                            return images[peer].image().version;
+                        } catch(Exception failure) {throw new IllegalStateException(failure);}
+                    });
+                }
                 String receipt=action.submit(clients[seat]);
+                if(refresh!=null) {
+                    long version=refresh.get();
+                    assertTrue(version==v.source.version || version==v.source.version+1);
+                    System.out.printf("PEER n=%d actorVersion=%d snapshotVersion=%d%n", n,v.source.version,version);
+                }
                 if(move.action.equals("PASSAGE_ACCEPT")) {
                     assertTrue(receipt,receipt.endsWith(" APPLIED"));
                     assertEquals(receipt,action.submit(clients[seat]));
