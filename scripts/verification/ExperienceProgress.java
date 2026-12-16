@@ -291,6 +291,8 @@ public final class ExperienceProgress {
                     }
                 }
                 if (Boolean.getBoolean("trial.pincer")) input=guides[seat].pincer(v,input);
+                int footwork=Integer.getInteger("trial.footwork",-1);
+                if (footwork>=0) input=guides[seat].formation(v,input,footwork);
                 if (Boolean.getBoolean("trial.adjacentExit") && input.action.equals("MOVE")
                         && (VaultPublicRoute.Guide.downstairs(v.terrain(input.cell)) || v.terrain(input.cell)==com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.ENTRANCE))
                     input = new VaultPublicRoute.Input("WAIT",0,0);

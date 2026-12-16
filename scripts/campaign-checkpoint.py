@@ -58,7 +58,7 @@ def run(args):
             return value in {'off','trail','recall','pair'}
         if index and guide[index-1] == '--sewer-rally':
             return value in {'meet','cover','recall'}
-        if index and guide[index-1] == '--corridor-after':
+        if index and guide[index-1] in ('--corridor-after', '--footwork'):
             return re.fullmatch(r'[0-9]{1,6}', value) is not None
         return re.fullmatch(r'--[a-z-]+|scout|meet|wait', value) is not None
 

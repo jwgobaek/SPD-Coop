@@ -21,6 +21,8 @@ meal.add_argument('--save-last-meal', action='store_true', help='Historical cont
 meal.add_argument('--split-meal', action='store_true', help='Defer EAT only, still count the old EAT entries.')
 meal.add_argument('--count-meals', action='store_true', help='Reserve a single edible FOOD unit independently of horn charge.')
 parser.add_argument('--meal-trace', action='store_true')
+parser.add_argument('--footwork',type=int,choices=range(128),metavar='0..127',
+                    help='Compare a fixed Goo policy using the active player’s observations.')
 parser.add_argument('--third-rally', choices=('off','trail','recall','pair'),default='off')
 parser.add_argument('--delay-rally', action='store_true', help='Start the fourth-floor rally after eight local decisions.')
 parser.add_argument('--campaign-guide', action='store_true', help='Preserve food and close on visible partners near known exits')
@@ -100,6 +102,8 @@ with TemporaryDirectory() as tmp:
     subprocess.run([java_bin/'javac','-cp',args.core_test_classpath,'-d',tmp,source,
                     verify/'VaultPublicRoute.java',verify/'ExperienceProgress.java'],check=True)
     guide_options = ['-Dtrial.thirdRally='+args.third_rally]
+    if args.footwork is not None:
+        guide_options.append('-Dtrial.footwork='+str(args.footwork))
     if args.record_inputs:
         guide_options.append('-Dtrial.recordInputs='+str(args.record_inputs.resolve()))
     if args.replay_inputs:

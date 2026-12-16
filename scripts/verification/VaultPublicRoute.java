@@ -361,6 +361,60 @@ public final class VaultPublicRoute {
         // Stay on this seat's last sighting for at most three decisions, never
         // follow through unexplored cells or occupy a companion's escape tile.
         private int sight=-1, age;
+        // Bounded, reproducible footwork comparisons. Each policy reads only
+        // this seat's replica. Its tie breaks never call the world's RNG.
+        private int baits, sidesteps;
+        Input formation(PublicDungeon v,Input normal,int policy) {
+            if (v.depth!=5 || !v.offered || normal.action.matches("REVIVE|DRINK|EAT|CONSENT|TRAVEL")) return normal;
+            int target=-1;
+            for(var mob:v.monsters.entrySet())
+                if ("Goo".equals(mob.getValue()) && v.visible(mob.getKey())) target=mob.getKey();
+            if (target<0) return normal;
+            boolean cleric=v.heroClass.equals("CLERIC");
+            boolean pump=v.source.rows.containsKey("charge"+target);
+            boolean wet=v.terrain(target)==Terrain.WATER;
+            int gap=distance(v.pos,target,v.width);
+            boolean holding=gap==1 && !pump;
+            if (!pump && cleric && normal.action.matches("GUIDING_LIGHT|HOLY_WEAPON")) return normal;
+            if (holding) {
+                if (v.heroClass.equals("ROGUE") && (v.hp*2<=v.maxHp || (policy & 1)!=0)) {
+                    for(var it:v.belongings) if (it.kind.equals("CLOAK") && v.actions(it).contains("CLOAK")
+                            && it.charges>0 && !v.source.rows.containsKey("cloaked"+it.id))
+                        return new Input("CLOAK",0,it.id);
+                }
+                return new Input("ATTACK",target,0);
+            }
+            if (pump && gap>2) return new Input("WAIT",v.pos,0);
+            if (pump && gap==1 && cleric && (policy&32)!=0 && "1".equals(v.source.rows.get("charge"+target)))
+                return new Input("ATTACK",target,0);
+            if (!pump && gap==2 && baits<3 && (wet || ((policy&2)!=0 && cleric) || ((policy&4)!=0 && !cleric))) {
+                baits++;
+                return new Input("WAIT",v.pos,0);
+            }
+            int best=-1, score=Integer.MIN_VALUE;
+            boolean spread=(policy&8)!=0;
+            for(int i=0;i<9;i++) {
+                int p=v.pos+(i%3-1)+(i/3-1)*v.width;
+                if(p==v.pos || !openStep(v,p) || downstairs(v.terrain(p)) || v.terrain(p)==Terrain.ENTRANCE) continue;
+                int d=distance(p,target,v.width);
+                if (pump?d<=gap:d>=gap) continue;
+                int value=0;
+                if (v.terrain(p)==Terrain.WATER) value+=(policy&16)!=0 ? 30 : 5;
+                if (v.ally>=0 && v.visible(v.ally))
+                    value+=(spread ? 4 : -4)*distance(p,v.ally,v.width);
+                for(int j=0;j<9;j++) {
+                    int c=p+(j%3-1)+(j/3-1)*v.width;
+                    if(c>=0 && c<v.width*v.height && distance(c,target,v.width)>d && openStep(v,c)) value+=3;
+                }
+                // Alternate left/right priority in ties; avoid always lining up in a narrow exit.
+                if (value>score || value==score && ((policy/64+sidesteps)&1)!=0) {
+                    best=p;score=value;
+                }
+            }
+            if(best>=0) { sidesteps++; return new Input("MOVE",best,0); }
+            return gap==1 ? new Input("ATTACK",target,0) : normal;
+        }
+
         Input pincer(PublicDungeon v, Input original) {
             if (v.depth!=5 || !v.offered || original.action.matches("REVIVE|EAT|DRINK|TRAVEL|CONSENT|CLOAK|GUIDING_LIGHT|HOLY_WEAPON"))
                 return original;
