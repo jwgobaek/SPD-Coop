@@ -14,9 +14,9 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RINGS = ('FORCE', 'SHARPSHOOTING', 'WEALTH')
-GLYPHS = ('FLOW', 'BRIMSTONE', 'OBFUSCATION', 'ANTIMAGIC', 'CAMOUFLAGE', 'VISCOSITY')
+GLYPHS = ('FLOW', 'BRIMSTONE', 'OBFUSCATION', 'ANTIMAGIC', 'CAMOUFLAGE', 'VISCOSITY', 'ENTANGLEMENT', 'THORNS')
 TCP = ('key', 'fuse', 'more-darts', 'stances', 'upper', 'armband', 'darts',
-       'passage', 'transmutation', 'reading', 'recycle', 'shared-keys', 'rations')
+       'passage', 'transmutation', 'reading', 'recycle', 'shared-keys', 'rations', 'rally')
 COLUMNS = ('test', 'suite', 'form', 'seat', 'language', 'feature', 'game')
 
 
@@ -31,6 +31,7 @@ VERSIONS = {
     'bf39b5a6f23ede773daddee487f07b4515fee046': (60, 180, 180),
     'dcf0111dc55ca073ab5bcd35cc9a2a07377f56f2': (61, 224, 206),
     'b0a89abd07ce76f239cc1b490775cf32a3bb3430': (62, 256, 226),
+    'ebc177b2475bf8d66df9802a7a7cc0e65cef4066': (63, 308, 256),
 }
 
 
@@ -49,7 +50,7 @@ def specification(mode, revision):
 def cases(ui, commit):
     revision = VERSIONS[commit][0]
     frozen = specification('desktop' if ui else 'tcp', revision)
-    if revision == 62:
+    if revision == 63:
         discovered = []
         for suite in (('armband',) if ui else TCP) + RINGS + GLYPHS:
             form = suite if suite in RINGS + GLYPHS else ''
@@ -102,9 +103,12 @@ def stages(feature, form):
     if form:
         return ['discovered-selection', 'discovered-committed'] + (
             ['armor-choice', 'armor-applied'] if form in GLYPHS else [])
-    if feature.startswith('prisonitemstance'):
+    if feature in ('prisonitemmintone', 'prisonitemmintall', 'prisonitemmintenergy', 'prisonitemmintbatch'):
+        return ['cancel', 'confirm', 'applied']
+    if feature in ('prisonitemembercall', 'prisonitememberrecall') or feature.startswith('prisonitemstance'):
         return ['applied']
-    if feature in ('prisonitemcurse', 'prisonitemcursekit', 'prisonitemmakebomb', 'prisonitemkitbomb', 'prisonitemfusion',
+    if feature in ('prisonitemmint', 'prisonitemmintkit', 'prisonitemember', 'prisonitememberkit',
+                   'prisonitemcurse', 'prisonitemcursekit', 'prisonitemmakebomb', 'prisonitemkitbomb', 'prisonitemfusion',
                    'prisonitemphase', 'prisonitemphasekit', 'prisonitemrecycle', 'prisonitemrecyclekit', 'prisonitemgrab', 'prisonitemgrabkit'):
         return ['preview', 'confirm', 'applied']
     if feature.startswith('readingmorph') or feature in ('prisonitemcursecast', 'prisonitemfusioncast', 'prisonitemrecyclecast'):

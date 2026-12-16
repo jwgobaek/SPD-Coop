@@ -176,3 +176,31 @@ since	mode	suite	form	feature	verb
 62	tcp	rations		prisonitemlocklinkcrystal	OPEN
 62	tcp	rations		prisonitemlocklinkgold	OPEN
 62	tcp	rations		prisonitemrunic	WEAPON_ABILITY
+63	desktop	armband		prisonitemember	-
+63	desktop	armband		prisonitemembercall	-
+63	desktop	armband		prisonitememberkit	-
+63	desktop	armband		prisonitememberrecall	-
+63	desktop	armband		prisonitemkatana	-
+63	desktop	armband		prisonitemmint	-
+63	desktop	armband		prisonitemmintall	-
+63	desktop	armband		prisonitemmintbatch	-
+63	desktop	armband		prisonitemmintenergy	-
+63	desktop	armband		prisonitemmintkit	-
+63	desktop	armband		prisonitemmintone	-
+63	desktop	glyph	ENTANGLEMENT	trinitybodyhistory	-
+63	desktop	glyph	THORNS	trinitybodyhistory	-
+63	tcp	glyph	ENTANGLEMENT	trinity	ARMOR_ABILITY
+63	tcp	glyph	ENTANGLEMENT	trinitybodyhistory	BODY_FORM
+63	tcp	glyph	THORNS	trinity	ARMOR_ABILITY
+63	tcp	glyph	THORNS	trinitybodyhistory	BODY_FORM
+63	tcp	rally		prisonitemember	BREW_ELEMENTAL
+63	tcp	rally		prisonitemembercall	CALL_ELEMENTAL
+63	tcp	rally		prisonitememberkit	BREW_ELEMENTAL
+63	tcp	rally		prisonitememberrecall	CALL_ELEMENTAL
+63	tcp	rally		prisonitemkatana	WEAPON_ABILITY
+63	tcp	rally		prisonitemmint	BREW_ALCHEMIZE
+63	tcp	rally		prisonitemmintall	CASH_ALL
+63	tcp	rally		prisonitemmintbatch	ENERGY_ALL
+63	tcp	rally		prisonitemmintenergy	ENERGY_ONE
+63	tcp	rally		prisonitemmintkit	BREW_ALCHEMIZE
+63	tcp	rally		prisonitemmintone	CASH_ONE

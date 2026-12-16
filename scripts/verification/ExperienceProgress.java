@@ -330,9 +330,21 @@ public final class ExperienceProgress {
                     }
                 }
                 String status=send(room,v,seat,game.player(seat),++seq[seat],input);
+                // Collect public post-commit observations for the report only. Neither
+                // replica's result is passed to the other seat's action selector.
+                if (tracePolicy && v.depth==5 && (v.monsters.containsValue("Goo")
+                        || game.life(0)!=CoopSession.Life.ALIVE || game.life(1)!=CoopSession.Life.ALIVE)) {
+                    for(int viewer=0;viewer<2;viewer++) {
+                        if (game.life(viewer)!=CoopSession.Life.ALIVE) continue;
+                        PublicDungeon after=view(clients[viewer],room,viewer);
+                        for (var row:after.source.rows.entrySet()) if (row.getKey().matches("m[0-9]+") && row.getValue().contains(",Goo,"))
+                            System.out.printf("GOO_POST n=%d seat=%d mob=%s pair=%b%n",n,viewer,row.getValue(),
+                                    game.life(0)==CoopSession.Life.ALIVE && game.life(1)==CoopSession.Life.ALIVE);
+                    }
+                }
                 if(tracePolicy) System.out.printf("DECISION n=%d d=%d seat=%d goal=%d dist=%d missing=%d direct=%b exit=%b offered=%b danger=%b base=%s face=%s before=%s rally=%s cover=%s final=%s result=%s fourth=%d delay=%d%n",
                         n,v.depth,seat,guides[seat].lastAlly,guides[seat].rallyDistance,guides[seat].missingTurns,
-                        v.ally>=0,guides[seat].knownExit>=0 || v.stair>=0,v.offered,!VaultPublicRoute.Guide.calm(v),
+                        v.ally>=0,guides[seat].knownExit>=0 || v.stair>=0 && VaultPublicRoute.Guide.downstairs(v.terrain(v.stair)),v.offered,!VaultPublicRoute.Guide.calm(v),
                         baseChoice,faceChoice,beforeChoice,proposed,covered,input,status,guides[seat].fourthEligible,guides[seat].rallyDecisions);
                 if (input.action.equals("BUY")) {
                     if (status.equals("APPLIED")) guides[seat].boughtSupply(v, input.cell);
