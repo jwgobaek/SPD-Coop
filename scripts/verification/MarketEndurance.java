@@ -10,8 +10,12 @@ import static org.junit.Assert.assertTrue;
 public final class MarketEndurance {
     private static void supply(CoopSession room) {
         room.beginElementalTrial();
+        boolean imbue = !Boolean.getBoolean("stability.untypedSummon");
+        System.out.println("ELEMENT_FIXTURE frostReagent="+imbue);
         for (int seat=0;seat<2;seat++) {
-            for (Item item : new Item[]{new SummonElemental().quantity(6),new PotionOfFrost().identify(false)}) {
+            Item stack = new SummonElemental().quantity(6);
+            Item[] materials = imbue ? new Item[]{stack,new PotionOfFrost().identify(false)} : new Item[]{stack};
+            for (Item item : materials) {
                 assertTrue(item.collect(room.hero(seat).belongings.backpack));
                 room.ownership.claim(item,room.player(seat));
             }

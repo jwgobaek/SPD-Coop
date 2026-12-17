@@ -847,6 +847,17 @@ public final class MixedRoomStability {
                             Dungeon.depth,Dungeon.branch,Dungeon.coop.defeated(),Dungeon.coop.stopReason(),
                             Dungeon.coop.hero(0).HP,Dungeon.coop.hero(1).HP);
                 }
+                // Preserve the engine fault before asking for a checkpoint. A stopped
+                // room has no new committed boundary and must never count as success.
+                if (Dungeon.coop.stopped()) {
+                    for (var heap : Dungeon.level.heaps.valueList()) {
+                        if (!heap.supportsFreezing()) {
+                            for (var item : heap.items)
+                                System.out.println("FAULT_UNSAFE_HEAP candidate="+heap.pos+" type="+item.getClass().getSimpleName());
+                        }
+                    }
+                    throw new IllegalStateException("Room stopped: "+Dungeon.coop.stopReason());
+                }
                 long elapsed = System.nanoTime()-opened;
                 com.watabou.utils.Bundle snapshot = Dungeon.coop.checkpoint();
                 int parked = snapshot.contains("parked") ? 1 : snapshot.contains("dormant")
