@@ -602,6 +602,12 @@ public abstract class Elemental extends Mob {
 
 		@Override
 		protected void rangedProc( Char enemy ) {
+			// The host advances the actor synchronously. Apply the same native draw as
+			// melee, without rendering a missile or scheduling next() a second time.
+			if (Dungeon.coop != null) {
+				meleeProc(enemy, 0);
+				return;
+			}
 			CursedWand.cursedZap(null, this, new Ballistica(pos, enemy.pos, Ballistica.STOP_TARGET), new Callback() {
 				@Override
 				public void call() {

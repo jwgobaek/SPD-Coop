@@ -340,7 +340,7 @@ public class CursedWand {
 			tryForWandProc(Actor.findChar(bolt.collisionPos), origin);
 			for (int i : PathFinder.NEIGHBOURS9){
 				if (!Dungeon.level.solid[bolt.collisionPos+i]){
-					CellEmitter.get(bolt.collisionPos+i).start(Speck.factory(Speck.BUBBLE), 0.25f, 40);
+					if (Dungeon.coop == null) CellEmitter.get(bolt.collisionPos+i).start(Speck.factory(Speck.BUBBLE), 0.25f, 40);
 				}
 			}
 			return true;
@@ -394,7 +394,7 @@ public class CursedWand {
 			PathFinder.buildDistanceMap(user.pos, BArray.not( Dungeon.level.solid, null ), 2 );
 			for (int i = 0; i < PathFinder.distance.length; i++) {
 				if (PathFinder.distance[i] < Integer.MAX_VALUE) {
-					Splash.at( i, 0x000000, 5);
+					if (Dungeon.coop == null) Splash.at( i, 0x000000, 5);
 					Char ch = Actor.findChar(  i );
 					//does not harm hero or allies when positive only
 					if (ch != null && (!positiveOnly || ch.alignment != Char.Alignment.ALLY)){
@@ -486,11 +486,11 @@ public class CursedWand {
 					toDamage = user;
 				}
 				toHeal.HP = Math.min(toHeal.HT, toHeal.HP + damage/2);
-				toHeal.sprite.emitter().burst(Speck.factory(Speck.HEALING), 3);
-				toHeal.sprite.showStatusWithIcon( CharSprite.POSITIVE, Integer.toString(damage/2), FloatingText.HEALING );
+				if (Dungeon.coop == null) toHeal.sprite.emitter().burst(Speck.factory(Speck.HEALING), 3);
+				if (Dungeon.coop == null) toHeal.sprite.showStatusWithIcon( CharSprite.POSITIVE, Integer.toString(damage/2), FloatingText.HEALING );
 
 				toDamage.damage(damage, new CursedWand());
-				toDamage.sprite.emitter().start(ShadowParticle.UP, 0.05f, 10);
+				if (Dungeon.coop == null) toDamage.sprite.emitter().start(ShadowParticle.UP, 0.05f, 10);
 
 				if (toDamage == Dungeon.hero){
 					Sample.INSTANCE.play(Assets.Sounds.CURSED);
@@ -543,10 +543,12 @@ public class CursedWand {
 
 			ArrayList<Char> affected = new ArrayList<>();
 
-			user.sprite.parent.add(new Lightning(user.pos - 1, user.pos + 1, null));
-			user.sprite.parent.add(new Lightning(user.pos - Dungeon.level.width(), user.pos + Dungeon.level.width(), null));
-			user.sprite.parent.add(new Lightning(user.pos - 1 - Dungeon.level.width(), user.pos + 1 + Dungeon.level.width(), null));
-			user.sprite.parent.add(new Lightning(user.pos - 1 + Dungeon.level.width(), user.pos + 1 - Dungeon.level.width(), null));
+			if (Dungeon.coop == null) {
+				user.sprite.parent.add(new Lightning(user.pos - 1, user.pos + 1, null));
+				user.sprite.parent.add(new Lightning(user.pos - Dungeon.level.width(), user.pos + Dungeon.level.width(), null));
+				user.sprite.parent.add(new Lightning(user.pos - 1 - Dungeon.level.width(), user.pos + 1 + Dungeon.level.width(), null));
+				user.sprite.parent.add(new Lightning(user.pos - 1 + Dungeon.level.width(), user.pos + 1 - Dungeon.level.width(), null));
+			}
 			for (int i : PathFinder.NEIGHBOURS9){
 				if (Actor.findChar(user.pos+i) != null){
 					affected.add(Actor.findChar(user.pos+i));
@@ -554,10 +556,12 @@ public class CursedWand {
 			}
 
 			int pos = bolt.collisionPos;
-			user.sprite.parent.add(new Lightning(pos - 1, user.pos + 1, null));
-			user.sprite.parent.add(new Lightning(pos - Dungeon.level.width(), pos + Dungeon.level.width(), null));
-			user.sprite.parent.add(new Lightning(pos - 1 - Dungeon.level.width(), pos + 1 + Dungeon.level.width(), null));
-			user.sprite.parent.add(new Lightning(pos - 1 + Dungeon.level.width(), pos + 1 - Dungeon.level.width(), null));
+			if (Dungeon.coop == null) {
+				user.sprite.parent.add(new Lightning(pos - 1, user.pos + 1, null));
+				user.sprite.parent.add(new Lightning(pos - Dungeon.level.width(), pos + Dungeon.level.width(), null));
+				user.sprite.parent.add(new Lightning(pos - 1 - Dungeon.level.width(), pos + 1 + Dungeon.level.width(), null));
+				user.sprite.parent.add(new Lightning(pos - 1 + Dungeon.level.width(), pos + 1 - Dungeon.level.width(), null));
+			}
 			for (int i : PathFinder.NEIGHBOURS9){
 				if (Actor.findChar(pos+i) != null && !affected.contains(Actor.findChar(pos+i))){
 					affected.add(Actor.findChar(pos+i));
@@ -570,7 +574,7 @@ public class CursedWand {
 				if (ch instanceof Hero) {
 					Buff.prolong(ch, Recharging.class, Recharging.DURATION/3f);
 					ScrollOfRecharging.charge(ch);
-					SpellSprite.show(ch, SpellSprite.CHARGE);
+					if (Dungeon.coop == null) SpellSprite.show(ch, SpellSprite.CHARGE);
 				}
 				//does not harm allies if positive only
 				if (ch.alignment != Char.Alignment.ALLY || !positiveOnly){
@@ -647,7 +651,7 @@ public class CursedWand {
 			for (Mob mob : Dungeon.level.mobs) {
 				mob.beckon( user.pos );
 			}
-			user.sprite.centerEmitter().start( Speck.factory( Speck.SCREAM ), 0.3f, 3 );
+			if (Dungeon.coop == null) user.sprite.centerEmitter().start( Speck.factory( Speck.SCREAM ), 0.3f, 3 );
 			if (positiveOnly){
 				Buff.affect(user, ScrollOfChallenge.ChallengeArena.class).setup(user.pos);
 				Sample.INSTANCE.play( Assets.Sounds.CHALLENGE );
@@ -710,11 +714,11 @@ public class CursedWand {
 				sheep.initialize(10);
 				sheep.pos = ch.pos;
 				ch.destroy();
-				ch.sprite.killAndErase();
+				if (Dungeon.coop == null) ch.sprite.killAndErase();
 				Dungeon.level.mobs.remove(ch);
 				TargetHealthIndicator.instance.target(null);
 				GameScene.add(sheep);
-				CellEmitter.get(sheep.pos).burst(Speck.factory(Speck.WOOL), 4);
+				if (Dungeon.coop == null) CellEmitter.get(sheep.pos).burst(Speck.factory(Speck.WOOL), 4);
 				Sample.INSTANCE.play(Assets.Sounds.PUFF);
 				Sample.INSTANCE.play(Assets.Sounds.SHEEP);
 				Dungeon.level.occupyCell(sheep);
@@ -901,29 +905,29 @@ public class CursedWand {
 							Burning burning = Buff.affect(ch, Burning.class);
 							burning.reignite(ch);
 							ch.damage(dmg, burning);
-							ch.sprite.emitter().burst(FlameParticle.FACTORY, 20);
+							if (Dungeon.coop == null) ch.sprite.emitter().burst(FlameParticle.FACTORY, 20);
 							break;
 						case 1:
 							ch.damage(dmg, new Frost());
 							if (ch.isAlive()) Buff.affect(ch, Frost.class, Frost.DURATION);
-							Splash.at( ch.sprite.center(), 0xFFB2D6FF, 20 );
+							if (Dungeon.coop == null) Splash.at( ch.sprite.center(), 0xFFB2D6FF, 20 );
 							break;
 						case 2:
 							Poison poison = Buff.affect(ch, Poison.class);
 							poison.set(3 + Dungeon.scalingDepth() / 2);
 							ch.damage(dmg, poison);
-							ch.sprite.emitter().burst(PoisonParticle.SPLASH, 20);
+							if (Dungeon.coop == null) ch.sprite.emitter().burst(PoisonParticle.SPLASH, 20);
 							break;
 						case 3:
 							Ooze ooze = Buff.affect(ch, Ooze.class);
 							ooze.set(Ooze.DURATION);
 							ch.damage(dmg, ooze);
-							Splash.at( ch.sprite.center(), 0x000000, 20 );
+							if (Dungeon.coop == null) Splash.at( ch.sprite.center(), 0x000000, 20 );
 							break;
 						case 4:
 							ch.damage(dmg, new Electricity());
 							if (ch.isAlive()) Buff.affect(ch, Paralysis.class, Paralysis.DURATION);
-							ch.sprite.emitter().burst(SparkParticle.FACTORY, 20);
+							if (Dungeon.coop == null) ch.sprite.emitter().burst(SparkParticle.FACTORY, 20);
 							break;
 					}
 
@@ -959,8 +963,8 @@ public class CursedWand {
 				Buff.affect(ch, Bless.class, Bless.DURATION);
 			}
 
-			new Flare(5, 48).color(0xFFFF00, true).show(user.sprite, 3f);
-			GameScene.flash(0x80FFFF40);
+			if (Dungeon.coop == null) new Flare(5, 48).color(0xFFFF00, true).show(user.sprite, 3f);
+			if (Dungeon.coop == null) GameScene.flash(0x80FFFF40);
 			Sample.INSTANCE.play(Assets.Sounds.TELEPORT);
 			GLog.p(Messages.get(CursedWand.class, "mass_invuln"));
 
@@ -987,7 +991,7 @@ public class CursedWand {
 			Buff.affect(user, TimeStasis.class, 100f);
 			Sample.INSTANCE.play(Assets.Sounds.TELEPORT);
 
-			user.sprite.emitter().burst(Speck.factory(Speck.STEAM), 10);
+			if (Dungeon.coop == null) user.sprite.emitter().burst(Speck.factory(Speck.STEAM), 10);
 			GLog.w(Messages.get(CursedWand.class, "petrify"));
 
 			return true;
@@ -1029,7 +1033,7 @@ public class CursedWand {
 				GameScene.add( Blob.seed(i, 15, Regrowth.class));
 			}
 
-			new Flare(8, 32).color(0xFFFF66, true).show(user.sprite, 2f);
+			if (Dungeon.coop == null) new Flare(8, 32).color(0xFFFF66, true).show(user.sprite, 2f);
 			Sample.INSTANCE.play(Assets.Sounds.TELEPORT);
 			GLog.p(Messages.get(CursedWand.class, "grass"));
 			//only grass, no fire, if positive only
@@ -1068,7 +1072,7 @@ public class CursedWand {
 			mimic.alignment = Char.Alignment.ENEMY;
 			//play vfx/sfx manually as mimic isn't in the scene yet
 			Sample.INSTANCE.play(Assets.Sounds.MIMIC, 1, 0.85f);
-			CellEmitter.get(mimic.pos).burst(Speck.factory(Speck.STAR), 10);
+			if (Dungeon.coop == null) CellEmitter.get(mimic.pos).burst(Speck.factory(Speck.STAR), 10);
 			mimic.items.clear();
 			GameScene.add(mimic);
 
@@ -1249,7 +1253,7 @@ public class CursedWand {
 			for (int i = 0; i < PathFinder.distance.length; i++) {
 				if (PathFinder.distance[i] < Integer.MAX_VALUE) {
 					if (!Dungeon.level.solid[i] || Dungeon.level.passable[i]) {
-						CellEmitter.floor(i).burst(PitfallParticle.FACTORY4, 8);
+						if (Dungeon.coop == null) CellEmitter.floor(i).burst(PitfallParticle.FACTORY4, 8);
 						positions.add(i);
 					}
 				}
