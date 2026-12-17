@@ -1,5 +1,9 @@
 # SPD-Coop 개발 진행 기록
 
+## SYNC65 감옥 전투와 텐구 첫 조우
+
+시드 1105 도적·성직자가 [SYNC64의 양쪽 식사 이후](docs/coop/sync64-results.md) 정상 7층부터 10층까지 함께 진입해 텐구를 만났다. 보스 처치와 가면 획득은 미달이다. 전체 JUnit 614건, 기본 Desktop 344건 및 독립 TCP 280건을 확인했다. 9층 공포 효과 ID 차이와 페이지 전송 경합은 [검증 결과](docs/coop/sync65-results.md)와 [재현 절차](docs/coop/sync65-handoff.md)에 정리했다.
+
 ## SYNC63 하수도 합류와 감옥 재진입
 
 시드 1105 도적과 성직자가 3층 정상 부모에서 재개해 Goo를 처치하고 둘 다 6층에 들어갔다. 다음 시작점은 6층 턴 3287, HP 13/15다. [경로와 검증 결과](docs/coop/rally-results.md)와 [비공개 재생 방법](docs/coop/replay-private-qa.md)을 함께 참조한다.
