@@ -17,7 +17,7 @@ import static org.junit.Assert.*;
  * image is reusable after unsupported effects. This is a diagnostic test. */
 public final class FrostHeapBoundary extends HeadlessDungeon {
     @Test public void inspectNativeFreezeAndRecoverLastCheckpoint() {
-        for (int seat=0;seat<2;seat++) for(int example=0;example<3;example++) {
+        for (int seat=0;seat<2;seat++) for(int example=0;example<4;example++) {
             Bundle saved;
             int cell, actor;
             long id;
@@ -28,7 +28,8 @@ public final class FrostHeapBoundary extends HeadlessDungeon {
                 cell=enemy.pos;
                 actor=enemy.id();
                 Potion item=example==0 ? new PotionOfHealing()
-                        : example==1 ? new PotionOfPurity() : new PotionOfStrength();
+                        : example==1 ? new com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfCleansing()
+                        : example==2 ? new PotionOfStrength() : new PotionOfPurity();
                 var heap=Dungeon.level.drop(item,cell);
                 assertEquals(cell,heap.pos);
                 id=game.ownership.identity(item);
@@ -51,7 +52,7 @@ public final class FrostHeapBoundary extends HeadlessDungeon {
                     } catch(IllegalStateException expected) {
                         assertEquals("Unsupported frozen heap",expected.getMessage());
                     }
-                    assertNotNull(((Rat)Actor.findById(actor)).buff(Chill.class));
+                    assertNull(((Rat)Actor.findById(actor)).buff(Chill.class));
                 }
             }
             try (var game=CoopSession.restore(saved)) {

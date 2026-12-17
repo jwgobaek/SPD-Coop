@@ -14,7 +14,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 RINGS = ('FORCE', 'SHARPSHOOTING', 'WEALTH')
-GLYPHS = ('FLOW', 'BRIMSTONE', 'OBFUSCATION', 'ANTIMAGIC', 'CAMOUFLAGE', 'VISCOSITY', 'ENTANGLEMENT', 'THORNS', 'POTENTIAL')
+GLYPHS = ('FLOW', 'BRIMSTONE', 'OBFUSCATION', 'ANTIMAGIC', 'CAMOUFLAGE', 'VISCOSITY', 'ENTANGLEMENT', 'THORNS', 'POTENTIAL', 'AFFECTION', 'STONE')
 TCP = ('key', 'fuse', 'more-darts', 'stances', 'upper', 'armband', 'darts',
        'passage', 'transmutation', 'reading', 'recycle', 'shared-keys', 'rations', 'rally', 'market')
 COLUMNS = ('test', 'suite', 'form', 'seat', 'language', 'feature', 'game')
@@ -28,6 +28,7 @@ def features(ui, flag, *names):
 
 # Freeze feature sets by game tree. Never apply the newest runner to an earlier result.
 VERSIONS = {
+    '7c2087f36eddc6f9beac883fd433bb1bd60d2dc5': (65, 344, 280),
     'bf39b5a6f23ede773daddee487f07b4515fee046': (60, 180, 180),
     'dcf0111dc55ca073ab5bcd35cc9a2a07377f56f2': (61, 224, 206),
     'b0a89abd07ce76f239cc1b490775cf32a3bb3430': (62, 256, 226),
@@ -55,7 +56,7 @@ def cases(ui, commit):
     frozen = specification('desktop' if ui else 'tcp', revision)
     if revision >= 63:
         # Retain the v63 comparison on this checkout without counting later additions.
-        later = set(specification('desktop' if ui else 'tcp', 64)) - set(frozen)
+        later = set(specification('desktop' if ui else 'tcp', max(v[0] for v in VERSIONS.values()))) - set(frozen)
         discovered = []
         for suite in (('armband',) if ui else TCP) + RINGS + GLYPHS:
             form = suite if suite in RINGS + GLYPHS else ''

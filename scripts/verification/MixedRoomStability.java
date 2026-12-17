@@ -374,7 +374,19 @@ public final class MixedRoomStability {
     // Isolated load fixture, installed once before the clients are released.
     // The public driver below has no reference back to the fixture or the live world.
     public static java.util.function.Consumer<CoopSession> furnish;
+    // Opt-in combat load fixture. All staging ends before the first receipt.
+    private static final boolean SKIRMISH=Boolean.getBoolean("stability.skirmish");
     private static void provision(CoopSession room) {
+        if (SKIRMISH) {
+            room.hero(0).HT=room.hero(0).HP=1500;
+            room.hero(1).HT=Integer.getInteger("stability.recoveryHealth",20);
+            room.hero(1).HP=4;
+            for(int i=0;i<4;i++) {
+                var ankh=new com.shatteredpixel.shatteredpixeldungeon.items.Ankh();
+                room.ownership.claim(ankh,room.player(1));
+                assertTrue(ankh.collect(room.hero(1).belongings.backpack));
+            }
+        }
         Hero user=room.hero(1);
         var kit=new com.shatteredpixel.shatteredpixeldungeon.items.artifacts.AlchemistsToolkit();
         assertNull(user.belongings.artifact);
@@ -419,6 +431,7 @@ public final class MixedRoomStability {
                     || Dungeon.level.heaps.get(at)!=null || Dungeon.level.getTransition(at)!=null) continue;
             if(chest) {
                 var rat=new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat();
+                if (SKIRMISH) rat.HT=rat.HP=430;
                 rat.pos=at;
                 com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.add(rat);
                 if (++enemies==2) break;
@@ -437,15 +450,17 @@ public final class MixedRoomStability {
     private int swaps, casts, stases, attempts;
     private final int[] nextCall = new int[2];
     private boolean triedRescue;
+    private int rescues;
     private VaultPublicRoute.Input activity(PublicDungeon v,int request) {
         if (Boolean.getBoolean("stability.partyCare")) {
-            if (!triedRescue && v.ally>=0 && v.visible(v.ally)
+            if ((!triedRescue || SKIRMISH && rescues<5) && v.ally>=0 && v.visible(v.ally)
                     && VaultPublicRoute.adjacent(v.pos,v.ally,v.width)
                     && "DOWNED".equals(v.source.rows.get("allylife"))) {
                 triedRescue=true;
+                rescues++;
                 return new VaultPublicRoute.Input("REVIVE",v.ally,0);
             }
-            if (v.hp*2<v.maxHp) for (var item:v.belongings) {
+            if ((!SKIRMISH || v.hp>4 || rescues>=2) && v.hp*2<v.maxHp) for (var item:v.belongings) {
                 if ("HEALING".equals(item.kind) && v.actions(item).contains("DRINK"))
                     return new VaultPublicRoute.Input("DRINK",v.pos,item.id);
             }
@@ -640,7 +655,9 @@ public final class MixedRoomStability {
             }
             VaultPublicRoute.Input first=stage==null?null:ready.get(90,TimeUnit.SECONDS);
             int seat=0;
+            long stop=System.nanoTime()+Long.getLong("stability.durationSeconds",1800L)*1_000_000_000L;
             for(int n=0;n<budget;n++) {
+                if(SKIRMISH && System.nanoTime()>=stop) break;
                 if((n==0 && first!=null) || n==15 || n%100==99) {
                     clients[1].close();
                     clients[1]=LanClient.synchronizedGame(addr);

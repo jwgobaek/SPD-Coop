@@ -32,7 +32,7 @@ def main():
     parser.add_argument('--extra-swords', action='store_true', help='Exercise the three additional native Cleave weapons.')
     parser.add_argument('--fuse', action='store_true', help='Armed heap items, chain, pickup and dormant floor recovery.')
     parser.add_argument('--darts', action='store_true')
-    parser.add_argument('--glyph', choices=('BRIMSTONE','FLOW','OBFUSCATION','ANTIMAGIC','CAMOUFLAGE','VISCOSITY','THORNS','ENTANGLEMENT','POTENTIAL'))
+    parser.add_argument('--glyph', choices=('BRIMSTONE','FLOW','OBFUSCATION','ANTIMAGIC','CAMOUFLAGE','VISCOSITY','THORNS','ENTANGLEMENT','POTENTIAL','AFFECTION','STONE'))
     parser.add_argument('--market', action='store_true')
     parser.add_argument('--rally', action='store_true')
     parser.add_argument('--rations', action='store_true')
@@ -103,7 +103,7 @@ def main():
                     'prisonitemcombogloves','prisonitemcombosai','prisonitemcombogauntlet',
                     'prisonitemgrab','prisonitemgrabkit','prisonitemgrabcast','prisonitemgrabpins')
     if args.market:
-        features = ('prisonitememberbindfire', 'prisonitememberbindice', 'prisonitememberbindshock', 'prisonitememberbindchaos', 'prisonitemstancewhip')
+        features = ('prisonitememberbindfire', 'prisonitememberbindice', 'prisonitememberbindshock', 'prisonitememberbindchaos', 'prisonitemstancewhip','prisonitemstanceflail')
     if args.rally:
         features = ('prisonitemmint', 'prisonitemmintkit', 'prisonitemmintone', 'prisonitemmintall', 'prisonitemmintenergy', 'prisonitemmintbatch', 'prisonitemember', 'prisonitememberkit', 'prisonitemembercall', 'prisonitememberrecall', 'prisonitemkatana')
     if args.rations:

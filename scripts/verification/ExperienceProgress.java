@@ -303,6 +303,7 @@ public final class ExperienceProgress {
                 input=guides[seat].afterRations(v,input);
                 int footwork=Integer.getInteger("trial.footwork",-1);
                 if (footwork>=0) input=guides[seat].formation(v,input,footwork);
+                input=guides[seat].decideCombat(v,input,n);
                 if (Boolean.getBoolean("trial.adjacentExit") && input.action.equals("MOVE")
                         && (VaultPublicRoute.Guide.downstairs(v.terrain(input.cell)) || v.terrain(input.cell)==com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.ENTRANCE))
                     input = new VaultPublicRoute.Input("WAIT",0,0);
@@ -342,6 +343,7 @@ public final class ExperienceProgress {
                     }
                 }
                 String status=send(room,v,seat,game.player(seat),++seq[seat],input);
+                if (!status.equals("APPLIED")) guides[seat].failedActions.add(v.pos+"/"+input);
                 if (v.depth>=6 && System.getProperty("trial.purchase")!=null && status.equals("APPLIED") && game.life(seat)==CoopSession.Life.ALIVE) {
                     var after=view(clients[seat],room,seat);
                     if (input.action.equals("EAT") && status.equals("APPLIED")) guides[seat].ateSupply(v,after,input.item);
@@ -398,7 +400,7 @@ public final class ExperienceProgress {
                 else if (input.item!=0) guides[seat].rejectedItems.add(input.item);
                 else if (input.action.equals("OPEN")) guides[seat].rejectedChests.add(input.cell);
                 else if (input.action.equals("REVIVE")) guides[seat].reviveDenied=true;
-                else if (input.action.equals("MOVE")) guides[seat].blocked.add(input.cell);
+                else if (input.action.equals("MOVE")) guides[seat].failedMove(v,input.cell);
                 else {result=input.action+"/"+status;break;}
                 for (int s=0;s<2;s++) {
                     boolean fallen=game.life(s)!=CoopSession.Life.ALIVE;

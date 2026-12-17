@@ -10,6 +10,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 LEGACY_GAME = 'ebc177b2475bf8d66df9802a7a7cc0e65cef4066'
+GAME64 = '14370111721ef35d8ba965fdc345fb80d0587cd9'
+TOOLS64 = 'bcdaa218701113279c21ea262058aeefd349659b'
 LEGACY_TOOLS = '0934301c6d784958e5975e71851ebb57adcc8329'
 COLUMNS = ('test,suite,form,seat,language,feature,game,coverage,staged_role,expected_request_seat,'
            'expected_files,expected_relative_paths,review_status,actual_request_seat,notes,since,'
@@ -17,13 +19,15 @@ COLUMNS = ('test,suite,form,seat,language,feature,game,coverage,staged_role,expe
 
 
 def export(args):
-    here = (args.legacy_root.resolve() / 'scripts') if args.legacy_root else HERE
+    checkout = args.legacy_root or args.sync64_root
+    here = (checkout.resolve() / 'scripts') if checkout else HERE
     audit = runpy.run_path(str(here / 'audit-content-evidence.py'))
-    game = LEGACY_GAME if args.legacy_root else args.game
+    game = LEGACY_GAME if args.legacy_root else GAME64 if args.sync64_root else args.game
     revision, ui_count, tcp_count = audit['VERSIONS'][game]
     git = ['git', '-C', str(here), 'rev-parse']
-    ref = LEGACY_TOOLS if args.legacy_root else subprocess.check_output(git + ['HEAD'], text=True).strip()
-    if args.legacy_root and subprocess.check_output(git + ['HEAD'], text=True).strip() != ref:
+    current = subprocess.check_output(git + ['HEAD'], text=True).strip()
+    ref = LEGACY_TOOLS if args.legacy_root else TOOLS64 if args.sync64_root else current
+    if checkout and current != ref:
         raise ValueError('Use a detached worktree at ' + ref)
     with (here / 'content-cases.tsv').open(encoding='utf-8') as f:
         rows = list(csv.DictReader(f, delimiter='\t'))
@@ -89,6 +93,7 @@ if __name__ == '__main__':
     parser.add_argument('out', type=Path)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--legacy-root', type=Path, help='Pinned SYNC63 verification checkout')
+    group.add_argument('--sync64-root', type=Path, help='Pinned SYNC64 verification checkout')
     group.add_argument('--game', help='Registered full game commit SHA')
     parser.add_argument('--review-root', type=Path, help='Run the evidence checks on the supplied private root')
     if not __debug__:

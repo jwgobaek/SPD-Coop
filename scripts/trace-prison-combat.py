@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Instrument a replay classpath, never a live player or a guide. Check canonical end state."""
+import argparse, csv, gzip, hashlib, json, re, subprocess
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PKG = 'com.shatteredpixel.shatteredpixeldungeon'
+
+
+def compile_trace(cp, out, source=None):
+    out.mkdir(parents=True)
+    sources = {}
+    for path in ('actors/Actor', 'actors/Char', 'actors/mobs/Skeleton', 'actors/mobs/Swarm'):
+        src = ROOT / 'core/src/main/java' / PKG.replace('.', '/') / (path + '.java')
+        sources[src.name] = src.read_text() if source is None else subprocess.check_output(
+            ['git', 'show', source + ':' + src.relative_to(ROOT).as_posix()], cwd=ROOT, text=True)
+    guide = ROOT / 'scripts/verification'
+    sources['ExperienceProgress.java'] = (guide / 'ExperienceProgress.java').read_text()
+
+    def hook(cls, line, before='', after=''):
+        name = cls + '.java'
+        src = sources[name]
+        if src.count(line) != 1:
+            raise ValueError(line)
+        sources[name] = src.replace(line, before + '\n' + line + '\n' + after)
+    hook('Actor', 'private static float now = 0;', after="""
+    public static int traceId(Object o){ return o instanceof Actor ? ((Actor)o).id : -1; }
+    public static void trace(Object... row) {
+        StringBuilder b=new StringBuilder("TRACE");
+        for(Object a:row)b.append(' ').append(a);
+        System.out.println(b);
+    }
+    """)
+    hook('Actor', 'doNext = acting.act();', 'trace("RUN",now,acting.id,acting.getClass().getSimpleName());')
+    hook('Char', 'int effectiveDamage = enemy.defenseProc( this, Math.round(dmg) );',
+         'trace("HIT",traceId(this),traceId(enemy),Math.round(dmg),dr);')
+    hook('Char', 'HP -= dmg;', after="""
+        if (this instanceof Hero) {
+            StringBuilder effects = new StringBuilder();
+            for(Buff b:buffs()) effects.append(b.getClass().getSimpleName()).append(',');
+            trace("LOSS", Dungeon.coop.hero(0)==this ? 0 : 1, beforeHit, HP, shielded,
+                src==null ? "unknown" : src.getClass().getSimpleName(),traceId(src),pos,effects);
+        }
+    """)
+    hook('Skeleton', 'ch.damage( damage, this );',
+         'trace("BLAST",traceId(this),pos,traceId(ch),ch.pos,damage);')
+    hook('Skeleton', 'int damage = Math.round(Random.NormalIntRange(6, 12));',
+         after='trace("ROLL",traceId(this),traceId(ch),damage);')
+    hook('Swarm', 'HP -= clone.HP;', after='trace("SPLIT",traceId(this),traceId(clone),pos,clone.pos,HP,clone.HP,SPLIT_DELAY);')
+    hook('ExperienceProgress', 'if (++seq[seat]!=Long.parseLong(f[1]) || current.source.version!=Long.parseLong(f[2])',
+         """com.shatteredpixel.shatteredpixeldungeon.actors.Actor.trace("INPUT",count,seat,f[3],f[4],f[5],current.pos,current.hp,current.ally,current.monsters,"width="+current.width);""")
+    files = []
+    for name, text in sources.items():
+        target = out / name
+        target.write_text(text)
+        files.append(target)
+    subprocess.run(['javac','--release','11','-cp',cp,'-d',out,*files,
+                    guide/'VaultPublicRoute.java',guide/'ComboSlots.java'],check=True)
+
+
+def digest(path):
+    data = json.loads(gzip.decompress(path.read_bytes()))
+    return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def run(cp, classes, parent, ledger, folder, reference):
+    folder.mkdir(parents=True)
+    target = folder / 'replayed.bundle'
+    with (folder/'trace.log').open('x') as f:
+        subprocess.run(['java','-Xmx384m','-cp',str(classes)+':'+cp,'-Dtrial.front=ROGUE','-Dtrial.partner=CLERIC',
+            '-Dtrial.resumeGame='+str(parent),'-Dtrial.replayInputs='+str(ledger),'-Dtrial.saveGame='+str(target),
+            PKG+'.lan.ExperienceProgress','last','1105',str(len(ledger.read_text().splitlines()))],
+            check=True,cwd=ROOT/'core/src/main/assets',stdout=f,stderr=subprocess.STDOUT)
+    if digest(target)!=reference:
+        raise ValueError('Divergence '+str(folder))
+    print('MATCH',folder.name,reference,flush=True)
+
+
+if __name__=='__main__':
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('cp')
+    ap.add_argument('archive',type=Path)
+    ap.add_argument('out',type=Path)
+    ap.add_argument('--current',nargs='+',metavar='COHORT',
+                    help='Replay named campaign subdirectories with the current engine, using local parent basenames')
+    args=ap.parse_args()
+    base=args.archive.resolve()
+    out=args.out.resolve()
+    if args.current:
+        compile_trace(args.cp,out/'classes')
+        for name in args.current:
+            batch=base/name
+            inputs=sorted(batch.glob('*/inputs.tsv'))
+            if not inputs:
+                raise ValueError(batch)
+            for ledger in inputs:
+                trial=ledger.parent
+                resume=re.search(r'-Dtrial.resumeGame=(\S+)',(trial/'args.log').read_text())
+                parent=base/Path(resume[1]).name
+                reference=digest(trial/'end.bundle')
+                run(args.cp,out/'classes',parent,ledger,out/(batch.name+'_'+trial.name),reference)
+        raise SystemExit()
+    compile_trace(args.cp,out/'classes','14370111721ef35d8ba965fdc345fb80d0587cd9')
+    seen=set()
+    with (base/'checks/extra-ledgers.tsv').open() as f:
+        for r in csv.DictReader(f, delimiter='\t'):
+            key=r['parentCanonical'],r['ledger']
+            if key in seen:
+                continue
+            seen.add(key)
+            parent=base/'campaign'/r['parent']
+            ledger=base/r['batch']/r['run']/'inputs.tsv'
+            if digest(parent)!=key[0] or hashlib.sha256(ledger.read_bytes()).hexdigest()!=key[1]:
+                raise ValueError(r['run'])
+            run(args.cp,out/'classes',parent,ledger,out/r['run'],r['final_canonical'])

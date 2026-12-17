@@ -14,6 +14,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfRegrowth.Lotus
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfWarding.Ward;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import java.util.List;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Wandmaker;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -26,7 +27,12 @@ public final class AllyProjectionComparison extends HeadlessDungeon {
                 var rat=CoopMageTest.encounter(room,seat);
                 rat.pos=room.hero(seat).pos-offset;
                 for (Mob ally : List.of(new Ward(),new EarthGuardian(),new Lotus(),
-                        new LightAlly(1),new ShadowAlly(room.hero(seat)),new HawkAlly(),new AfterImage(),new NinjaLog())) {
+                        new LightAlly(1),new ShadowAlly(room.hero(seat)),new HawkAlly(),new AfterImage(),new NinjaLog(),
+                        new Wandmaker())) {
+                    // Projection fixture only. A quest giver on depth 1 is filtered
+                    // by basicMob before either replica could receive its cell.
+                    int savedDepth=Dungeon.depth;
+                    if (ally instanceof Wandmaker) Dungeon.depth=8;
                     String kind=ally.getClass().getSimpleName();
                     ally.pos=room.hero(seat).pos+offset;
                     if (ally.HT==0) ally.HP=ally.HT=1;
@@ -35,7 +41,7 @@ public final class AllyProjectionComparison extends HeadlessDungeon {
                     var both=ProjectionChecks.decodedSeat(room,seat);
                     assertEquals(kind,both.monsters.get(ally.pos));
                     // Lotus is a stationary neutral NPC in the original, not an ALLY actor.
-                    assertEquals(kind,ally instanceof Lotus ? null : "1",both.source.rows.get("friendly"+ally.pos));
+                    assertEquals(kind,ally instanceof Lotus || ally instanceof Wandmaker ? null : "1",both.source.rows.get("friendly"+ally.pos));
                     assertFalse(kind,VaultPublicRoute.Guide.enemy(both,ally.pos));
                     assertEquals(kind,List.of(rat.pos),ExperienceProgress.visibleAttackTargets(both));
                     Dungeon.level.mobs.remove(rat);
@@ -49,6 +55,7 @@ public final class AllyProjectionComparison extends HeadlessDungeon {
                     Dungeon.level.mobs.add(rat);
                     Actor.remove(ally);
                     Dungeon.level.mobs.remove(ally);
+                    Dungeon.depth=savedDepth;
                 }
             }
         }
