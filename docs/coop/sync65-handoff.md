@@ -55,6 +55,17 @@ cmp "$tmp/compared.tsv" "$qa/checks/junit.tsv"
 
 CSV에 도구 커밋이 들어가므로 바이트 비교에는 표에 적은 정확한 커밋을 사용한다. SYNC63과 64는 각각 당시의 검증기 루트와 함께 `--legacy-root`, `--sync64-root`로 내보낸다. 기본 표는 624개 사례다. `checks/field-trials.tsv`의 시험방 주문과 `pair-b`, `idle-a`는 별도 검증한다. 신규 주문 화면 시험은 기존 소환 방을 준비하는 시험 코드를 재사용하고 `watch.scenario`로 실제 시나리오를 구분한다. 성공 근거는 각 결과 화면, 요청 동사, 상태 소비와 일치한 영수증이다. 공개 코드의 표 생성만으로 재실행을 증명할 수 없다.
 
+## 결투가 집계 대조
+
+위에서 생성한 `melee65.tsv`를 사용한다. `CP64`는 이전 게임에서 얻은 절대 경로다. 아래 결과는 기본 무기의 기술 허용 조건이다. 능력 실사용은 별도의 전투와 회귀 증거로 확인한다.
+
+```bash
+javac --release 11 -cp "$CP" -d "$tmp/roster" scripts/verification/WatchMeleeRoster.java
+for cp in "$CP64" "$CP"; do
+ (cd core/src/main/assets && java -cp "$tmp/roster:$cp" WatchMeleeRoster "$tmp/pools/melee65.tsv")
+done
+```
+
 ## 다음 시작점
 
 1. 정상 텐구 재개에는 `lock-1.bundle`을 사용한다. 정규화 SHA-256은 `87c6cfb8da37f874c7ff05b6d0a1b26a13340e93859a67f781160ae7b9dfe429`이다. 초반부터 바꾸려면 `prison-ten.bundle` 또는 `regroup-1.bundle`에서 시작한다. 각자의 공개 지식만으로 장비, 경험치와 회복 수단을 먼저 확보한다.
