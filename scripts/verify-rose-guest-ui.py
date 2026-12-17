@@ -21,6 +21,7 @@ def main():
     parser.add_argument('--spellbook-effects', action='store_true', help='Exercise the two physical scrolls, hourglass and three weapon abilities.')
     parser.add_argument('--features', nargs='+', help='Run only the named features of the selected suite.')
     parser.add_argument('--list-cases', action='store_true', help='Print the selected features without starting a game.')
+    parser.add_argument("--languages", nargs="+", choices=("ko", "en"), default=("en", "ko"), help="Run a subset when retrying a failed desktop language.")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     output = args.output.resolve()
@@ -64,7 +65,7 @@ def main():
         print(*features, sep='\n')
         return
     output.mkdir(parents=True, exist_ok=False)
-    for language in ('en', 'ko'):
+    for language in args.languages:
         for feature in features:
             screenshots = output / language / feature
             screenshots.mkdir(parents=True)
