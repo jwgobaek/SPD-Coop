@@ -56,9 +56,19 @@ public class Flail extends MeleeWeapon {
 
 	private static int spinBoost = 0;
 
+    // The headless attack resolves synchronously. Scope the bonus to this
+    // weapon until the attack returns, including misses and lethal hits.
+    private int seatBoost;
+    public void finishSpin(Hero owner, Char enemy) {
+        if (seatBoost==0) return;
+        seatBoost=0;
+        if (!enemy.isAlive()) onAbilityKill(owner,enemy);
+    }
+
 	@Override
 	public int damageRoll(Char owner) {
-		int dmg = super.damageRoll(owner) + spinBoost;
+		if (Dungeon.coop!=null) return super.damageRoll(owner)+seatBoost;
+        int dmg = super.damageRoll(owner) + spinBoost;
 		if (spinBoost > 0) Sample.INSTANCE.play(Assets.Sounds.HIT_STRONG);
 		spinBoost = 0;
 		return dmg;
@@ -67,7 +77,14 @@ public class Flail extends MeleeWeapon {
 	@Override
 	public float accuracyFactor(Char owner, Char target) {
 		SpinAbilityTracker spin = owner.buff(SpinAbilityTracker.class);
-		if (spin != null && spinBoost == 0) {
+		if (Dungeon.coop!=null) {
+            if (spin!=null) {
+                spin.detach();
+                seatBoost=spin.spins * augment.damageFactor(8 + 2*buffedLvl());
+            }
+            return seatBoost!=0 ? Float.POSITIVE_INFINITY : super.accuracyFactor(owner,target);
+        }
+        if (spin != null && spinBoost == 0) {
 			Actor.add(new Actor() {
 				{ actPriority = VFX_PRIO; }
 				@Override
@@ -95,7 +112,7 @@ public class Flail extends MeleeWeapon {
 
 	@Override
 	protected int baseChargeUse(Hero hero, Char target){
-		if (Dungeon.hero.buff(SpinAbilityTracker.class) != null){
+		if (hero.buff(SpinAbilityTracker.class) != null){
 			return 0;
 		} else {
 			return 1;
@@ -103,7 +120,7 @@ public class Flail extends MeleeWeapon {
 	}
 
 	@Override
-	protected void duelistAbility(Hero hero, Integer target) {
+	public void duelistAbility(Hero hero, Integer target) {
 
 		SpinAbilityTracker spin = hero.buff(SpinAbilityTracker.class);
 		if (spin != null && spin.spins >= 3){
@@ -118,8 +135,8 @@ public class Flail extends MeleeWeapon {
 
 		spin.spins++;
 		Buff.prolong(hero, SpinAbilityTracker.class, 3f);
-		Sample.INSTANCE.play(Assets.Sounds.CHAINS, 1, 1, 0.9f + 0.1f*spin.spins);
-		hero.sprite.operate(hero.pos);
+		if (Dungeon.coop==null) Sample.INSTANCE.play(Assets.Sounds.CHAINS, 1, 1, 0.9f + 0.1f*spin.spins);
+		if (Dungeon.coop==null) hero.sprite.operate(hero.pos);
 		hero.spendAndNext(Actor.TICK);
 		BuffIndicator.refreshHero();
 

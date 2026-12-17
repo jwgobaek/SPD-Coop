@@ -153,6 +153,38 @@ public class ReclaimTrap extends TargetedSpell {
 		}
 	}
 
+    /** Only AlarmTrap has an approved headless path in the field trial. */
+    public boolean useAlarm(Hero hero, int cell) {
+        if (Dungeon.coop==null || !Dungeon.coop.elementalTrial() || !Dungeon.level.insideMap(cell)
+                || !Dungeon.coop.knowledge(hero).visible(cell)
+                || hero.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune.class)!=null
+                || new Ballistica(hero.pos,cell,collisionProperties).collisionPos!=cell) return false;
+        ReclaimedTrap stored=hero.buff(ReclaimedTrap.class);
+        if (stored==null) {
+            Trap t=Dungeon.level.traps.get(cell);
+            if (t==null || !t.active || !t.visible || t.getClass()!=com.shatteredpixel.shatteredpixeldungeon.levels.traps.AlarmTrap.class)
+                return false;
+            t.disarm();
+            ScrollOfRecharging.charge(hero);
+            Buff.affect(hero,ReclaimedTrap.class).trap=t.getClass();
+            Invisibility.dispel(hero);
+            hero.spendAndNext(timeToCast());
+        } else {
+            if (stored.trap!=com.shatteredpixel.shatteredpixeldungeon.levels.traps.AlarmTrap.class) return false;
+            Trap t=Reflection.newInstance(stored.trap);
+            stored.detach();
+            t.pos=cell;
+            t.reclaimed=true;
+            t.activate();
+            if (detach(hero.belongings.backpack)==null) throw new IllegalStateException("Missing trap spell");
+            Invisibility.dispel(hero);
+            hero.spendAndNext(timeToCast());
+            if (com.watabou.utils.Random.Float()<talentChance)
+                com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent.onScrollUsed(hero,hero.pos,talentFactor,getClass());
+        }
+        return true;
+    }
+
 	public static class ReclaimedTrap extends Buff {
 
 		{

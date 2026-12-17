@@ -89,7 +89,7 @@ public class CoopScene extends PixelScene {
                     }
                 }));
                 break;
-            case "PHASE_SHIFT": case "GRAB": case "INSERT": case "STEAL": case "CHAIN_CAST": case "ROOT_AIM": case "ROSE_DIRECT": case "SCRY":
+            case "RECLAIM": case "PHASE_SHIFT": case "GRAB": case "INSERT": case "STEAL": case "CHAIN_CAST": case "ROOT_AIM": case "ROSE_DIRECT": case "SCRY":
                 targetView=view; targetMove=action; targetStaff=item; renderFrame();
                 break;
             case "ROOT_SELF":
@@ -672,6 +672,10 @@ public class CoopScene extends PixelScene {
             if ("INSERT".equals(targetMove)) {
                 if (targetView == view && view.terrain(cell) >= 0
                         && controller.act(view.source, targetMove, cell, targetStaff.id)) cancelAim();
+                return;
+            }
+            if ("RECLAIM".equals(targetMove)) {
+                if (targetView==view && view.visible(cell) && controller.act(view.source,targetMove,cell,targetStaff.id)) cancelAim();
                 return;
             }
             if ("PHASE_SHIFT".equals(targetMove)) {

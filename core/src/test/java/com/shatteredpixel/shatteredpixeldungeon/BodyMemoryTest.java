@@ -22,6 +22,9 @@ import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Thorns;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding;
 import com.shatteredpixel.shatteredpixeldungeon.plants.Earthroot;
 import org.junit.Test;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Charm;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Affection;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Stone;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Potential;
 import static com.shatteredpixel.shatteredpixeldungeon.CoopFloorsTest.step;
 import static com.shatteredpixel.shatteredpixeldungeon.CoopSession.Action.*;
@@ -41,6 +44,9 @@ public class BodyMemoryTest extends HeadlessDungeon {
     @Test public void thornsMakesTheHostileAttackerBleed() throws Exception { verify("THORNS"); }
 
     @Test public void potentialChargesOnlyTheWearersWand() throws Exception { verify("POTENTIAL"); }
+
+    @Test public void affectionCharmsForTheWearer() throws Exception { verify("AFFECTION"); }
+    @Test public void stoneUsesTheWearersEvasion() throws Exception { verify("STONE"); }
 
     private void verify(String name) throws Exception {
         String old=System.setProperty("spd.selector.glyph",name);
@@ -81,7 +87,19 @@ public class BodyMemoryTest extends HeadlessDungeon {
                     assertEquals(actor,h.buff(BodyFormBuff.class).id());
                     assertTrue(SealArtsTest.published(g,"trinity",seat));
                     var peer=g.hero(1-seat);
-                    if (name.equals("POTENTIAL")) {
+                    if (name.equals("AFFECTION") || name.equals("STONE")) {
+                        var foe=CoopMageTest.encounter(g,seat);
+                        if (name.equals("AFFECTION")) {
+                            assertTrue(h.glyphLevel(Affection.class)>=0);
+                            for (int i=0;i<120 && foe.buff(Charm.class)==null;i++) h.belongings.armor().proc(foe,h,6);
+                            assertEquals(h.id(),foe.buff(Charm.class).object);
+                            assertEquals(-1,peer.glyphLevel(Affection.class));
+                        } else {
+                            assertTrue(h.glyphLevel(Stone.class)>=0);
+                            assertTrue(h.belongings.armor().proc(foe,h,100)<100);
+                            assertEquals(-1,peer.glyphLevel(Stone.class));
+                        }
+                    } else if (name.equals("POTENTIAL")) {
                         var own=new WandOfMagicMissile();
                         var other=new WandOfMagicMissile();
                         MultiAlchemyTest.pick(g,seat,own);
@@ -158,6 +176,8 @@ public class BodyMemoryTest extends HeadlessDungeon {
                     assertEquals(-1,h.glyphLevel(Entanglement.class));
                     assertEquals(-1,h.glyphLevel(Thorns.class));
                     assertEquals(-1,h.glyphLevel(Potential.class));
+                    assertEquals(-1,h.glyphLevel(Affection.class));
+                    assertEquals(-1,h.glyphLevel(Stone.class));
                 }
             }
         } finally {

@@ -38,6 +38,8 @@ import com.shatteredpixel.shatteredpixeldungeon.items.spells.SummonElemental;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.Recycle;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.TelekineticGrab;
 import com.shatteredpixel.shatteredpixeldungeon.items.spells.PhaseShift;
+import com.shatteredpixel.shatteredpixeldungeon.items.spells.ReclaimTrap;
+import com.shatteredpixel.shatteredpixeldungeon.items.spells.BeaconOfReturning;
 import com.shatteredpixel.shatteredpixeldungeon.items.LiquidMetal;
 import com.shatteredpixel.shatteredpixeldungeon.items.bombs.Bomb;
 import com.shatteredpixel.shatteredpixeldungeon.CoopAlchemy;
@@ -567,6 +569,13 @@ final class SeatProjection {
                         int energy=item.energyVal();
                         if (value>0 || energy>0) rows.put("convert"+ids.get(item),selection+","+value+","+energy);
                     }
+                    if (game.elementalTrial() && item instanceof BeaconOfReturning) {
+                        var beacon=hero.buff(BeaconOfReturning.BeaconTracker.class);
+                        rows.put("beacon"+ids.get(item),beacon!=null && beacon.returnDepth==Dungeon.depth
+                                && beacon.returnBranch==Dungeon.branch ? "here" : "set");
+                    }
+                    if (game.elementalTrial() && item instanceof ReclaimTrap)
+                        rows.put("reclaim"+ids.get(item),hero.buff(ReclaimTrap.ReclaimedTrap.class)==null?"take":"use");
                     if (game.elementalTrial() && SummonElemental.reagent(item))
                         rows.put("elementtarget"+ids.get(item),Integer.toString(selection));
                     if (game.elementalTrial() && item instanceof SummonElemental && ((SummonElemental)item).validForm())
@@ -878,6 +887,8 @@ final class SeatProjection {
             charges = ","+book.charges()+","+book.capacity();
         }
         if (!slot.startsWith("F") && item instanceof Bomb) kind="BOMB";
+        if (!slot.startsWith("F") && item instanceof BeaconOfReturning) kind="BEACON";
+        if (!slot.startsWith("F") && item instanceof ReclaimTrap) kind="RECLAIM";
         if (!slot.startsWith("F") && item instanceof PhaseShift) kind="PHASE_SHIFT";
         if (!slot.startsWith("F") && item instanceof TelekineticGrab) kind="GRAB";
         if (!slot.startsWith("F") && item instanceof Recycle) kind="RECYCLE";

@@ -818,6 +818,7 @@ public final class CoopRenderSmoke {
             case "prisonitemcombosai-input": sprite=ItemSpriteSheet.SAI; break;
             case "prisonitemcombogauntlet-input": sprite=ItemSpriteSheet.GAUNTLETS; break;
             case "prisonitemblowcudgel-input": sprite=ItemSpriteSheet.CUDGEL; break;
+            case "prisonitemstanceflail-input": sprite=ItemSpriteSheet.FLAIL; break;
             case "prisonitemstancewhip-input": sprite=ItemSpriteSheet.WHIP; break;
             case "prisonitemstancedance-input": sprite=ItemSpriteSheet.SCIMITAR; break;
             case "prisonitemstanceguard-input": sprite=ItemSpriteSheet.GREATSHIELD; break;

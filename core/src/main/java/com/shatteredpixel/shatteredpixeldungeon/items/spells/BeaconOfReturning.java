@@ -114,6 +114,33 @@ public class BeaconOfReturning extends Spell {
 		super.doDrop(hero);
 	}
 	
+    // The solo journal stores only one landmark per depth. The co-op
+    // landmark belongs to the caster and is already serialized by the buff.
+    public boolean useHere(Hero hero, boolean mark) {
+        if (Dungeon.coop==null || !Dungeon.coop.elementalTrial() || returnDepth!=-1
+                || hero.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune.class)!=null) return false;
+        BeaconTracker tracker=hero.buff(BeaconTracker.class);
+        if (mark) {
+            tracker=Buff.affect(hero,BeaconTracker.class);
+            if (tracker==null) return false;
+            tracker.returnDepth=Dungeon.depth;
+            tracker.returnBranch=Dungeon.branch;
+            tracker.returnPos=hero.pos;
+            hero.spend(1f);
+            return true;
+        }
+        // Do not take the solo push or inter-floor branches.
+        if (tracker==null || tracker.returnDepth!=Dungeon.depth || tracker.returnBranch!=Dungeon.branch
+                || !Dungeon.level.insideMap(tracker.returnPos)
+                || (Actor.findChar(tracker.returnPos)!=null && hero.pos!=tracker.returnPos)
+                || !ScrollOfTeleportation.teleportToLocation(hero,tracker.returnPos)) return false;
+        hero.spendAndNext(1f);
+        if (quantity==1) tracker.detach();
+        if (detach(hero.belongings.backpack)==null) throw new IllegalStateException("Missing beacon");
+        if (Random.Float()<talentChance) Talent.onScrollUsed(hero,hero.pos,talentFactor,getClass());
+        return true;
+    }
+
 	private void setBeacon(Hero hero ){
 		if (returnDepth != -1){
 			Notes.remove(Notes.Landmark.BEACON_LOCATION, returnDepth);

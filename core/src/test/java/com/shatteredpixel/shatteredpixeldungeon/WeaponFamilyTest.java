@@ -26,6 +26,7 @@ public class WeaponFamilyTest extends HeadlessDungeon {
 
     static MeleeWeapon weapon(String feature) {
         switch (feature.replace("prisonitem","").replaceAll("[01]$","")) {
+            case "stanceflail": return new Flail();
             case "stancewhip": return new Whip();
             case "katana": return new Katana();
             case "runic": return new RunicBlade();
@@ -107,6 +108,41 @@ public class WeaponFamilyTest extends HeadlessDungeon {
         }
     }
 
+    @Test public void spinSurvivesAndIsSpentOnceByTheCorrectAttacker() throws Exception {
+        for(int seat=0;seat<2;seat++) {
+            Bundle data;
+            try(var g=open()) {
+                stage(g,seat,"stanceflail");
+                var hero=g.hero(seat);
+                var pool=hero.buff(MeleeWeapon.Charger.class);
+                int old=pool.charges;
+                assertTrue(step(g,WEAPON_ABILITY,hero.pos,hero.belongings.weapon()));
+                assertEquals(old-1,pool.charges);
+                assertTrue(published(g,seat,"stanceflail"));
+                data=g.checkpoint();
+            }
+            try(var g=CoopSession.restore(data)) {
+                var hero=g.hero(seat);
+                var pool=hero.buff(MeleeWeapon.Charger.class);
+                int old=pool.charges;
+                for(int i=2;i<=3;i++) {
+                    SewerBeeTest.offer(g,seat);
+                    assertTrue(step(g,WEAPON_ABILITY,hero.pos,hero.belongings.weapon()));
+                    assertEquals(i,hero.buff(Flail.SpinAbilityTracker.class).spins);
+                }
+                SewerBeeTest.offer(g,seat);
+                assertFalse(step(g,WEAPON_ABILITY,hero.pos,hero.belongings.weapon()));
+                assertEquals(old,pool.charges);
+                assertNull(g.hero(1-seat).buff(Flail.SpinAbilityTracker.class));
+                var foe=Actor.findChar(hero.pos+1);
+                assertTrue(step(g,ATTACK,foe.pos,null));
+                assertTrue(foe.HT-foe.HP>=22);
+                assertNull(hero.buff(Flail.SpinAbilityTracker.class));
+                g.checkpoint();
+            }
+        }
+    }
+
     @Test public void whipUsesOneChargeAndOnlyReachesVisibleEnemies() throws Exception {
         for(int seat=0;seat<2;seat++) {
             Bundle state;
@@ -159,6 +195,9 @@ public class WeaponFamilyTest extends HeadlessDungeon {
 
     static boolean published(CoopSession game,int seat,String feature) {
         var hero=game.hero(seat);
+        if (feature.contains("stanceflail"))
+            return hero.belongings.weapon instanceof Flail && hero.buff(Flail.SpinAbilityTracker.class)!=null
+                    && hero.buff(Flail.SpinAbilityTracker.class).spins==1;
         if (feature.contains("stancewhip")) {
             var rat=Actor.findChar(hero.pos+1);
             return rat instanceof Rat && rat.HP<rat.HT && hero.belongings.weapon instanceof Whip

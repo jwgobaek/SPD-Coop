@@ -43,6 +43,16 @@ public class Freezing extends Blob {
 		
 		Fire fire = (Fire)Dungeon.level.blobs.get( Fire.class );
 		
+        // Validate the entire next tick before clearing opposing fire, adding
+        // chill or replacing anything. A cell consumed by fire will not freeze.
+        if (Dungeon.coop != null) {
+            for (int x=area.left-1; x<=area.right; x++) {
+                for (int y=area.top-1; y<=area.bottom; y++) {
+                    int at=x+y*Dungeon.level.width();
+                    if (cur[at]>0 && !(fire!=null && fire.volume>0 && fire.cur[at]>0)) checkHeap(at);
+                }
+            }
+        }
 		for (int i = area.left-1; i <= area.right; i++) {
 			for (int j = area.top-1; j <= area.bottom; j++) {
 				cell = i + j*Dungeon.level.width();
@@ -65,7 +75,14 @@ public class Freezing extends Blob {
 		}
 	}
 	
-	public static void freeze( int cell ){
+    private static void checkHeap(int cell) {
+        Heap heap=Dungeon.level.heaps.get(cell);
+        if (heap!=null && !heap.supportsFreezing())
+            throw new IllegalStateException("Unsupported frozen heap");
+    }
+
+    public static void freeze( int cell ){
+        if (Dungeon.coop!=null) checkHeap(cell);
 		Char ch = Actor.findChar( cell );
 		if (ch != null && !ch.isImmune(Freezing.class)) {
 			if (ch.buff(Frost.class) != null){

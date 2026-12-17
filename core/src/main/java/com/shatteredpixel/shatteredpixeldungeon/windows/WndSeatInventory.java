@@ -156,6 +156,8 @@ public final class WndSeatInventory extends WndTabbed {
         String seed=view.source.rows.get("seedtype"+item.id);
         if (seed!=null) key="plants."+seed+"$seed";
         if (key==null && view.source.rows.containsKey("affixseal"+item.id)) key="items.brokenseal";
+        if (item.kind.equals("BEACON")) key="items.spells.beaconofreturning";
+        if (item.kind.equals("RECLAIM")) key="items.spells.reclaimtrap";
         if (item.kind.equals("CALL_ELEMENTAL")) key="items.spells.summonelemental";
         String name=key==null ? Messages.NO_TEXT_FOUND : Messages.get(key+".name");
         if (Messages.NO_TEXT_FOUND.equals(name)) name=msg("kind_"+item.kind.toLowerCase(Locale.ROOT));

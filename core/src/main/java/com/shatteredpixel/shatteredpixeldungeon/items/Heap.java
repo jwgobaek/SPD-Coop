@@ -343,7 +343,9 @@ public class Heap implements Bundlable {
 	public boolean supportsFreezing() {
 		if (type != Type.HEAP) return true;
 		for (Item item : items) {
-			if (item instanceof Potion && !item.unique && !((Potion)item).supportsCoopShatter()) return false;
+			if (item instanceof Potion && !item.unique
+                    && item.getClass()!=com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfPurity.class
+                    && !((Potion)item).supportsCoopShatter()) return false;
 			if (item instanceof Bomb && ((Bomb)item).fuse != null && (item.getClass()!=Bomb.class && !(Dungeon.coop.fuseTrial() && Bomb.fuseType(item.getClass().getName())!=null) || !((Bomb)item).boundFuse())) return false;
 		}
 		return true;

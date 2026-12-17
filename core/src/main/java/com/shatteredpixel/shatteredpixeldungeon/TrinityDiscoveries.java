@@ -66,7 +66,9 @@ public final class TrinityDiscoveries {
         VISCOSITY(-134, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Viscosity.class),
         ENTANGLEMENT(-135, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Entanglement.class),
         THORNS(-136, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Thorns.class),
-        POTENTIAL(-137, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Potential.class);
+        POTENTIAL(-137, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Potential.class),
+        AFFECTION(-138, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Affection.class),
+        STONE(-139, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Stone.class);
 
         public final int target;
         public final Talent form;

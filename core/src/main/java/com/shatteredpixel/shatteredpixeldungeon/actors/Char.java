@@ -373,6 +373,18 @@ public abstract class Char extends Actor {
 	}
 	
 	public boolean attack( Char enemy, float dmgMulti, float dmgBonus, float accMulti ) {
+        if (Dungeon.coop!=null && enemy!=null && this instanceof Hero) {
+            var weapon=((Hero)this).belongings.weapon();
+            if (weapon instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Flail) {
+                var flail=(com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Flail)weapon;
+                try { return resolveAttack(enemy,dmgMulti,dmgBonus,accMulti); }
+                finally { flail.finishSpin((Hero)this,enemy); }
+            }
+        }
+        return resolveAttack(enemy,dmgMulti,dmgBonus,accMulti);
+    }
+
+    private boolean resolveAttack(Char enemy, float dmgMulti, float dmgBonus, float accMulti) {
 
 		if (enemy == null) return false;
 		

@@ -203,6 +203,11 @@ public final class PublicDungeon {
         if (source.rows.containsKey("ability"+item.id)) verbs.add("ARMOR_ABILITY");
         if(item.slot.equals("BAG")) {
             if (source.rows.containsKey("crown"+item.id)) verbs.add("USE_CROWN");
+            if(source.rows.containsKey("beacon"+item.id)) {
+                verbs.add("MARK_BEACON");
+                if ("here".equals(source.rows.get("beacon"+item.id))) verbs.add("RETURN_BEACON");
+            }
+            if(source.rows.containsKey("reclaim"+item.id)) verbs.add("RECLAIM");
             if (item.kind.equals("ALCHEMIZE") || source.rows.containsKey("call"+item.id)) verbs.add(item.kind);
             if (source.rows.containsKey("call"+item.id)) verbs.add("IMBUE");
             if(item.kind.equals("PHASE_SHIFT") || item.kind.equals("GRAB") || item.kind.equals("RECYCLE") || item.kind.equals("CURSE_INFUSE") || item.kind.equals("INFUSE") || item.kind.equals("DETECT_MAGIC") || item.kind.equals("GUESS_ITEM") || item.kind.equals("AUGMENT_GEAR") || item.kind.equals("ENCHANT_BOW") || item.kind.equals("UPGRADE") || item.kind.equals("IDENTIFY")) verbs.add(item.kind);

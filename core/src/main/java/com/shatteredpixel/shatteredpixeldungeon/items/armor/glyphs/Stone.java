@@ -42,7 +42,9 @@ public class Stone extends Armor.Glyph {
 	@Override
 	public int proc(Armor armor, Char attacker, Char defender, int damage) {
 		
-		testing = true;
+		var wearer = Dungeon.coop != null && defender instanceof com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero
+                ? (com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero)defender : Dungeon.hero;
+        testing = true;
 		float accuracy = attacker.attackSkill(defender);
 		float evasion = defender.defenseSkill(attacker);
 		testing = false;
@@ -56,11 +58,11 @@ public class Stone extends Armor.Glyph {
 			accuracy *= buff.evasionAndAccuracyFactor();
 		}
 		accuracy *= AscensionChallenge.statModifier(attacker);
-		if (Dungeon.hero.heroClass != HeroClass.CLERIC
-				&& Dungeon.hero.hasTalent(Talent.BLESS)
+		if (wearer.heroClass != HeroClass.CLERIC
+				&& wearer.hasTalent(Talent.BLESS)
 				&& attacker.alignment == Char.Alignment.ALLY){
 			// + 3%/5%
-			accuracy *= 1.01f + 0.02f*Dungeon.hero.pointsInTalent(Talent.BLESS);
+			accuracy *= 1.01f + 0.02f*wearer.pointsInTalent(Talent.BLESS);
 		}
 
 		if (defender.buff(Bless.class) != null) evasion *= 1.25f;
@@ -70,11 +72,11 @@ public class Stone extends Armor.Glyph {
 			evasion *= buff.evasionAndAccuracyFactor();
 		}
 		evasion *= AscensionChallenge.statModifier(defender);
-		if (Dungeon.hero.heroClass != HeroClass.CLERIC
-				&& Dungeon.hero.hasTalent(Talent.BLESS)
+		if (wearer.heroClass != HeroClass.CLERIC
+				&& wearer.hasTalent(Talent.BLESS)
 				&& defender.alignment == Char.Alignment.ALLY){
 			// + 3%/5%
-			evasion *= 1.01f + 0.02f*Dungeon.hero.pointsInTalent(Talent.BLESS);
+			evasion *= 1.01f + 0.02f*wearer.pointsInTalent(Talent.BLESS);
 		}
 		evasion *= FerretTuft.evasionMultiplier();
 
