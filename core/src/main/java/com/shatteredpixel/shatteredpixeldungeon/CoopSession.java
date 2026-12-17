@@ -1088,6 +1088,8 @@ public final class CoopSession implements AutoCloseable {
             return enchantment instanceof Projecting || enchantment instanceof Shocking || enchantment instanceof Corrupting;
         if (base == com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Glaive.class) return enchantment instanceof Venomous || enchantment instanceof Corrupting;
         if (base == Greatshield.class) return enchantment instanceof Kinetic;
+        if (base == com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.WarHammer.class)
+            return enchantment instanceof Blazing;
         if (base == Gauntlet.class) return enchantment instanceof Unstable || enchantment instanceof Blazing;
         if (base == com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Greataxe.class) return enchantment instanceof Projecting;
         if (base == com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Quarterstaff.class) return ((MeleeWeapon)item).enchantment instanceof Venomous;

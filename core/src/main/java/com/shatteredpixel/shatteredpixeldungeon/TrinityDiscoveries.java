@@ -129,8 +129,13 @@ public final class TrinityDiscoveries {
         if (!bundle.contains(key)) throw new IllegalArgumentException("Missing discovery history");
         String[] names = bundle.getStringArray(key);
         if (names == null || names.length > NATIVE_TYPES.size()) throw new IllegalArgumentException("Invalid discovery count");
+        // A rejected destination reloads the checkpoint into this same
+        // session. Validate the incoming history separately from live data.
+        Set<String> incoming=new TreeSet<>();
         for (String name : names) {
-            if (!NATIVE_TYPES.contains(name) || !seen.add(name)) throw new IllegalArgumentException("Invalid discovered type");
+            if (!NATIVE_TYPES.contains(name) || !incoming.add(name)) throw new IllegalArgumentException("Invalid discovered type");
         }
+        seen.clear();
+        seen.addAll(incoming);
     }
 }

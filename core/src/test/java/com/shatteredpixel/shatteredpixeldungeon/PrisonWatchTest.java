@@ -14,6 +14,12 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.traps.AlarmTrap;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene;
 import com.watabou.utils.Bundle;
 import org.junit.Test;
+import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Statue;
+import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Burning;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Flow;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Thorns;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.WarHammer;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Blazing;
 import static com.shatteredpixel.shatteredpixeldungeon.CoopFloorsTest.step;
 import static com.shatteredpixel.shatteredpixeldungeon.CoopSession.Action.*;
 import static org.junit.Assert.*;
@@ -150,6 +156,67 @@ public class PrisonWatchTest extends HeadlessDungeon {
             }
             try(var g=CoopSession.restore(data)) {
                 assertTrue(Actor.findChar(cell) instanceof Swarm);
+                g.validateActorGraph();
+            }
+        }
+    }
+
+    @Test public void rollbackReplacesHistoryButRejectsDuplicatesWithinOneImage() {
+        var seen=new TrinityDiscoveries();
+        seen.record(Flow.class);
+        var history=new Bundle();
+        seen.save(history,"mine");
+        seen.record(Thorns.class);
+        seen.restore(history,"mine");
+        assertTrue(seen.knows(TrinityDiscoveries.Choice.FLOW));
+        assertFalse(seen.knows(TrinityDiscoveries.Choice.THORNS));
+        for(var invalid:new String[][]{{Thorns.class.getName(),Thorns.class.getName()},{"invalid"}}) {
+            history.put("mine",invalid);
+            try {
+                seen.restore(history,"mine");
+                fail("Invalid discovery list");
+            } catch(IllegalArgumentException expected) {
+                assertEquals("Invalid discovered type",expected.getMessage());
+            }
+            assertTrue(seen.knows(TrinityDiscoveries.Choice.FLOW));
+            assertFalse(seen.knows(TrinityDiscoveries.Choice.THORNS));
+        }
+    }
+
+    @Test public void nativeStatueUsesItsHammerAndRestoresTheActualVictimsFire() {
+        for(int seat=0;seat<2;seat++) {
+            Bundle data;
+            int id;
+            long gear;
+            try(var g=SkeletonInsertTest.room()) {
+                CoopMageTest.encounter(g,seat);
+                var statue=new Statue();
+                var source=new Bundle();
+                statue.storeInBundle(source);
+                var hammer=new WarHammer();
+                assertFalse(CoopSession.statueWeapon(hammer));
+                hammer.enchant(new Blazing());
+                source.put("weapon",hammer);
+                statue.restoreFromBundle(source);
+                statue.pos=g.hero(seat).pos+1;
+                assertTrue(CoopSession.basicMob(statue));
+                GameScene.add(statue,100);
+                id=statue.id();
+                gear=g.ownership.identity(statue.weapon());
+                var h=g.hero(seat);
+                assertTrue(statue.attackSkill(h)>0);
+                assertTrue(statue.attackDelay()>0);
+                for(int i=0;i<80 && h.buff(Burning.class)==null;i++) statue.attackProc(h,statue.damageRoll());
+                assertNotNull(h.buff(Burning.class));
+                assertNull(g.hero(1-seat).buff(Burning.class));
+                data=g.checkpoint();
+            }
+            try(var g=CoopSession.restore(data)) {
+                var statue=(Statue)Actor.findById(id);
+                assertEquals(gear,g.ownership.identity(statue.weapon()));
+                assertTrue(statue.weapon().enchantment instanceof Blazing);
+                assertNotNull(g.hero(seat).buff(Burning.class));
+                assertNull(g.hero(1-seat).buff(Burning.class));
                 g.validateActorGraph();
             }
         }
