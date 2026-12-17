@@ -5,6 +5,8 @@ import com.shatteredpixel.shatteredpixeldungeon.items.bags.*;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.Shuriken;
 import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.Dart;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.ShopRoom;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon.UpgradedSetTracker;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Kinetic;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.Random;
 import org.junit.Test;
@@ -58,6 +60,70 @@ public class MarketGenerationTest extends HeadlessDungeon {
             g.ownership.identity(dart);
             assertEquals(0,dart.setID);
             assertArrayEquals(before,Random.worldState());
+        }
+    }
+
+    @Test public void generatedHistoryWaitsForPhysicalBinding() {
+        Bundle saved;
+        long key;
+        try (var g=SkeletonInsertTest.room()) {
+            var preview=new Shuriken();
+            preview.enchant(new Kinetic());
+            var tracker=g.hero(0).buff(UpgradedSetTracker.class);
+            assertFalse(tracker.appliedEnchants.containsKey(preview.setID));
+            var item=new Shuriken();
+            long temporary=item.setID;
+            item.upgrade();
+            item.enchant(new Kinetic());
+            var before=Random.worldState();
+            g.ownership.claim(item,g.player(0));
+            key=item.setID;
+            assertTrue(item.collect(g.hero(0).belongings.backpack));
+            assertArrayEquals(before,Random.worldState());
+            assertFalse(tracker.appliedEnchants.containsKey(temporary));
+            assertFalse(tracker.levelThresholds.containsKey(temporary));
+            assertEquals(Kinetic.class,tracker.appliedEnchants.get(key));
+            assertEquals(Integer.valueOf(1),tracker.levelThresholds.get(key));
+            saved=g.checkpoint();
+        }
+        try (var g=CoopSession.restore(saved)) {
+            var hero=g.hero(0);
+            var item=hero.belongings.getItem(Shuriken.class);
+            var tracker=hero.buff(UpgradedSetTracker.class);
+            assertEquals(key,item.setID);
+            assertEquals(Kinetic.class,tracker.appliedEnchants.get(key));
+            assertEquals(Integer.valueOf(1),tracker.levelThresholds.get(key));
+            item.enchant(null);
+            assertFalse(tracker.appliedEnchants.containsKey(key));
+        }
+    }
+
+    @Test public void randomEffectsAndCancelledEnchantmentsNeverLeaveProvisionalKeys() {
+        try (var g=SkeletonInsertTest.room()) {
+            int marked=0;
+            Random.pushGenerator(1105);
+            try {
+                for (int i=0;i<32;i++) {
+                    var item=new Shuriken();
+                    long provisional=item.setID;
+                    item.random();
+                    if (i==0) {
+                        item.enchant(new Kinetic());
+                        item.enchant(null);
+                    }
+                    g.ownership.identity(item);
+                    var tracker=g.hero(0).buff(UpgradedSetTracker.class);
+                    assertFalse(tracker.appliedEnchants.containsKey(provisional));
+                    if (item.enchantment==null) assertFalse(tracker.appliedEnchants.containsKey(item.setID));
+                    else {
+                        marked++;
+                        assertEquals(item.enchantment.getClass(),tracker.appliedEnchants.get(item.setID));
+                    }
+                }
+            } finally {
+                Random.popGenerator();
+            }
+            assertTrue(marked>0);
         }
     }
 

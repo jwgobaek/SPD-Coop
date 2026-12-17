@@ -79,6 +79,21 @@ abstract public class MissileWeapon extends Weapon {
 	private final long initialSet = new SecureRandom().nextLong();
 	public long setID = initialSet;
 	private boolean boundSet;
+	// Native generation can upgrade or enchant before a co-op item has a physical ID.
+	// Affect the original tracker at the original time, but never publish a temporary key.
+	private UpgradedSetTracker pendingLevel, pendingEnchant;
+	private int pendingThreshold;
+	private Class<? extends Enchantment> pendingEffect;
+
+	private void recordUpgrade() {
+		UpgradedSetTracker tracker = Buff.affect(missileUser(), UpgradedSetTracker.class);
+		if (Dungeon.coop != null && needsSetBinding()) {
+			pendingLevel = tracker;
+			pendingThreshold = trueLevel() + 1;
+		} else {
+			tracker.levelThresholds.put(setID, trueLevel() + 1);
+		}
+	}
 
 	public boolean needsSetBinding() {
 		return !boundSet && setID == initialSet && !(this instanceof Dart)
@@ -89,6 +104,10 @@ abstract public class MissileWeapon extends Weapon {
 		if (!needsSetBinding() || value == 0) throw new IllegalStateException("Missile set binding");
 		setID = value;
 		boundSet = true;
+		if (pendingLevel != null) pendingLevel.levelThresholds.put(value, pendingThreshold);
+		if (pendingEffect != null) pendingEnchant.appliedEnchants.put(value, pendingEffect);
+		pendingLevel = pendingEnchant = null;
+		pendingEffect = null;
 	}
 
 	//whether or not this instance of the item exists purely to trigger its effect. i.e. no dropping
@@ -204,7 +223,7 @@ abstract public class MissileWeapon extends Weapon {
 			durability = MAX_DURABILITY;
 			extraThrownLeft = false;
 			quantity = defaultQuantity();
-			Buff.affect(missileUser(), UpgradedSetTracker.class).levelThresholds.put(setID, trueLevel()+1);
+			recordUpgrade();
 		}
 		//thrown weapons don't get curse weakened
 		boolean wasCursed = cursed;
@@ -221,7 +240,7 @@ abstract public class MissileWeapon extends Weapon {
 			durability = MAX_DURABILITY;
 			extraThrownLeft = false;
 			quantity = defaultQuantity();
-			Buff.affect(missileUser(), UpgradedSetTracker.class).levelThresholds.put(setID, trueLevel()+1);
+			recordUpgrade();
 		}
 		return super.upgrade();
 	}
@@ -598,10 +617,14 @@ abstract public class MissileWeapon extends Weapon {
 				Buff.affect(missileUser(), Crystal.CrystalRepair.class);
 			}
 		}
-		if (ench == null){
-			Buff.affect(missileUser(), UpgradedSetTracker.class).appliedEnchants.remove(setID);
+		UpgradedSetTracker tracker = Buff.affect(missileUser(), UpgradedSetTracker.class);
+		if (Dungeon.coop != null && needsSetBinding()) {
+			pendingEnchant = tracker;
+			pendingEffect = ench == null ? null : ench.getClass();
+		} else if (ench == null) {
+			tracker.appliedEnchants.remove(setID);
 		} else {
-			Buff.affect(missileUser(), UpgradedSetTracker.class).appliedEnchants.put(setID, ench.getClass());
+			tracker.appliedEnchants.put(setID, ench.getClass());
 		}
 		return super.enchant(ench);
 	}
