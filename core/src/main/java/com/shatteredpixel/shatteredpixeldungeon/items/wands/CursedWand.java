@@ -716,7 +716,7 @@ public class CursedWand {
 				ch.destroy();
 				if (Dungeon.coop == null) ch.sprite.killAndErase();
 				Dungeon.level.mobs.remove(ch);
-				TargetHealthIndicator.instance.target(null);
+				if (Dungeon.coop == null) TargetHealthIndicator.instance.target(null);
 				GameScene.add(sheep);
 				if (Dungeon.coop == null) CellEmitter.get(sheep.pos).burst(Speck.factory(Speck.WOOL), 4);
 				Sample.INSTANCE.play(Assets.Sounds.PUFF);
@@ -814,7 +814,7 @@ public class CursedWand {
 						continue;
 					}
 
-					CellEmitter.get(i).burst(FlameParticle.FACTORY, 10);
+					if (Dungeon.coop == null) CellEmitter.get(i).burst(FlameParticle.FACTORY, 10);
 					if (Actor.findChar(i) != null){
 						Char ch = Actor.findChar(i);
 						Burning burning = Buff.affect(ch, Burning.class);
@@ -828,7 +828,7 @@ public class CursedWand {
 
 				}
 			}
-			WandOfBlastWave.BlastWave.blast(bolt.collisionPos, 6);
+			if (Dungeon.coop == null) WandOfBlastWave.BlastWave.blast(bolt.collisionPos, 6);
 			Sample.INSTANCE.play(Assets.Sounds.BLAST);
 			Sample.INSTANCE.play(Assets.Sounds.BURNING);
 
