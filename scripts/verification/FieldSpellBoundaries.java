@@ -510,10 +510,41 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
         }
     }
 
+    // Save the isolated graph with its fixture type still present. This is
+    // not a claim that the spell is exposed as a transaction on the wire.
+    private static void roundTrip(CoopSession g, int seat, String name, Class<? extends Spell> type) throws Exception {
+        int hp=g.hero(seat).HP, other=g.hero(1-seat).HP;
+        var bytes=new java.io.ByteArrayOutputStream();
+        assertTrue(Bundle.write(g.checkpoint(),bytes));
+        g.close();
+        try(var copy=CoopSession.restore(Bundle.read(new java.io.ByteArrayInputStream(bytes.toByteArray())))) {
+            assertEquals(hp,copy.hero(seat).HP);
+            assertEquals(other,copy.hero(1-seat).HP);
+            assertEquals(1,copy.hero(seat).belongings.getItem(type).quantity());
+            assertNull(copy.hero(1-seat).belongings.getItem(type));
+            if(type==Recharge.class) {
+                assertNotNull(copy.hero(seat).buff(ArtifactRecharge.class));
+                assertNotNull(copy.hero(seat).buff(Recharging.class));
+                if(name.equals("FireBall")) assertTrue(Dungeon.level.mobs.stream().anyMatch(m->m.buff(Burning.class)!=null));
+                if(name.equals("SheepPolymorph")) assertTrue(Dungeon.level.mobs.stream().anyMatch(m->m.getClass().getSimpleName().equals("Sheep")));
+            }
+            if(name.equals("ScrollOfRemoveCurse")) assertFalse(copy.hero(seat).belongings.weapon.cursed);
+            if(name.equals("ScrollOfIdentify"))
+                assertTrue(copy.hero(seat).belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfStrength.class).isIdentified());
+            System.out.printf("RESTORED %s seat=%d bytes=%d owner=1 peer=0 hp=%d/%d%n",name,seat,bytes.size(),hp,other);
+        }
+    }
+
     private static void surveySelector(String name,int seat) throws Exception {
         Class<?> expected=Class.forName(Scroll.class.getPackageName()+"."+name);
         var pool=(HashMap<Class<? extends Scroll>,Float>)table("scrollChances");
-        try(var g=room()) {
+        var g=room();
+        try {
+            // These are out-of-band native phase probes. Leave the input
+            // offer on the peer before advancing the fixture caster clock.
+            if(Boolean.getBoolean("survey.restore") && g.activeSeat()==seat)
+                assertTrue(g.act(g.player(seat),g.turn(),CoopSession.Action.WAIT,0,null));
+            if(Boolean.getBoolean("survey.restore")) assertNotEquals(seat,g.activeSeat());
             Hero h=g.hero(seat), peer=g.hero(1-seat);
             g.observe(seat);
             h.fieldOfView=new boolean[Dungeon.level.length()];
@@ -556,12 +587,19 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
             assertEquals(before+1,h.cooldown(),0.001);
             assertEquals(peerHP,peer.HP);
             System.out.printf("NATIVE_PART %s seat=%d seed=%d cost=1 time=1 selector=eligible FX_and_UI_callback=omitted%n", name,seat,seed);
-        }
+            if(Boolean.getBoolean("survey.restore")) roundTrip(g,seat,name,NativeScroll.class);
+        } finally { if(Dungeon.coop==g) g.close(); }
     }
 
     private static void surveyEffect(String name,int seat) throws Exception {
         Class<?> outcome=Class.forName(CursedWand.class.getName()+"$"+name);
-        try(var g=room()) {
+        var g=room();
+        try {
+            // These are out-of-band native phase probes. Leave the input
+            // offer on the peer before advancing the fixture caster clock.
+            if(Boolean.getBoolean("survey.restore") && g.activeSeat()==seat)
+                assertTrue(g.act(g.player(seat),g.turn(),CoopSession.Action.WAIT,0,null));
+            if(Boolean.getBoolean("survey.restore")) assertNotEquals(seat,g.activeSeat());
             Hero h=g.hero(seat), peer=g.hero(1-seat);
             var rat=CoopMageTest.encounter(g,seat);
             rat.HP=rat.HT=100;
@@ -583,10 +621,10 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
                 assertEquals(outcome,actual.getClass());
                 System.out.printf("SELECTED %s seat=%d seed=%d%n",name,seat,seed);
                 if(name.equals("AbortRetryFail")) return; // Native renderer termination dialog
-                if(!actual.effect(wild,h,bolt,false)) {
-                    System.out.println("CALLBACK_REQUIRED "+name);
-                    return;
-                }
+                // Match cursedZap's callback. A false result (notably FireBall)
+                // does not suppress afterZap. Scene FX are still out of scope.
+                boolean status=actual.effect(wild,h,bolt,false);
+                System.out.printf("EFFECT %s returned=%s%n",name,status);
                 wild.afterZap(h);
             } finally { Random.popGenerator(); }
             assertEquals(1,wild.quantity());
@@ -607,7 +645,20 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
                 case "RandomTeleport": assertTrue(first!=h.pos || start!=rat.pos); break;
                 case "InterFloorTeleport": assertNotEquals(first,h.pos); break; // depth one fallback
                 case "SpawnGoldenMimic": assertTrue(Dungeon.level.mobs.stream().anyMatch(m->m.getClass().getSimpleName().equals("GoldenMimic"))); break;
-                case "SheepPolymorph": assertFalse(Dungeon.level.mobs.contains(rat)); break;
+                case "SheepPolymorph":
+                    assertFalse(Dungeon.level.mobs.contains(rat));
+                    assertTrue(Dungeon.level.mobs.stream().anyMatch(m->m.pos==start && m.getClass().getSimpleName().equals("Sheep")));
+                    break;
+                case "FireBall":
+                    assertNotNull(rat.buff(Burning.class));
+                    assertTrue(rat.HP<100);
+                    break;
+                case "ConeOfColors":
+                    // No scene cone here. Cover the native single victim fallback.
+                    assertTrue(rat.HP<100);
+                    assertTrue(rat.buff(Burning.class)!=null || rat.buff(Frost.class)!=null ||
+                            rat.buff(Poison.class)!=null || rat.buff(Ooze.class)!=null || rat.buff(Paralysis.class)!=null);
+                    break;
                 case "SummonMonsters": assertTrue(Dungeon.level.mobs.size()>count); break;
                 case "LightningBolt": assertTrue(rat.HP<100); break;
                 case "Geyser": assertTrue(Dungeon.level.water[start]); break;
@@ -621,6 +672,7 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
                 default: return;
             }
             System.out.printf("NATIVE_PART %s seat=%d seed=%d cost=1 time=1 FX=omitted primaryCaster=%s%n",name,seat,seed,h==Dungeon.hero);
-        }
+            if(Boolean.getBoolean("survey.restore")) roundTrip(g,seat,name,Recharge.class);
+        } finally { if(Dungeon.coop==g) g.close(); }
     }
 }
