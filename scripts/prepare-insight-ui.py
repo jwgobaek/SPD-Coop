@@ -59,7 +59,7 @@ def prepare(t, u, d):
         if(op!=null) {
             await(()->frame().dungeon.offered);
             var initial=frame().dungeon;
-            if(op.equals("leather") && initial.heroClass.equals("WARRIOR")) {
+            if((op.equals("leather") || InsightFixture.heavy(op)) && initial.heroClass.equals("WARRIOR")) {
                 // Keep the attached seal on the old armor, as required by the game.
                 var worn=initial.belongings.stream().filter(i->i.slot.equals("ARMOR")).findFirst().orElseThrow();
                 mapPoint(initial,initial.pos);
@@ -106,6 +106,10 @@ FORMS = {'THROWING_STONE': 'MIND', 'THROWING_KNIFE': 'MIND', 'HORN': 'SPIRIT', '
 
 GEAR.update({'grilled': 'EAT', 'stewed': 'EAT', 'frozen': 'EAT', 'phantom': 'EAT', 'pie': 'EAT'})
 FORMS.update({'THROWING_SPIKE': 'MIND', 'THROWING_CLUB': 'MIND', 'THROWING_SPEAR': 'MIND', 'THROWING_HAMMER': 'MIND'})
+
+
+GEAR.update({'berry': 'EAT', 'mail': 'EQUIP', 'scale': 'EQUIP', 'plate': 'EQUIP', 'earth': 'DRINK', 'arcane': 'DRINK', 'aqua': 'DRINK', 'might': 'DRINK', 'honey': 'DRINK'})
+FORMS.update({'THROWING_BOLAS': 'MIND', 'THROWING_KUNAI': 'MIND', 'THROWING_JAVELIN': 'MIND', 'THROWING_TOMAHAWK': 'MIND', 'THROWING_TRIDENT': 'MIND'})
 
 
 def scenarios(ui):

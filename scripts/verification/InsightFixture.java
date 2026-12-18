@@ -4,7 +4,9 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.food.*;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
-import com.shatteredpixel.shatteredpixeldungeon.items.armor.LeatherArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.armor.*;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.*;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfEarthenArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfStrength;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
@@ -16,10 +18,12 @@ import static org.junit.Assert.*;
 public final class InsightFixture extends HeadlessDungeon {
     public static String verb(String op) {
         switch(op) {
-            case "grilled": case "stewed": case "frozen": case "phantom": case "pie": return "EAT";
+            case "berry": case "grilled": case "stewed": case "frozen": case "phantom": case "pie": return "EAT";
             case "bottle": return "IDENTIFY";
+            case "earth": case "arcane": case "aqua": case "might": case "honey":
             case "strength": return "DRINK";
             case "forge": return "UPGRADE";
+            case "mail": case "scale": case "plate":
             case "leather": case "blade": return "EQUIP";
             default: return (op.startsWith("select-")?"":"TRINITY_")
                     + (op.contains("THROWING")?"MIND":"SPIRIT")+(op.startsWith("select-")?"_FORM":"");
@@ -34,8 +38,18 @@ public final class InsightFixture extends HeadlessDungeon {
         CoopMageTest.encounter(game,seat);
         var hero=game.hero(seat);
         if (verb(op).equals("EAT")) hero.buff(Hunger.class).satisfy(-260);
+        if (op.equals("honey")) {
+            hero.HP=5;
+            hero.buff(Hunger.class).satisfy(-220);
+        }
         Item target=null;
         switch(op) {
+            case "berry": MultiAlchemyTest.pick(game,seat,new Berry()); break;
+            case "earth": MultiAlchemyTest.pick(game,seat,new PotionOfEarthenArmor().identify()); break;
+            case "arcane": MultiAlchemyTest.pick(game,seat,new ElixirOfArcaneArmor().identify()); break;
+            case "aqua": MultiAlchemyTest.pick(game,seat,new ElixirOfAquaticRejuvenation().identify()); break;
+            case "might": MultiAlchemyTest.pick(game,seat,new ElixirOfMight().identify()); break;
+            case "honey": MultiAlchemyTest.pick(game,seat,new ElixirOfHoneyedHealing().identify()); break;
             case "grilled": MultiAlchemyTest.pick(game,seat,new ChargrilledMeat()); break;
             case "stewed": MultiAlchemyTest.pick(game,seat,new StewedMeat()); break;
             case "frozen": MultiAlchemyTest.pick(game,seat,new FrozenCarpaccio()); break;
@@ -54,9 +68,11 @@ public final class InsightFixture extends HeadlessDungeon {
                 target=hero.belongings.armor();
                 MultiAlchemyTest.pick(game,seat,new ScrollOfUpgrade().identify());
                 break;
+            case "mail": case "scale": case "plate":
             case "leather": case "blade":
-                hero.STR=12;
-                Item gear=op.equals("blade")?new Shortsword():new LeatherArmor();
+                hero.STR=heavy(op)?18:12;
+                Item gear=op.equals("blade")?new Shortsword():op.equals("mail")?new MailArmor():
+                        op.equals("scale")?new ScaleArmor():op.equals("plate")?new PlateArmor():new LeatherArmor();
                 MultiAlchemyTest.pick(game,seat,gear.identify());
                 break;
             default: throw new AssertionError(op);
@@ -67,8 +83,25 @@ public final class InsightFixture extends HeadlessDungeon {
         return new StagedInput(game,verb(op),cell);
     }
 
+    public static boolean heavy(String op) {
+        return op.equals("mail") || op.equals("scale") || op.equals("plate");
+    }
+
+    private static int armorSprite(String op) {
+        return op.equals("mail")?ItemSpriteSheet.ARMOR_MAIL:
+                op.equals("scale")?ItemSpriteSheet.ARMOR_SCALE:ItemSpriteSheet.ARMOR_PLATE;
+    }
+
     public static boolean source(PublicDungeon v,PublicDungeon.Loot i,String op) {
         switch(op) {
+            case "berry": return i.kind.equals("FOOD") && i.sprite==ItemSpriteSheet.BERRY;
+            case "mail": case "scale": case "plate":
+                return i.kind.equals("ARMOR") && i.slot.equals("BAG") && i.sprite==armorSprite(op);
+            case "earth": return i.kind.equals("POTION");
+            case "honey": return i.kind.equals("POTION") && i.sprite==ItemSpriteSheet.ELIXIR_HONEY;
+            case "aqua": return i.kind.equals("POTION") && i.sprite==ItemSpriteSheet.ELIXIR_AQUA;
+            case "arcane": return i.kind.equals("POTION") && i.sprite==ItemSpriteSheet.ELIXIR_ARCANE;
+            case "might": return i.kind.equals("POTION") && i.sprite==ItemSpriteSheet.ELIXIR_MIGHT;
             case "grilled": return i.kind.equals("FOOD") && i.sprite==ItemSpriteSheet.STEAK;
             case "stewed": return i.kind.equals("FOOD") && i.sprite==ItemSpriteSheet.STEWED;
             case "frozen": return i.kind.equals("FOOD") && i.sprite==ItemSpriteSheet.CARPACCIO;
@@ -113,6 +146,11 @@ public final class InsightFixture extends HeadlessDungeon {
         if (verb(op).equals("EAT")) return;
         switch(op) {
             case "bottle": assertTrue(v.belongings.stream().anyMatch(i->source(v,i,"strength"))); break;
+            case "mail": case "scale": case "plate":
+                assertTrue(v.belongings.stream().anyMatch(i->i.slot.equals("ARMOR") && i.sprite==armorSprite(op)));
+                break;
+            case "might": assertEquals("11",v.source.rows.get("strength")); break;
+            case "honey": case "earth": case "aqua": case "arcane": break;
             case "strength": assertEquals("11",v.source.rows.get("strength")); break;
             case "leather": case "blade":
                 assertTrue(v.belongings.stream().anyMatch(i->i.slot.equals(op.equals("blade")?"WEAPON":"ARMOR")
