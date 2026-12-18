@@ -458,6 +458,8 @@ public final class MixedRoomStability {
                            :new com.shatteredpixel.shatteredpixeldungeon.items.food.StewedMeat()).quantity(16)
                     : new com.shatteredpixel.shatteredpixeldungeon.items.food.Food().quantity(16);
             System.out.printf("SUPPLY seat=%d food=%s%n",i,food.getClass().getSimpleName());
+            if (Boolean.getBoolean("stability.startHungry"))
+                room.hero(i).buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger.class).satisfy(-300);
             room.ownership.claim(food,room.player(i));
             assertTrue(food.collect(room.hero(i).belongings.backpack));
         }
@@ -510,6 +512,7 @@ public final class MixedRoomStability {
     private int swaps, casts, stases, attempts, shots;
     private final int[] nextCall = new int[2];
     private boolean triedRescue;
+    private final java.util.Set<Integer> triedMeals=new java.util.HashSet<>();
     private int rescues;
     private VaultPublicRoute.Input activity(PublicDungeon v,int request) {
         if (Boolean.getBoolean("stability.partyCare")) {
@@ -523,6 +526,16 @@ public final class MixedRoomStability {
             if ((!SKIRMISH || v.hp>4 || rescues>=2) && v.hp*2<v.maxHp) for (var item:v.belongings) {
                 if ("HEALING".equals(item.kind) && v.actions(item).contains("DRINK"))
                     return new VaultPublicRoute.Input("DRINK",v.pos,item.id);
+            }
+        }
+        if (Boolean.getBoolean("stability.startHungry")) {
+            for (var food:v.belongings) {
+                if (food.sprite!=com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.STEAK
+                        && food.sprite!=com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.STEWED) continue;
+                if (v.actions(food).contains("EAT") && triedMeals.add(food.sprite)) {
+                    System.out.printf("MEAL n=%d type=%d count=%d%n",request,food.sprite,food.quantity);
+                    return new VaultPublicRoute.Input("EAT",v.pos,food.id);
+                }
             }
         }
         if(TRAINING && (!Boolean.getBoolean("stability.trainAfterRescue") || rescues>=2)) for(var source:v.belongings) {
