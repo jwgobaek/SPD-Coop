@@ -43,7 +43,9 @@ public final class ResidentOrderSurvey extends HeadlessDungeon {
             Files.copy(Path.of(original).resolve(dir.getFileName()).resolve("before.bundle"),parent);
         }
         var observed=new HashSet<String>();
-        for(int i=0;i<12;i++) try(var in=Files.newInputStream(parent); var g=CoopSession.restore(Bundle.read(in))) {
+        int trials=Integer.getInteger("survey.count",12);
+        if (trials < 1) throw new IllegalArgumentException("survey.count");
+        for(int i=0;i<trials;i++) try(var in=Files.newInputStream(parent); var g=CoopSession.restore(Bundle.read(in))) {
             var page=g.hero(seat).belongings.getItem(type);
             assertNotNull(page);
             assertTrue(type.getName(),CoopFloorsTest.step(g,type==ScrollOfLullaby.class?CoopSession.Action.READ_LULLABY:CoopSession.Action.READ_SCROLL,0,page));
@@ -67,7 +69,7 @@ public final class ResidentOrderSurvey extends HeadlessDungeon {
             else assertEquals(3,ids.size());
             observed.add(ids.toString());
         }
-        System.out.printf("SURVEY %s seat=%d outcomes=%d trials=12%n",type.getSimpleName(),seat,observed.size());
+        System.out.printf("SURVEY %s seat=%d outcomes=%d trials=%d%n",type.getSimpleName(),seat,observed.size(),trials);
     }
 
     public static void main(String[] args) throws Exception {

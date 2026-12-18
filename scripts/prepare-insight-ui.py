@@ -104,6 +104,10 @@ GEAR = {'bottle': 'IDENTIFY', 'strength': 'DRINK', 'blade': 'EQUIP', 'leather': 
 FORMS = {'THROWING_STONE': 'MIND', 'THROWING_KNIFE': 'MIND', 'HORN': 'SPIRIT', 'CHALICE': 'SPIRIT'}
 
 
+GEAR.update({'grilled': 'EAT', 'stewed': 'EAT', 'frozen': 'EAT', 'phantom': 'EAT', 'pie': 'EAT'})
+FORMS.update({'THROWING_SPIKE': 'MIND', 'THROWING_CLUB': 'MIND', 'THROWING_SPEAR': 'MIND', 'THROWING_HAMMER': 'MIND'})
+
+
 def scenarios(ui):
     yield from GEAR.items()
     for form, kind in FORMS.items():
@@ -131,7 +135,7 @@ def check_transaction(root, feature, seat, verb):
     cell = int(data['cell'])
     if feature.startswith('select-'):
         assert cell < 0
-    elif verb in ('DRINK','EQUIP'):
+    elif verb in ('DRINK','EQUIP','EAT'):
         assert cell == 0
     else:
         assert cell > 0

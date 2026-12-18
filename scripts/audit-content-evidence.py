@@ -31,6 +31,7 @@ def features(ui, flag, *names):
 
 # Freeze feature sets by game tree. Never apply the newest runner to an earlier result.
 VERSIONS = {
+    '7c0b6a775d43b4a324a056f5cebb2ab14e7c6d38': (68, 444, 352),
     '57dcac53b1712bbdde49f0ba8b4d28c79c902c34': (67, 408, 326),
     '06ec61be409ba128c29eb1be55c43709720677a4': (66, 372, 300),
     '7c2087f36eddc6f9beac883fd433bb1bd60d2dc5': (65, 344, 280),
@@ -78,6 +79,8 @@ def cases(ui, commit):
         if revision >= 67:
             for name, verb in INSIGHT['scenarios'](ui):
                 key = ('insight', '', name)
+                if key in later:
+                    continue
                 discovered.append(key)
                 if not ui and frozen.get(key) != verb:
                     raise ValueError('Insight request drift: ' + name)
