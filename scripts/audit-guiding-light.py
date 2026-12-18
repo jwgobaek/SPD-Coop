@@ -13,19 +13,21 @@ HOOK='''
                     var target=screen.monsters.entrySet().stream()
                             .filter(e->e.getValue().equals("Tengu") && screen.visible(e.getKey()))
                             .mapToInt(e->e.getKey()).findFirst().orElseThrow();
-                    var tome=screen.belongings.stream().filter(i->i.kind.equals("TOME")
+                    boolean adjacent=Boolean.getBoolean("probe.adjacent");
+                    var tome=adjacent ? null : screen.belongings.stream().filter(i->i.kind.equals("TOME")
                             && i.charges>0 && screen.actions(i).contains("CAST")).findFirst().orElseThrow();
                     if(!screen.offered || target!=Integer.getInteger("probe.target")) throw new AssertionError();
-                    var shot=new VaultPublicRoute.Input("GUIDING_LIGHT",target,tome.id);
+                    var shot=adjacent ? new VaultPublicRoute.Input("ATTACK",target,0)
+                            : new VaultPublicRoute.Input("GUIDING_LIGHT",target,tome.id);
                     String status=send(room,screen,seat,game.player(seat),++seq[seat],shot);
-                    System.out.printf("PROBE target=%d charges=%d status=%s%n",target,tome.charges,status);
+                    System.out.printf("PROBE target=%d charges=%d status=%s%n",target,adjacent ? -1 : tome.charges,status);
                 }
 '''
 
 def table(file):
     with file.open() as f: return list(csv.DictReader(f,delimiter='\t'))
 
-def probe(cp,private,out):
+def probe(cp,private,out,revision=68,melee=False):
     cls=out/'classes'
     TRACE['compile_trace'](cp,cls)
     # Record the actual collision already computed for the authority check.
@@ -44,12 +46,12 @@ def probe(cp,private,out):
     if start not in src: raise ValueError('missing replay boundary')
     java.write_text(src.replace(start,HOOK+start,1))
     subprocess.run(['javac','--release','11','-cp',f'{cls}:{cp}','-d',cls,java,session],check=True)
-    runs={r['run']:r for r in table(private/'tengu68.tsv')}
+    runs={r['run']:r for r in table(private/f'tengu{revision}.tsv')}
     seen=set()
     with (out/'branches.tsv').open('x') as stream:
         w=csv.writer(stream,delimiter='\t',lineterminator='\n')
         w.writerow('run index seat target branch verb status HP0 HP1 cumulativeBossDamage prefixSHA ledgerSHA collision collider charge'.split())
-        for event in table(private/'opportunities68.tsv'):
+        for event in table(private/f'opportunities{revision}.tsv'):
             run=event['run']
             if run not in runs or event['movedOrWaited']!='1': continue
             record=runs[run]
@@ -57,7 +59,13 @@ def probe(cp,private,out):
             identity=(record['parent'],record['inputSHA'],n)
             if identity in seen: continue
             seen.add(identity)
-            assert event['light']=='true' and event['hero']=='CLERIC'
+            if melee:
+                if event['light']=='true' or event['adjacent']!='1': continue
+            elif revision==69 and event['light']!='true':
+                print('NO_LIGHT',run,n,event['before'],event['result'])
+                continue
+            else:
+                assert event['light']=='true' and event['hero']=='CLERIC'
             group,trial=run.split('_',1)
             ledger=private/'campaign'/group/trial/'inputs.tsv'
             assert hashlib.sha256(ledger.read_bytes()).hexdigest()==record['inputSHA']
@@ -65,13 +73,14 @@ def probe(cp,private,out):
             parent=private/'campaign'/(record['parent']+'.bundle')
             dest=out/(run+'-'+str(n))
             dest.mkdir()
-            for mode in ['original','light']:
+            for mode in ['original','melee' if melee else 'light']:
                 path=dest/mode
                 path.mkdir()
                 args=['java','-Xmx380m','-cp',f'{cls}:{cp}','-Dtrial.front=ROGUE','-Dtrial.partner=CLERIC',
                       '-Dtrial.resumeGame='+str(parent),'-Dtrial.replayInputs='+str(ledger),
                       '-Dtrial.recordInputs='+str(path/'inputs.tsv'),'-Dtrial.saveGame='+str(path/'end.bundle')]
-                if mode=='light':
+                if mode!='original':
+                    if melee: args+=['-Dprobe.adjacent=true']
                     args+=['-Dprobe.light=true','-Dprobe.seat='+event['seat'],'-Dprobe.target='+event['target']]
                 log=path/'trace.log'
                 with log.open('w') as f:
@@ -98,5 +107,7 @@ if __name__=='__main__':
     ap.add_argument('cp')
     ap.add_argument('private',type=Path)
     ap.add_argument('out',type=Path)
+    ap.add_argument('--revision',type=int,choices=(68,69),default=68)
+    ap.add_argument('--melee',action='store_true')
     a=ap.parse_args()
-    probe(a.cp,a.private.resolve(),a.out.resolve())
+    probe(a.cp,a.private.resolve(),a.out.resolve(),a.revision,a.melee)

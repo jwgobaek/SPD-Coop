@@ -2123,6 +2123,7 @@ public final class VaultPublicRoute {
         // Only a learned Shield of Light can reduce this caster's incoming
         // damage from the designated foe. Holy Ward is a different spell.
         private int guardsCast, retreats, heldForMeal, deferredVeil, sharedFront;
+        private int lastReserveTarget=-1;
         private Input breakLine(PublicDungeon v,int enemy) {
             int threshold=Integer.getInteger("trial.emergencyHp",0);
             if(v.hp+v.shield>threshold || retreats>=3 || resource(v,"DRINK",0)!=null) return null;
@@ -2261,6 +2262,15 @@ public final class VaultPublicRoute {
                     if(book.kind.equals("TOME") && book.charges==1 && v.actions(book).contains("CAST"))
                         holdOne=true;
             }
+            if (holdOne && v.ally>=0 && v.visible(v.ally) && !partnerInLine(v,v.pos,target)
+                    && !behindCover(v,v.pos,target)) {
+                // Reassess a saved charge after the partner emerges or the
+                // target changes cells. Use only this seat's visible positions.
+                boolean shifted=lastReserveTarget>=0 && lastReserveTarget!=target;
+                if (Boolean.getBoolean("trial.releaseBeside") && peerNear
+                        || Boolean.getBoolean("trial.releaseAfterShift") && shifted) holdOne=false;
+            }
+            lastReserveTarget=target;
             int reserve=Integer.getInteger("trial.wardReserve",0);
             if(!rogue && Boolean.getBoolean("trial.endow") && !v.buffs.contains(BuffIndicator.HOLY_WEAPON)
                     && gap<=2) {
