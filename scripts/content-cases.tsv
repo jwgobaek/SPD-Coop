@@ -319,3 +319,36 @@ since	mode	suite	form	feature	verb
 69	tcp	insight		cast-THROWING_TOMAHAWK	TRINITY_MIND
 69	tcp	insight		select-THROWING_TRIDENT	MIND_FORM
 69	tcp	insight		cast-THROWING_TRIDENT	TRINITY_MIND
+70	desktop	glyph	KINETIC	trinitybodyhistory	-
+70	tcp	glyph	KINETIC	trinity	ARMOR_ABILITY
+70	tcp	glyph	KINETIC	trinitybodyhistory	BODY_FORM
+70	desktop	glyph	VORPAL	trinitybodyhistory	-
+70	tcp	glyph	VORPAL	trinity	ARMOR_ABILITY
+70	tcp	glyph	VORPAL	trinitybodyhistory	BODY_FORM
+70	desktop	insight		sunfruit	-
+70	desktop	insight		swift	-
+70	desktop	insight		bulk	-
+70	desktop	insight		metabolism	-
+70	desktop	insight		icy	-
+70	desktop	insight		feather	-
+70	desktop	insight		cleanse	-
+70	desktop	insight		dragon	-
+70	desktop	insight		gas	-
+70	desktop	insight		FISHING_SPEAR	-
+70	desktop	insight		FORESIGHT	-
+70	desktop	insight		THIEVERY	-
+70	tcp	insight		sunfruit	EAT
+70	tcp	insight		swift	EQUIP
+70	tcp	insight		bulk	EQUIP
+70	tcp	insight		metabolism	EQUIP
+70	tcp	insight		icy	DRINK
+70	tcp	insight		feather	DRINK
+70	tcp	insight		cleanse	DRINK
+70	tcp	insight		dragon	DRINK
+70	tcp	insight		gas	DRINK
+70	tcp	insight		select-FISHING_SPEAR	MIND_FORM
+70	tcp	insight		cast-FISHING_SPEAR	TRINITY_MIND
+70	tcp	insight		select-FORESIGHT	SPIRIT_FORM
+70	tcp	insight		cast-FORESIGHT	TRINITY_SPIRIT
+70	tcp	insight		select-THIEVERY	SPIRIT_FORM
+70	tcp	insight		cast-THIEVERY	TRINITY_SPIRIT

@@ -31,13 +31,13 @@ def prepare(t, u, d):
     patch(u/'CoopRenderSmoke.java', [
         ('private static Selector selectorCase() {','''@original
         String insight=System.getProperty("insight.scenario");
-        if(insight!=null) return insight.startsWith("THROWING")?Selector.MIND:Selector.SPIRIT;'''),
+        if(insight!=null) return InsightFixture.mind(insight)?Selector.MIND:Selector.SPIRIT;'''),
         ('String expected=System.getProperty("spd.selector.spirit");',
          'String expected=System.getProperty("insight.scenario",System.getProperty("spd.selector.spirit"));'),
         ('if (selector==Selector.BODY && System.getProperty("spd.selector.glyph")!=null) {',
          'if (System.getProperty("insight.scenario")!=null || selector==Selector.BODY && System.getProperty("spd.selector.glyph")!=null) {'),
         ('shot("armor-choice");\n                click(button);','''@original
-                if(selector==Selector.MIND) {
+                if(selector==Selector.MIND || frame().dungeon.source.rows.containsKey("aimspirit")) {
                     waitForButton("cancel");
                     var now=frame().dungeon;
                     press(mapPoint(now,InsightFixture.cell(now,"cast-"+memory.name())));
@@ -110,6 +110,10 @@ FORMS.update({'THROWING_SPIKE': 'MIND', 'THROWING_CLUB': 'MIND', 'THROWING_SPEAR
 
 GEAR.update({'berry': 'EAT', 'mail': 'EQUIP', 'scale': 'EQUIP', 'plate': 'EQUIP', 'earth': 'DRINK', 'arcane': 'DRINK', 'aqua': 'DRINK', 'might': 'DRINK', 'honey': 'DRINK'})
 FORMS.update({'THROWING_BOLAS': 'MIND', 'THROWING_KUNAI': 'MIND', 'THROWING_JAVELIN': 'MIND', 'THROWING_TOMAHAWK': 'MIND', 'THROWING_TRIDENT': 'MIND'})
+
+
+GEAR.update({'sunfruit': 'EAT', 'swift': 'EQUIP', 'bulk': 'EQUIP', 'metabolism': 'EQUIP', 'icy': 'DRINK', 'feather': 'DRINK', 'cleanse': 'DRINK', 'dragon': 'DRINK', 'gas': 'DRINK'})
+FORMS.update({'FISHING_SPEAR': 'MIND', 'FORESIGHT': 'SPIRIT', 'THIEVERY': 'SPIRIT'})
 
 
 def scenarios(ui):
