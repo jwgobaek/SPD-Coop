@@ -67,6 +67,9 @@ public class ScrollOfRetribution extends Scroll {
 			}
 		}
 
+		// Freeze membership before damage. Occupied cells are unique, unlike the
+		// iteration order after a restore. Never allocate IDs to break ties.
+		if (Dungeon.coop != null) targets.sort(java.util.Comparator.comparingInt(m -> m.pos));
 		for (Mob mob : targets){
 			//deals 10%HT, plus 0-90%HP based on scaling
 			damageTarget(reader, mob, Math.round(mob.HT/10f + (mob.HP * power * 0.225f)));
