@@ -315,6 +315,7 @@ public final class ExperienceProgress {
                 input=guides[seat].screen(v,input);
                 var preContact=input;
                 input=guides[seat].tether(v,input);
+                input=guides[seat].regroup(v,input,n);
                 if(input!=preContact) System.out.printf("CONTACT n=%d seat=%d hp=%d ally=%d old=%s new=%s%n",
                         n,seat,v.hp,v.ally,preContact,input);
                 if (Boolean.getBoolean("trial.adjacentExit") && input.action.equals("MOVE")
@@ -499,6 +500,10 @@ public final class ExperienceProgress {
         fixture.temporary.create();fixture.startBackend();
         String record=System.getProperty("trial.recordInputs");
         try (var writer=record==null ? null : Files.newBufferedWriter(Path.of(record),StandardOpenOption.CREATE_NEW)) {
+            // A fresh headless preferences directory can differ from a returning
+            // player's host. Keep the historical default for immutable replays.
+            if (Boolean.getBoolean("trial.completedIntro")) SPDSettings.intro(false);
+            System.out.println("PROFILE intro="+SPDSettings.intro());
             inputLog=writer;
             play(Integer.parseInt(args[1]),Integer.parseInt(args[2]));
         }

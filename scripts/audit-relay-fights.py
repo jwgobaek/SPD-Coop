@@ -10,8 +10,8 @@ tools=runpy.run_path(str(Path(__file__).with_name('summarize-harvest.py')))
 write=tools['write']
 
 
-def summarize(root, out, groups):
-    tools['scan'](root,out,groups,69)
+def summarize(root, out, groups, revision=69):
+    tools['scan'](root,out,groups,revision)
     stealth, isolation, defense, marks, casts, encounters=[],[],[],[],[],[]
     for group in groups:
         for trial in sorted((root/group).glob('*/args.log')):
@@ -110,12 +110,12 @@ def summarize(root, out, groups):
             if unseen: isolation.append([name,build,absence_start,'-',last_peer,'-',unseen,'death' if dead else 'segment end'])
             encounters.append([name,build,cloaks['0'],alone,maxgap,attacks['switch'],attacks['hiddenLoss'],
                                attacks['blast0'],attacks['blast1'],attacks['loss0'],attacks['loss1'],loss_at,cause])
-    write(out/'stealth69.tsv','run build index event actor kind cell lastTargetOrAlly currentTarget inv0 time verb',stealth)
-    write(out/'isolation69.tsv','run build firstMissing rediscovery lastSeen newSeen clericDecisions end',isolation)
-    write(out/'encounters69.tsv','run build cloak0 lostTurns maxMissing switch0to1WhileHidden loss1AfterHiddenFocus blast0 blast1 damage0 damage1 zeroIndex cause',encounters)
-    write(out/'tengu-defense69.tsv','run index seat action victim from to range tick priorHP hit attacker designated remaining roll lightReduction afterProc armorAbsorbed barrier hpLost',defense)
-    write(out/'light-casts69.tsv','run index seat turn action target HP peer',casts)
-    write(out/'marks69.tsv','run index seat target attacker caster searingPoints',marks)
+    write(out/f'stealth{revision}.tsv','run build index event actor kind cell lastTargetOrAlly currentTarget inv0 time verb',stealth)
+    write(out/f'isolation{revision}.tsv','run build firstMissing rediscovery lastSeen newSeen clericDecisions end',isolation)
+    write(out/f'encounters{revision}.tsv','run build cloak0 lostTurns maxMissing switch0to1WhileHidden loss1AfterHiddenFocus blast0 blast1 damage0 damage1 zeroIndex cause',encounters)
+    write(out/f'tengu-defense{revision}.tsv','run index seat action victim from to range tick priorHP hit attacker designated remaining roll lightReduction afterProc armorAbsorbed barrier hpLost',defense)
+    write(out/f'light-casts{revision}.tsv','run index seat turn action target HP peer',casts)
+    write(out/f'marks{revision}.tsv','run index seat target attacker caster searingPoints',marks)
 
 
 if __name__=='__main__':
@@ -123,4 +123,5 @@ if __name__=='__main__':
     parser.add_argument('root',type=Path)
     parser.add_argument('out',type=Path)
     parser.add_argument('groups',nargs='+')
+    parser.add_argument('--revision', type=int, choices=(69,70), default=69)
     summarize(**vars(parser.parse_args()))

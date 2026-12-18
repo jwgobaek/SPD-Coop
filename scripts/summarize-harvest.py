@@ -46,7 +46,7 @@ def scan(campaign, out, groups, revision=68):
             current = []
             report['windows'](run.parent, name, current)
             offers.extend(current)
-            if not (revision==69 and parent.endswith('-gate')) and parent not in ('blade-gate','blade-ten','rise-gate','rise-ten','lock-1'):
+            if not (revision>=69 and parent.endswith('-gate')) and parent not in ('blade-gate','blade-ten','rise-gate','rise-ten','lock-1'):
                 ledgers.append(route+suffix)
                 continue
             bosses.append(boss+suffix)
@@ -80,7 +80,7 @@ def scan(campaign, out, groups, revision=68):
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--revision',type=int,choices=(68,69),default=68)
+    cli.add_argument('--revision',type=int,choices=(68,69,70),default=68)
     cli.add_argument('campaign', type=Path)
     cli.add_argument('out', type=Path)
     cli.add_argument('groups', nargs='+', help='Control group first for each parent')
