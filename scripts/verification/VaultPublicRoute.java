@@ -1310,7 +1310,45 @@ public final class VaultPublicRoute {
         private int screens;
         // Intercept an adjacent enemy before scouting past a visible ally.
         // Do not infer anything from the ally's inventory or health.
+        int vanguardMoves;
+
+        // Keep the lead visible at first contact. A cloaked leader cannot
+        // serve as a landmark for the other guide. Only intervene while
+        // healthy, and never replace healing or step into a second melee.
+        Input vanguard(PublicDungeon v, Input plan) {
+            int budget=Integer.getInteger("trial.vanguard",0);
+            if (vanguardMoves>=budget || !v.offered || v.depth!=6 || v.branch!=0
+                    || !"ROGUE".equals(v.heroClass) || v.hp*3<v.maxHp*2
+                    || v.ally<0 || distance(v.pos,v.ally,v.width)>3
+                    || !plan.action.matches("CLOAK|MOVE|WAIT")) return plan;
+            int target=-1, near=5;
+            for (int p:new TreeSet<>(v.monsters.keySet())) {
+                int gap=distance(v.pos,p,v.width);
+                if (gap<near && v.visible(p) && enemy(v,p)) { target=p; near=gap; }
+            }
+            if (target<0 || contacts(v,v.pos)>1) return plan;
+            if (near==1 && !failedActions.contains(v.pos+"/ATTACK/"+target+"/0")) {
+                vanguardMoves++;
+                return new Input("ATTACK",target,0);
+            }
+            if (near<=1 || !plan.action.equals("CLOAK")) return plan;
+            int next=-1, score=Integer.MAX_VALUE;
+            for (int p:around(v,v.pos)) {
+                int d=distance(p,target,v.width);
+                if (d>=near || p==v.ally || !v.visible(p) || !openStep(v,p) || !safeTile(v,p)
+                        || contacts(v,p)>1 || dartHints.contains(p) || v.source.rows.containsKey("cloud"+p)
+                        || failedActions.contains(v.pos+"/MOVE/"+p+"/0")) continue;
+                int cost=distance(p,v.ally,v.width)+contacts(v,p);
+                if (cost<score) { next=p; score=cost; }
+            }
+            if (next<0) return plan;
+            vanguardMoves++;
+            return new Input("MOVE",next,0);
+        }
+
         Input screen(PublicDungeon v,Input plan) {
+            Input frontline=vanguard(v,plan);
+            if (frontline!=plan) return frontline;
             if(v.depth==6 && v.offered && v.ally>=0 && plan.action.matches("WAIT|MOVE|ATTACK")
                     && screens<Integer.getInteger("trial.lineBudget",0)) {
                 // If a companion is engaged, converge on their flank. Avoid
