@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PKG = 'com.shatteredpixel.shatteredpixeldungeon'
 
 
-def compile_trace(cp, out, source=None):
+def compile_trace(cp, out, source=None, exposure=False):
     out.mkdir(parents=True)
     sources = {}
     for path in ('actors/Actor', 'actors/Char', 'actors/mobs/Skeleton', 'actors/mobs/Swarm', 'actors/mobs/Mob', 'actors/mobs/Tengu'):
@@ -31,6 +31,25 @@ def compile_trace(cp, out, source=None):
         System.out.println(b);
     }
     """)
+    if exposure:
+        # After the previous action, before advancing the clock. The native line
+        # check only projects a ray. No second attack, detection or damage roll.
+        hook('Tengu', 'public class Tengu extends Mob {', after="""
+            public static void sampleWindow(float dt) {
+                if (Dungeon.coop == null || Dungeon.depth != 10 || dt <= 0) return;
+                for (Mob mob : Dungeon.level.mobs) if (mob instanceof Tengu && mob.HP > 0) {
+                    Tengu boss = (Tengu)mob;
+                    for (int i=0; i<2; ++i) {
+                        Char hero = Dungeon.coop.hero(i);
+                        if (hero.HP>0) trace("LANE", dt, i, Dungeon.level.distance(boss.pos,hero.pos),
+                            boss.canAttack(hero), hero.invisible>0);
+                    }
+                }
+            }
+        """)
+        hook('Actor', 'now = current.time;', before="""
+            com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu.sampleWindow(current.time-now);
+        """)
     hook('Actor', 'doNext = acting.act();', 'trace("RUN",now,acting.id,acting.getClass().getSimpleName());')
     # Sample variables at their original evaluation sites. Never roll a second attack.
     hook('Char', 'float defStat = defender.defenseSkill( attacker );', after="""

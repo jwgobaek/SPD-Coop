@@ -1311,6 +1311,41 @@ public final class VaultPublicRoute {
         // Intercept an adjacent enemy before scouting past a visible ally.
         // Do not infer anything from the ally's inventory or health.
         Input screen(PublicDungeon v,Input plan) {
+            if(v.depth==6 && v.offered && v.ally>=0 && plan.action.matches("WAIT|MOVE|ATTACK")
+                    && screens<Integer.getInteger("trial.lineBudget",0)) {
+                // If a companion is engaged, converge on their flank. Avoid
+                // crossing a projectile line or leading a second pack back.
+                int hazard=-1;
+                for(int p:new TreeSet<>(v.monsters.keySet()))
+                    if(v.visible(p) && enemy(v,p) && adjacent(p,v.ally,v.width)) {
+                        hazard=p;
+                        break;
+                    }
+                if(hazard>=0 && distance(v.pos,hazard,v.width)>1 && contacts(v,v.pos)==0) {
+                    if(!behindCover(v,v.pos,hazard) && !partnerInLine(v,v.pos,hazard)) {
+                        for(String kind:new String[]{"GUIDING_LIGHT","THROW"}) {
+                            Input shot=resource(v,kind,hazard);
+                            if(shot!=null) {
+                                screens++;
+                                return shot;
+                            }
+                        }
+                    }
+                    int next=-1,best=Integer.MAX_VALUE;
+                    for(int q:around(v,v.pos)) {
+                        if(!v.visible(q) || !safeTile(v,q) || q==lastFoot || q==v.ally || dartHints.contains(q)
+                                || v.source.rows.containsKey("cloud"+q) || failedActions.contains(v.pos+"/MOVE/"+q+"/0")
+                                || distance(q,hazard,v.width)>=distance(v.pos,hazard,v.width)
+                                || contacts(v,q)>1 || (v.hp+v.shield<=12 && contacts(v,q)>0)) continue;
+                        int cost=distance(q,v.ally,v.width)+3*contacts(v,q);
+                        if(cost<best) {best=cost;next=q;}
+                    }
+                    if(next>=0) {
+                        screens++;
+                        return new Input("MOVE",next,0);
+                    }
+                }
+            }
             int limit=Integer.getInteger("trial.intercept",0);
             if(limit<=0 || screens>=limit || v.depth<6 || v.depth>9 || !v.offered || v.ally<0
                     || !v.heroClass.equals("ROGUE") || v.hp+v.shield<13 || !plan.action.matches("MOVE|WAIT|ATTACK")) return plan;
@@ -1987,7 +2022,9 @@ public final class VaultPublicRoute {
             if(heal!=null && (threatened || v.hp*2<v.maxHp)) return heal;
             if(rogue && !hidden) {
                 Input cloak=resource(v,"CLOAK",0);
-                if(cloak!=null && (gap==1 || threatened || hurt && peerNear)) return cloak;
+                if(cloak!=null && (gap==1 || threatened || hurt && peerNear ||
+                        gap>=Integer.getInteger("trial.veilRange",Integer.MAX_VALUE) && !behindCover(v,target,v.pos)))
+                    return cloak;
             }
             boolean exposed=!behindCover(v,target,v.pos);
             int reserve=Integer.getInteger("trial.wardReserve",0);
@@ -2028,6 +2065,10 @@ public final class VaultPublicRoute {
                 int risk=hidden || cover?0:d==1?1:2;
                 int deviation=v.ally<0?0:Math.max(0,distance(p,v.ally,v.width)-3);
                 int price=5*d+risk*(threatened?8:2)+deviation+Math.min(3,visits.getOrDefault(p,0));
+                // Reserve the projected lane of a visible ranged partner.
+                if(Boolean.getBoolean("trial.flankLane") && v.ally>=0 && rogue &&
+                        distance(v.ally,target,v.width)>1 && distance(v.ally,p,v.width)+d==distance(v.ally,target,v.width))
+                    price+=4;
                 if(price<best) {pick=p;best=price;}
             }
             if(pick<0) {
