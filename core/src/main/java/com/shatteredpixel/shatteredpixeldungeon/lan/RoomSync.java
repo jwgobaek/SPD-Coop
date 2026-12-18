@@ -19,12 +19,32 @@ final class RoomSync {
         final SeatProjection view;
         long highWater, transfer;
         final Map<Long,Record> results = new LinkedHashMap<>();
-        String wire, wireHash;
-        long expiry;
+        PageSet pages;
+        void expire(long now) {
+            if (pages!=null && now-pages.expiry>=0) pages=null;
+        }
         Seat(UUID session,int index) { view = new SeatProjection(session,index); }
         String part(long token,int index) {
-            if (token != transfer || wire == null || System.nanoTime()-expiry >= 0) return "ERROR TRANSFER";
-            int count = (wire.length()+StateImage.CHUNK-1)/StateImage.CHUNK;
+            expire(System.nanoTime());
+            if (token!=transfer || pages==null) return "ERROR TRANSFER";
+            return pages.part(token,index);
+        }
+    }
+
+    // Exactly one immutable encoded snapshot per authenticated seat. Commits may
+    // replace both StateImages while an older transfer is still being read.
+    private static final class PageSet {
+        final String wire, wireHash;
+        final int count;
+        final long expiry;
+        PageSet(String wire) {
+            if (wire.length()>StateImage.MAX_BYTES) throw new IllegalArgumentException("Oversize snapshot");
+            this.wire=wire;
+            wireHash=StateImage.hash(wire);
+            count=(wire.length()+StateImage.CHUNK-1)/StateImage.CHUNK;
+            expiry=System.nanoTime()+5000000000L;
+        }
+        String part(long token,int index) {
             if (index < 0 || index >= count) return "ERROR PART";
             int start = index*StateImage.CHUNK;
             return "PART "+token+" "+index+" "+count+" "+wireHash+" "+
@@ -47,7 +67,6 @@ final class RoomSync {
     private void commit(Mob attacked,int actor,String receipt,String status) {
         long next=version+1;
         for (Seat seat : seats) {
-            seat.wire=null;
             seat.view.capture(game,next,status,attacked,seat.view.seat==actor ? receipt : null);
         }
         version=next;
@@ -66,7 +85,16 @@ final class RoomSync {
         return v==version && seats[index].view.current.checksum.equals(checksum);
     }
 
+    void expirePages(long now) {
+        for (Seat seat:seats) seat.expire(now);
+    }
+
+    void discardPages() {
+        for (Seat seat:seats) seat.pages=null;
+    }
+
     void connectionBoundary(UUID epoch,boolean waiting) {
+        discardPages();
         if (!game.stairs.warpPending()) game.stairs.cancel();
         for (Seat s:seats) {
             s.view.epoch=epoch;
@@ -145,6 +173,7 @@ final class RoomSync {
     private void pause(String code,String reason,int actor,String receipt) {
         if (paused) return;
         failure=reason;
+        discardPages();
         paused=true;
         commit(null,actor,receipt,code);
     }
@@ -155,11 +184,10 @@ final class RoomSync {
         if (base==version && hash.equals(current.checksum)) return "CURRENT "+version+" "+hash;
         if (base!=0 && (previous==null || previous.version!=base || !previous.checksum.equals(hash)))
             return "RESYNC";
-        seat.wire=current.encode(base==0 ? null : previous,seat.view.witnessedDeath);
-        if (seat.wire.length()>StateImage.MAX_BYTES) seat.wire=current.encode(null,null);
-        seat.wireHash=StateImage.hash(seat.wire);
+        String wire=current.encode(base==0 ? null : previous,seat.view.witnessedDeath);
+        if (wire.length()>StateImage.MAX_BYTES) wire=current.encode(null,null);
+        seat.pages=new PageSet(wire);
         seat.transfer++;
-        seat.expiry=System.nanoTime()+5000000000L;
         return seat.part(seat.transfer,0);
     }
 

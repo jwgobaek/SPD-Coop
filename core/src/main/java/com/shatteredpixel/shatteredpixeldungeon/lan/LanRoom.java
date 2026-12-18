@@ -134,12 +134,14 @@ public final class LanRoom implements AutoCloseable {
             b.put("engine",game.checkpoint()); b.put("sync",sync.checkpoint());
             return slot.publish(b,recover);
         } catch (IOException | RuntimeException failure) {
+            if (sync!=null) sync.discardPages();
             persistenceFailed=true; state=State.PAUSED; problem="CHECKPOINT_FAILED";
             throw new IOException("Checkpoint failed",failure);
         }
     }
 
     private void disconnected(int i) {
+        if (sync!=null) sync.discardPages();
         seats[i].peer=null;
         if (!waiting) {
             waiting=true;
@@ -164,6 +166,7 @@ public final class LanRoom implements AutoCloseable {
     public void pump() {
         checkOwner();
         if (state == State.CLOSED) return;
+        if (sync!=null) sync.expirePages(System.nanoTime());
         if (io.failure != null) { problem = io.failure; close(); return; }
         for (int i=0; i<seats.length; i++) {
             if (seats[i] != null && seats[i].peer!=null && seats[i].peer.dead) {
@@ -458,6 +461,7 @@ public final class LanRoom implements AutoCloseable {
         checkOwner();
         if (state == State.CLOSED) return;
         state = State.CLOSED;
+        if (sync!=null) sync.discardPages();
         try { io.close(); } finally {
             try { if (game != null) game.close(); } finally {
                 if (slot!=null) try { slot.close(); } catch (IOException failed) { problem="CLOSE_FAILED"; }
