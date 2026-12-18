@@ -32,6 +32,20 @@ def compile_trace(cp, out, source=None):
     }
     """)
     hook('Actor', 'doNext = acting.act();', 'trace("RUN",now,acting.id,acting.getClass().getSimpleName());')
+    # Sample variables at their original evaluation sites. Never roll a second attack.
+    hook('Char', 'float defStat = defender.defenseSkill( attacker );', after="""
+        if (attacker instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu && defender instanceof Hero)
+            trace("AIM", Dungeon.coop.hero(0)==defender?0:1, attacker.pos, defender.pos,
+                Dungeon.level.distance(attacker.pos, defender.pos), acuStat, defStat, defender.HP, Actor.now());
+    """)
+    hook('Char', 'dmg = damageRoll();', after="""
+        if (this instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu && enemy instanceof Hero)
+            trace("DIRECT", Dungeon.coop.hero(0)==enemy?0:1, dmg, dr);
+    """)
+    hook('Char', 'enemy.damage( effectiveDamage, this );', after="""
+        if (this instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu && enemy instanceof Hero)
+            trace("AFTER", Dungeon.coop.hero(0)==enemy?0:1, effectiveDamage, enemy.HP);
+    """)
     hook('Char', 'int effectiveDamage = enemy.defenseProc( this, Math.round(dmg) );',
          'trace("HIT",traceId(this),traceId(enemy),Math.round(dmg),dr);')
     hook('Char', 'HP -= dmg;', after="""

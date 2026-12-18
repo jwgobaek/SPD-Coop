@@ -120,7 +120,7 @@ public final class ExperienceProgress {
                                     input.action,current.monsters);
                         }
                         String result=send(room,current,seat,game.player(seat),seq[seat],input);
-                        if (!result.equals(f[7])) throw new IllegalStateException("Replay receipt diverged at request "+count);
+                        if (!result.equals(f[7])) throw new IllegalStateException("Replay receipt diverged at request "+count+" "+input+" expected="+f[7]+" got="+result);
                         if (game.life(0)==CoopSession.Life.ALIVE && game.life(1)==CoopSession.Life.ALIVE)
                             lastBothAlive=count+1;
                         if (result.equals("APPLIED") || result.equals("PARTY_DEFEATED")) confirmed++;
@@ -306,6 +306,8 @@ public final class ExperienceProgress {
                 input=guides[seat].decideCombat(v,input,n);
                 input=guides[seat].growth(v,input,n);
                 input=guides[seat].insight(v,input,n);
+                input=guides[seat].market(v,input);
+                input=guides[seat].screen(v,input);
                 if (Boolean.getBoolean("trial.adjacentExit") && input.action.equals("MOVE")
                         && (VaultPublicRoute.Guide.downstairs(v.terrain(input.cell)) || v.terrain(input.cell)==com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.ENTRANCE))
                     input = new VaultPublicRoute.Input("WAIT",0,0);
