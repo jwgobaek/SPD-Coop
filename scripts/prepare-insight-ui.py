@@ -57,7 +57,17 @@ def prepare(t, u, d):
     @original
         String op=System.getProperty("insight.scenario");
         if(op!=null) {
-            await(()->frame().dungeon.offered);
+            // The initial turn offer can precede the staged inventory image.
+            // Use a single frame per poll. Keep the existing deadline and action checks.
+            var early=frame();
+            if (early.dungeon!=null && early.dungeon.offered
+                    && early.dungeon.belongings.stream().noneMatch(i->InsightFixture.source(early.dungeon,i,op)))
+                System.out.println("INVENTORY_PENDING "+op+" version="+early.image.version);
+            await(()->{
+                var snap=frame().dungeon;
+                return snap!=null && snap.offered
+                        && snap.belongings.stream().anyMatch(i->InsightFixture.source(snap,i,op));
+            });
             var initial=frame().dungeon;
             if((op.equals("leather") || InsightFixture.heavy(op)) && initial.heroClass.equals("WARRIOR")) {
                 // Keep the attached seal on the old armor, as required by the game.
