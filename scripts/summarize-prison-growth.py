@@ -80,6 +80,18 @@ def results(folder, replay, base):
         raise ValueError(f'Incomplete replay {folder}')
     observation = (folder/'public.log').read_text()
     first = re.search(r'DUEL observer=\w+ pos=(\d+) enemy=(\d+)', observation)
+    # An attack and an ally's defeat can occur inside one request. A hit
+    # recorded by the engine need not be shown on a live pair's next frame.
+    public = [None, None]
+    lost = 0
+    for line in observation.splitlines():
+        if line.startswith('FALL '):
+            lost = 1
+        elif line.startswith('DUEL '):
+            match = re.search(r' hp=(\d+)/200\b', line)
+            if match:
+                value = int(match[1])
+                public[lost] = min(public[lost] if public[lost] is not None else value, value)
     state = describe(folder/'end.bundle')
     common = [replay.name, hashlib.sha256(ledger.read_bytes()).hexdigest(), len(inputs), len(confirmed),
               next((i for i,(a,b) in enumerate(zip(inputs,base)) if a != b),
@@ -90,7 +102,7 @@ def results(folder, replay, base):
                 r[4]=='WAIT' for r in confirmed if r[0]==seat) if waiting), default=0) for seat in '01']]
     return (common + [gains[0], gains[1], dict(kills), kill_indices, dict(used), dict(incoming)],
             common + [first.groups() if first else '', before, at, after, dict(used), dict(incoming),
-                      dict(boss_hits), len(boss_turns), *[int(before is not None and before<=v) for v in (175,150,125,100)]])
+                      dict(boss_hits), len(boss_turns), *[int(before is not None and before<=v) for v in (175,150,125,100)], *public])
 
 
 def write(path, fields, rows):
@@ -160,7 +172,7 @@ def main():
     common = 'run inputSHA requests confirmed firstDelta firstZero seat acting source depth HP0 HP1 turn normal actions0 actions1 maxWait0 maxWait1 '
     write(args.output/'growth.tsv', 'file depth turn hero level xp next hp maxHp str weapon armor artifact charges talents inventory gold canonical', states(saves))
     write(args.output/'campaign-policies.tsv', common+'xp0 xp1 kills killInputs actions incoming comparison', growth)
-    write(args.output/'tengu.tsv', common+'encounter minBoth lastBeforeKO minAfter actions incoming damageBySource turnsWithBossDamage reached175 reached150 reached125 reached100 comparison', bosses)
+    write(args.output/'tengu.tsv', common+'encounter minBoth lastBeforeKO minAfter actions incoming damageBySource turnsWithBossDamage reached175 reached150 reached125 reached100 publicBoth publicAfter comparison', bosses)
     write(args.output/'divergences.tsv', 'run inputSHA original replay', mismatches)
     for table in (growth,bosses):
         print('trials',len(table),'unique ledgers',len(set(row[1] for row in table)))
