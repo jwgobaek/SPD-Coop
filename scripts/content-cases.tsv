@@ -225,3 +225,20 @@ since	mode	suite	form	feature	verb
 65	tcp	glyph	STONE	trinitybodyhistory	BODY_FORM
 65	desktop	armband		prisonitemstanceflail	-
 65	tcp	market		prisonitemstanceflail	WEAPON_ABILITY
+66	desktop	glyph	VAMPIRIC	trinitybodyhistory	-
+66	tcp	glyph	VAMPIRIC	trinity	ARMOR_ABILITY
+66	tcp	glyph	VAMPIRIC	trinitybodyhistory	BODY_FORM
+66	desktop	glyph	PROJECTING	trinitybodyhistory	-
+66	tcp	glyph	PROJECTING	trinity	ARMOR_ABILITY
+66	tcp	glyph	PROJECTING	trinitybodyhistory	BODY_FORM
+66	desktop	glyph	VENOMOUS	trinitybodyhistory	-
+66	tcp	glyph	VENOMOUS	trinity	ARMOR_ABILITY
+66	tcp	glyph	VENOMOUS	trinitybodyhistory	BODY_FORM
+66	desktop	field		mark	-
+66	tcp	field		mark	MARK_BEACON
+66	desktop	field		return	-
+66	tcp	field		return	RETURN_BEACON
+66	desktop	field		alarm	-
+66	tcp	field		alarm	RECLAIM
+66	desktop	field		alarm-release	-
+66	tcp	field		alarm-release	RECLAIM

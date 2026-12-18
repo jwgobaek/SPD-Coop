@@ -7,7 +7,6 @@ import json
 from pathlib import Path
 import runpy
 
-png = runpy.run_path(str(Path(__file__).with_name('audit-content-evidence.py')))['png']
 SCENARIOS = {'mark': 'MARK_BEACON', 'return': 'RETURN_BEACON', 'alarm': 'RECLAIM', 'alarm-release': 'RECLAIM'}
 
 
@@ -27,6 +26,7 @@ def check_receipt(path, scenario, verb, seat):
 
 
 def check(root):
+    png = runpy.run_path(str(Path(__file__).with_name('audit-content-evidence.py')))['png']
     rows = {}
     with (root/'checks/field-trials.tsv').open() as stream:
         for item in csv.DictReader(stream, delimiter='\t'):

@@ -5,6 +5,7 @@ import csv
 import hashlib
 import json
 import re
+import runpy
 import struct
 import subprocess
 import sys
@@ -13,8 +14,9 @@ from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+FIELD = runpy.run_path(str(HERE / 'check-watch-extras.py'))
 RINGS = ('FORCE', 'SHARPSHOOTING', 'WEALTH')
-GLYPHS = ('FLOW', 'BRIMSTONE', 'OBFUSCATION', 'ANTIMAGIC', 'CAMOUFLAGE', 'VISCOSITY', 'ENTANGLEMENT', 'THORNS', 'POTENTIAL', 'AFFECTION', 'STONE')
+GLYPHS = ('FLOW', 'BRIMSTONE', 'OBFUSCATION', 'ANTIMAGIC', 'CAMOUFLAGE', 'VISCOSITY', 'ENTANGLEMENT', 'THORNS', 'POTENTIAL', 'AFFECTION', 'STONE', 'VAMPIRIC', 'PROJECTING', 'VENOMOUS')
 TCP = ('key', 'fuse', 'more-darts', 'stances', 'upper', 'armband', 'darts',
        'passage', 'transmutation', 'reading', 'recycle', 'shared-keys', 'rations', 'rally', 'market')
 COLUMNS = ('test', 'suite', 'form', 'seat', 'language', 'feature', 'game')
@@ -28,6 +30,7 @@ def features(ui, flag, *names):
 
 # Freeze feature sets by game tree. Never apply the newest runner to an earlier result.
 VERSIONS = {
+    '06ec61be409ba128c29eb1be55c43709720677a4': (66, 372, 300),
     '7c2087f36eddc6f9beac883fd433bb1bd60d2dc5': (65, 344, 280),
     'bf39b5a6f23ede773daddee487f07b4515fee046': (60, 180, 180),
     'dcf0111dc55ca073ab5bcd35cc9a2a07377f56f2': (61, 224, 206),
@@ -64,6 +67,12 @@ def cases(ui, commit):
             for feature in features(ui, flag, *([form] if form else [])):
                 if (flag, form, feature) not in later:
                     discovered.append((flag, form, feature))
+        if revision >= 66:
+            for name, verb in FIELD['SCENARIOS'].items():
+                key = ('field', '', name)
+                discovered.append(key)
+                if not ui and frozen.get(key) != verb:
+                    raise ValueError('Field spell request drift: ' + name)
         if Counter(discovered) != Counter(frozen.keys()):
             raise ValueError('Runner drift: ' + str(set(discovered) ^ set(frozen)))
     for flag, form, feature in frozen:
@@ -86,6 +95,8 @@ def binding(root, commit, mode, proofs):
     if apk.exists():
         assert digest(apk) == apk_hash
     runners = ['verify-prison-content-recovery.py', 'verify-rose-guest-ui.py', 'content-cases.tsv']
+    if VERSIONS[commit][0] >= 66:
+        runners.append('check-watch-extras.py')
     return dict(game=commit, mode=mode, apk=apk_hash, runners={name: digest(HERE / name) for name in runners},
                 evidence={str(path.relative_to(root)): sha for path, sha in proofs.items()})
 
@@ -107,6 +118,8 @@ def png(path):
 
 
 def stages(feature, form):
+    if feature in FIELD['SCENARIOS']:
+        return ['ready', 'aim', 'applied'] if feature.startswith('alarm') else ['ready', 'applied']
     if form:
         return ['discovered-selection', 'discovered-committed'] + (
             ['armor-choice', 'armor-applied'] if form in GLYPHS else [])
@@ -126,6 +139,15 @@ def stages(feature, form):
 
 
 def verify_tcp(root, suite, seat, feature, expected_verb):
+    if suite == 'field':
+        path = root / 'field/tcp' / f'{feature}-{seat}.json'
+        FIELD['check_receipt'](path, feature, expected_verb, seat)
+        record = json.loads(path.read_text())
+        receipt = record['receipt']
+        prefix = f'PASS {feature} seat={seat} {expected_verb} {receipt} '
+        lines = (root / 'checks/field-tcp-4.log').read_text().splitlines()
+        assert sum(line.startswith(prefix) for line in lines) == 1, path
+        return path, int(receipt.split()[2])
     name = feature + str(seat)
     path = root / 'cloud' / suite / (name + '.json')
     record = json.loads(path.read_text())
@@ -159,12 +181,19 @@ def verify_tcp(root, suite, seat, feature, expected_verb):
 def verify_ui(root, form, seat, lang, feature):
     role = ('host', 'guest')[seat]
     directory = root / (role + '-' + (form or 'release')) / lang / feature
-    log = directory.with_suffix('.log')
+    if feature in FIELD['SCENARIOS']:
+        directory = root / 'field/desktop' / feature / role / lang
+        log = directory / 'verified.txt'
+    else:
+        log = directory.with_suffix('.log')
     if not log.is_file():
         log = directory.with_suffix('.txt')
     proof = log.read_text().splitlines()
     assert proof.count('PASS desktop seat UI') == 1, log
-    if form:
+    if feature in FIELD['SCENARIOS']:
+        prefix = f"PASS trial {feature} {FIELD['SCENARIOS'][feature]} "
+        assert sum(line.startswith(prefix) for line in proof) == 1, log
+    elif form:
         assert any(('PASS discovery picker, cancel and native charge ' + form) in line for line in proof), log
     else:
         summary = (root / 'checks' / (role + '-desktop.log')).read_text().splitlines()
@@ -214,7 +243,10 @@ def main():
             proofs[path] = png(path) if ui else hashlib.sha256(path.read_bytes()).hexdigest()
         counts[seat, lang] += 1
     if not ui:
-        assert set(proofs) == set((args.root / 'cloud').glob('*/*.json'))
+        actual = set((args.root / 'cloud').glob('*/*.json'))
+        if revision >= 66:
+            actual.update((args.root / 'field/tcp').glob('*.json'))
+        assert set(proofs) == actual
     if args.record_index or args.verify_index:
         index = binding(args.root, args.commit, args.mode, proofs)
         if args.record_index:

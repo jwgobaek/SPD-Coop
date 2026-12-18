@@ -19,14 +19,18 @@ COLUMNS = ('test,suite,form,seat,language,feature,game,coverage,staged_role,expe
 
 
 def export(args):
-    checkout = args.legacy_root or args.sync64_root
+    checkout = args.legacy_root or args.sync64_root or args.sync65_root
     here = (checkout.resolve() / 'scripts') if checkout else HERE
     audit = runpy.run_path(str(here / 'audit-content-evidence.py'))
     game = LEGACY_GAME if args.legacy_root else GAME64 if args.sync64_root else args.game
+    if args.sync65_root:
+        game = '7c2087f36eddc6f9beac883fd433bb1bd60d2dc5'
     revision, ui_count, tcp_count = audit['VERSIONS'][game]
     git = ['git', '-C', str(here), 'rev-parse']
     current = subprocess.check_output(git + ['HEAD'], text=True).strip()
     ref = LEGACY_TOOLS if args.legacy_root else TOOLS64 if args.sync64_root else current
+    if args.sync65_root:
+        ref = 'c1caf240666e86973f9a3f0e8f6d740161a35ee8'
     if checkout and current != ref:
         raise ValueError('Use a detached worktree at ' + ref)
     with (here / 'content-cases.tsv').open(encoding='utf-8') as f:
@@ -50,16 +54,21 @@ def export(args):
             actual = ''
             if ui:
                 prefix = f"{role}-{form or 'release'}/{lang}/{feature}"
+                if suite == 'field':
+                    prefix = f'field/desktop/{feature}/{role}/{lang}'
                 stages = audit['stages'](feature, form) + (['guest-restored-next-action'] if seat else [])
                 paths = [prefix + '/' + stage + '.png' for stage in stages]
                 issuer = verb = ''
-                log = prefix + '.log or .txt'
+                log = prefix + ('/verified.txt' if suite == 'field' else '.log or .txt')
             else:
                 paths = [f'cloud/{form or suite}/{feature}{seat}.json']
                 issuer = 'either' if feature == 'prisonitemfuseblast' else (
                     1-seat if feature in ('readingpassaccept', 'readingpassdecline') else seat)
                 verb = row['verb']
                 log = f'checks/{form or suite}.log'
+                if suite == 'field':
+                    paths = [f'field/tcp/{feature}-{seat}.json']
+                    log = 'checks/field-tcp-4.log'
             if paths_seen.intersection(paths) or len(set(paths)) != len(paths):
                 raise ValueError(paths)
             paths_seen.update(paths)
@@ -74,6 +83,8 @@ def export(args):
                 assert all((root / path).is_file() for path in paths)
                 status = 'PASS'
             coverage = f'SYNC{revision}-new' if since == revision else f'SYNC{revision-1}'
+            if suite == 'field':
+                coverage = 'SYNC65-extra'
             table.append([*identity, coverage, role, issuer, len(paths), '|'.join(paths), status,
                           actual, '', 'SYNC' + str(since), verb, log, ref])
     with args.out.open('x', encoding='utf-8-sig', newline='') as f:
@@ -94,6 +105,7 @@ if __name__ == '__main__':
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--legacy-root', type=Path, help='Pinned SYNC63 verification checkout')
     group.add_argument('--sync64-root', type=Path, help='Pinned SYNC64 verification checkout')
+    group.add_argument('--sync65-root', type=Path, help='Pinned SYNC65 verification checkout')
     group.add_argument('--game', help='Registered full game commit SHA')
     parser.add_argument('--review-root', type=Path, help='Run the evidence checks on the supplied private root')
     if not __debug__:
