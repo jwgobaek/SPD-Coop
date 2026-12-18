@@ -1973,7 +1973,12 @@ public final class VaultPublicRoute {
             if(supplied) for(var page:pack) if(page.sprite==chosenIcon && v.actions(page).contains("READ_SCROLL")
                     && !rejectedItems.contains(page.id) && attemptedPages.add(page.id))
                 return new Input("READ_SCROLL",0,page.id);
-            if(setupReads<Integer.getInteger("trial.inspectPages",1) && !v.buffs.contains(BuffIndicator.BLINDNESS)) {
+            // Optional division of work during provisioning. An unlabelled
+            // page can move its reader away from the other seat. Leave free
+            // choices and known scrolls available to both players.
+            if(v.heroClass.equals(System.getProperty("trial.studyRole",v.heroClass))
+                    && setupReads<Integer.getInteger("trial.inspectPages",1)
+                    && !v.buffs.contains(BuffIndicator.BLINDNESS)) {
                 for(var item:pack) if(item.kind.equals("READ_SCROLL") && v.actions(item).contains("READ_SCROLL")
                         && !rejectedItems.contains(item.id) && attemptedPages.add(item.id)) {
                     setupReads++;

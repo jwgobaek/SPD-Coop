@@ -42,6 +42,8 @@ def pack(campaign, previous, target, fight, work):
     shutil.copyfile(campaign/'prison-nearest.bundle',root/'prison-nearest.bundle')
     for chain, checkpoints in {
             'strength':['mealpair','strong'],
+            'dagger':['mealpair','strong','study-weapon'],
+            'cloth':['mealpair','strong','study-armor'],
             'armor':['meal1','lightPack','leather'],
             'weapon':['mealR','strongR','axe-strongR'],
             'supply':['mealpair','strong','volley']}.items():
@@ -54,6 +56,8 @@ def pack(campaign, previous, target, fight, work):
             src=campaign/'first68/food-original.tsv' if step=='mealpair' else campaign/(step+'.tsv')
             receipt='harvest/'+step+'.tsv'
             (root/'harvest').mkdir(exist_ok=True)
+            if (root/receipt).exists() and sha(src)!=sha(root/receipt):
+                raise ValueError('Conflicting branch prefix '+receipt)
             shutil.copyfile(src,root/receipt)
             rows.append(link(root,parent,dest,receipt))
             parent=dest
@@ -78,6 +82,7 @@ def pack(campaign, previous, target, fight, work):
 
     shutil.copyfile(campaign/'market-guide.txt',root/'harvest/market-guide.txt')
     for label,trial in [('strong','market68/pair64-both-replay-B'),('lightPack','spend68/id'),
+                        ('study-weapon','study68/weapon'),('study-armor','study68/armor'),
                         ('strongR','scout68/scroll'),('leather','spend68/armor1'),
                         ('axe-strongR','gear68/strongR-1'),('volley','gear68/strong-1'),('duo',fight)]:
         path=campaign/trial
@@ -107,11 +112,12 @@ def pack(campaign, previous, target, fight, work):
         '# Harvest, seed 1105\n\nUse the current tools checkout and the test classpath of game '+GAME+
         '. Set RUN to the absolute extraction path. Use a new OUT for each pass.\n\n'
         '```bash\n(cd "$RUN" && sha256sum -c SHA256SUMS.txt)\n'
-        'for leg in strength armor weapon supply duel blade growth; do\n'
+        'for leg in strength dagger cloth armor weapon supply duel blade growth; do\n'
         '  python3 scripts/replay-prison-chain.py "$RUN" "$CP" "$OUT/$leg" --reader '+GAME+
         ' --lineage "$leg.tsv" || exit 1\ndone\n```\n\n'
         'The legacy lineage.tsv requires the SYNC66 reader. The duel branch overlaps blade and growth. '
         'Use blade-gate.bundle before the fight. Use strong.bundle after both meals or axe-strongR.bundle after one. '
+        'The study-weapon and study-armor branches spend the same page separately after two meals. '
         'Snapshots record historic public policies. Use the ledgers for exact playback.\n')
     selection=work/'files'
     selection.write_text(''.join(str(p.relative_to(root))+'\n' for p in sorted(root.rglob('*')) if p.is_file()))

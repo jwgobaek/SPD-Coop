@@ -33,7 +33,7 @@ def audit(root, market, out):
     with market.open() as f:
         quotes = list(csv.DictReader(f, delimiter='\t'))
     legs = []
-    for tag in ('strength', 'weapon', 'armor', 'supply'):
+    for tag in ('strength', 'weapon', 'armor', 'supply', 'dagger', 'cloth'):
         with (root / (tag + '.tsv')).open() as f:
             chain = list(csv.DictReader(f, delimiter='\t'))
         prev = chain[0]['parent_raw']
@@ -47,6 +47,17 @@ def audit(root, market, out):
             assert len(rows) == int(link['requests'])
             actions = [(int(r[0]), r[4], int(r[5]), r[6]) for r in rows if r[7]=='APPLIED']
             assert len(actions) == int(link['confirmed'])
+            if tag in ('dagger','cloth') and link == chain[-1]:
+                slot, index = ('weapon', 0) if tag=='dagger' else ('armor', 1)
+                assert [(s,v) for s,v,_,_ in actions if v!='WAIT'] == [(0,'READ_SCROLL'), (0,'SCROLL_TARGET')]
+                assert new[0]['STR']==old[0]['STR']==11 and gold==balance
+                assert new[0][slot]['level']==old[0][slot]['level']+1
+                key=f's0_{index}'
+                assert a['items'][key]==b['items'][key] and a['items'][key]['owner']==1
+                def pages(bundle):
+                    return sum(i['quantity'] for i in bundle['items'].values()
+                               if i['owner']==1 and i['type'].endswith('.ScrollOfUpgrade'))
+                assert pages(a)==pages(b)+1
             purchases = []
             for seat, action, cell, selection in actions:
                 if action != 'BUY':
