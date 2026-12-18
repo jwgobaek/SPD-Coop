@@ -376,7 +376,16 @@ public final class MixedRoomStability {
     public static java.util.function.Consumer<CoopSession> furnish;
     // Opt-in combat load fixture. All staging ends before the first receipt.
     private static final boolean SKIRMISH=Boolean.getBoolean("stability.skirmish");
+    // A separate fixture. Do not mix its damage, latency or action mix into the baseline.
+    private static final boolean OVERLAP=Boolean.getBoolean("stability.transferCombat");
     private static void provision(CoopSession room) {
+        if (OVERLAP) {
+            assertTrue(SKIRMISH);
+            var knives=new com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingKnife();
+            knives.identify(false);
+            assertTrue(knives.collect(room.hero(0).belongings.backpack));
+            room.ownership.claim(knives,room.player(0));
+        }
         if (SKIRMISH) {
             room.hero(0).HT=room.hero(0).HP=1500;
             room.hero(1).HT=Integer.getInteger("stability.recoveryHealth",20);
@@ -431,7 +440,7 @@ public final class MixedRoomStability {
                     || Dungeon.level.heaps.get(at)!=null || Dungeon.level.getTransition(at)!=null) continue;
             if(chest) {
                 var rat=new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat();
-                if (SKIRMISH) rat.HT=rat.HP=430;
+                if (SKIRMISH) rat.HT=rat.HP=OVERLAP ? Integer.getInteger("stability.targetHealth",650) : 430;
                 rat.pos=at;
                 com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.add(rat);
                 if (++enemies==2) break;
@@ -447,7 +456,8 @@ public final class MixedRoomStability {
         if (furnish!=null) furnish.accept(room);
     }
 
-    private int swaps, casts, stases, attempts;
+    private final java.util.Set<String> trialShots=new java.util.HashSet<>();
+    private int swaps, casts, stases, attempts, shots;
     private final int[] nextCall = new int[2];
     private boolean triedRescue;
     private int rescues;
@@ -463,6 +473,17 @@ public final class MixedRoomStability {
             if ((!SKIRMISH || v.hp>4 || rescues>=2) && v.hp*2<v.maxHp) for (var item:v.belongings) {
                 if ("HEALING".equals(item.kind) && v.actions(item).contains("DRINK"))
                     return new VaultPublicRoute.Input("DRINK",v.pos,item.id);
+            }
+        }
+        if(OVERLAP && shots<3 && rescues>=2) {
+            for(int cell:new java.util.TreeSet<>(v.monsters.keySet())) {
+                if(!v.visible(cell) || !VaultPublicRoute.Guide.enemy(v,cell)
+                        || VaultPublicRoute.adjacent(v.pos,cell,v.width)) continue;
+                for(var stack:v.belongings) if(stack.kind.equals("KNIFE") && v.actions(stack).contains("THROW")) {
+                    if(!trialShots.add(v.depth+"/"+v.pos+"/"+cell)) continue;
+                    shots++;
+                    return new VaultPublicRoute.Input("THROW",cell,stack.id);
+                }
             }
         }
         for(int p:v.monsters.keySet()) if(VaultPublicRoute.Guide.enemy(v,p)
@@ -741,6 +762,11 @@ public final class MixedRoomStability {
                 boolean diagnose=Boolean.getBoolean("stability.probe") &&
                         (move.action.equals("THROW") || move.action.equals("PICK_UP") || move.action.equals("MOVE"));
                 String before=diagnose?probe(room,seat,move):"";
+                // Hold the first full page across the peer's commit. Use an independent
+                // replica, and refuse a transparent fallback to a newer full image.
+                String pendingPage=OVERLAP && compound && n%31!=2 &&
+                        (n%17==0 || move.action.matches("TRAVEL|REVIVE|THROW|BREW_ALCHEMIZE"))
+                        ? clients[peer].request("SYNC 0 NEW") : null;
                 long start=System.nanoTime();
                 CompletableFuture<Long> refresh=null;
                 if(compound && n%31==2) {
@@ -752,6 +778,31 @@ public final class MixedRoomStability {
                     });
                 }
                 String receipt=action.submit(clients[seat]);
+                if(pendingPage!=null) {
+                    DisplayReplica snapshot=new DisplayReplica(room.session,peer);
+                    int[] pages={0},bytes={0};
+                    snapshot.refresh(req->{
+                        String part;
+                        if(pages[0]==0) {
+                            assertEquals("SYNC 0 NEW",req);
+                            part=pendingPage;
+                        } else {
+                            assertTrue(req.startsWith("PAGE "));
+                            part=clients[peer].request(req);
+                        }
+                        pages[0]++;
+                        bytes[0]+=part.split(" ",6)[5].length();
+                        return part;
+                    });
+                    assertEquals(0,snapshot.resyncCount());
+                    assertEquals(v.source.version,snapshot.image().version);
+                    assertTrue(bytes[0]<=StateImage.MAX_BYTES);
+                    snapshot.refresh(clients[peer]);
+                    assertEquals(v.source.version+(receipt.endsWith(" APPLIED")?1:0),snapshot.image().version);
+                    System.out.printf("PAGES n=%d seat=%d action=%s old=%d new=%d parts=%d chars=%d%n",
+                            n,peer,move.action,v.source.version,snapshot.image().version,pages[0],bytes[0]);
+                    snapshot.close();
+                }
                 if(refresh!=null) {
                     long version=refresh.get();
                     assertTrue(version==v.source.version || version==v.source.version+1);
