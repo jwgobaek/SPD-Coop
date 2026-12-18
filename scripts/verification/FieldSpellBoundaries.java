@@ -382,4 +382,115 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
             System.out.printf("IMPACT seat=%d seed=%d effect=%s consumed=1 time=1 FX=omitted%n",seat,seed,outcome.getSimpleName());
         }
     }
+
+    // Seed search is only for isolated effect coverage. The actual draw and the
+    // built-in eligibility filters still run in the unmodified game.
+    private static void impact(Class<?> outcome,int seat) {
+        try (var g=room()) {
+            var h=g.hero(seat);
+            var other=g.hero(1-seat);
+            var rat=CoopMageTest.encounter(g,seat);
+            rat.HP=rat.HT=100;
+            int hp=h.HP,peer=other.HP;
+            var wild=new Recharge();
+            prepare(h,wild);
+            var bolt=new Ballistica(h.pos,rat.pos,Ballistica.PROJECTILE);
+            assertEquals(rat.pos,(int)bolt.collisionPos);
+            long seed=sample(()->CursedWand.randomValidEffect(wild,h,bolt,false).getClass(),outcome);
+            float before=h.cooldown();
+            Random.pushGenerator(seed);
+            try {
+                var actual=CursedWand.randomValidEffect(wild,h,bolt,false);
+                assertEquals(outcome,actual.getClass());
+                assertTrue(actual.effect(wild,h,bolt,false));
+                wild.afterZap(h);
+            } finally { Random.popGenerator(); }
+
+            assertEquals(1,wild.quantity());
+            assertEquals(before+1,h.cooldown(),0.001);
+            assertNotNull(h.buff(ArtifactRecharge.class));
+            assertNotNull(h.buff(Recharging.class));
+            assertNull(other.buff(ArtifactRecharge.class));
+            if (outcome==CursedWand.LightningBolt.class) {
+                // Electricity affects both 3x3 areas. The peer gets the native
+                // lightning recharge, not the caster-only artifact charge.
+                assertNotNull(other.buff(Recharging.class));
+                assertNotNull(other.buff(Paralysis.class));
+                assertTrue(other.HP<peer);
+            } else assertNull(other.buff(Recharging.class));
+            if (outcome==CursedWand.Bubbles.class) {
+                assertEquals(100,rat.HP);
+                assertEquals(hp,h.HP);
+            } else if (outcome==CursedWand.HealthTransfer.class) {
+                assertTrue(rat.HP<100 ^ h.HP<hp);
+            } else if (outcome==CursedWand.RandomAreaEffect.class) {
+                assertTrue(Dungeon.level.blobs.values().stream().anyMatch(blob->
+                        blob.getClass().getSimpleName().matches("Freezing|Fire|Electricity") && blob.cur[rat.pos]>0));
+            } else if (outcome==CursedWand.RandomPlant.class) {
+                assertNotNull(Dungeon.level.plants.get(rat.pos));
+            } else if (outcome==CursedWand.LightningBolt.class || outcome==CursedWand.Explosion.class) {
+                assertTrue(rat.HP<100);
+            } else if (outcome==CursedWand.MassInvuln.class) {
+                assertNotNull(h.buff(Invulnerability.class));
+                assertNotNull(other.buff(Invulnerability.class));
+                assertNotNull(rat.buff(Invulnerability.class));
+            } else if (outcome==CursedWand.SummonSheep.class) {
+                assertTrue(Dungeon.level.mobs.stream().anyMatch(m->m.getClass().getSimpleName().equals("Sheep")));
+            } else if (outcome==CursedWand.CurseEquipment.class) {
+                assertTrue(h.belongings.weapon.cursed || h.belongings.armor.cursed);
+            } else throw new AssertionError(outcome);
+            System.out.printf("IMPACT seat=%d seed=%d effect=%s consumed=1 time=1 FX=omitted userLoss=%d peerLoss=%d targetLoss=%d%n",
+                    seat,seed,outcome.getSimpleName(),hp-h.HP,peer-other.HP,100-rat.HP);
+        }
+    }
+
+    private static void scroll(Class<?> expected,int seat) throws Exception {
+        var pool=(HashMap<Class<? extends Scroll>,Float>)table("scrollChances");
+        try(var g=room()) {
+            Hero h=g.hero(seat), other=g.hero(1-seat);
+            boolean battle=expected!=ScrollOfMagicMapping.class;
+            if (battle) CoopMageTest.encounter(g,seat);
+            g.observe(seat);
+            h.fieldOfView=new boolean[Dungeon.level.length()];
+            Dungeon.level.updateDirectSight(h,h.fieldOfView);
+            h.checkVisibleMobs();
+            assertEquals(battle,h.visibleEnemies()>0);
+            var spell=new NativeScroll();
+            prepare(h,spell);
+            float before=h.cooldown();
+            int pos=h.pos,peer=other.pos;
+            var beforePeer=new BitSet();
+            for(int i=0;i<Dungeon.level.length();i++) if(g.knowledge(other).mapped(i)) beforePeer.set(i);
+            long seed=sample(()->Random.chances(pool),expected);
+            Random.pushGenerator(seed);
+            try { spell.cast(h,expected); } finally { Random.popGenerator(); }
+            assertEquals(1,spell.quantity());
+            assertEquals(before+1,h.cooldown(),0.001);
+            assertEquals(peer,other.pos);
+            if (expected==ScrollOfMirrorImage.class) {
+                assertTrue(Dungeon.level.mobs.stream().anyMatch(m->m.getClass().getSimpleName().equals("MirrorImage")));
+            } else if (expected==ScrollOfTeleportation.class) assertNotEquals(pos,h.pos);
+            else if(expected==ScrollOfMagicMapping.class) {
+                int count=0;
+                for(int i=0;i<Dungeon.level.length();i++) {
+                    assertEquals(beforePeer.get(i),g.knowledge(other).mapped(i));
+                    if(g.knowledge(h).mapped(i)) count++;
+                }
+                assertTrue(count>0);
+            } else throw new AssertionError(expected);
+            System.out.printf("ISOLATED unstable seat=%d seed=%d effect=%s consumed=1 time=1%n",seat,seed,expected.getSimpleName());
+        }
+    }
+    @Test public void nativeArea() { for(int seat=0;seat<2;seat++) impact(CursedWand.RandomAreaEffect.class,seat); }
+    @Test public void nativeBubbles() throws Exception { for(int seat=0;seat<2;seat++) impact(CursedWand.Bubbles.class,seat); }
+    @Test public void nativeHealthTransfer() throws Exception { for(int seat=0;seat<2;seat++) impact(CursedWand.HealthTransfer.class,seat); }
+    @Test public void nativeRandomPlant() throws Exception { for(int seat=0;seat<2;seat++) impact(CursedWand.RandomPlant.class,seat); }
+    @Test public void nativeLightningBolt() throws Exception { for(int seat=0;seat<2;seat++) impact(CursedWand.LightningBolt.class,seat); }
+    @Test public void nativeExplosion() throws Exception { for(int seat=0;seat<2;seat++) impact(CursedWand.Explosion.class,seat); }
+    @Test public void nativeMassInvuln() throws Exception { for(int seat=0;seat<2;seat++) impact(CursedWand.MassInvuln.class,seat); }
+    @Test public void nativeSummonSheep() throws Exception { for(int seat=0;seat<2;seat++) impact(CursedWand.SummonSheep.class,seat); }
+    @Test public void nativeCurseEquipment() throws Exception { for(int seat=0;seat<2;seat++) impact(CursedWand.CurseEquipment.class,seat); }
+    @Test public void nativeMirrorImage() throws Exception { for(int seat=0;seat<2;seat++) scroll(ScrollOfMirrorImage.class,seat); }
+    @Test public void nativeMagicMapping() throws Exception { for(int seat=0;seat<2;seat++) scroll(ScrollOfMagicMapping.class,seat); }
+    @Test public void nativeTeleportation() throws Exception { for(int seat=0;seat<2;seat++) scroll(ScrollOfTeleportation.class,seat); }
 }
