@@ -75,7 +75,11 @@ public final class TrinityDiscoveries {
         THROWING_STONE(-143, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingStone.class),
         THROWING_KNIFE(-144, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingKnife.class),
         CHALICE(-145, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood.class),
-        HORN(-146, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty.class);
+        HORN(-146, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty.class),
+        THROWING_SPIKE(-147, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingSpike.class),
+        THROWING_CLUB(-148, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingClub.class),
+        THROWING_SPEAR(-149, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingSpear.class),
+        THROWING_HAMMER(-150, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingHammer.class);
 
         public final int target;
         public final Talent form;

@@ -364,7 +364,9 @@ abstract public class MissileWeapon extends Weapon {
     // As in MindForm, do not detach or leave physical ammunition behind.
     // Reject obstruction before the projecting roll and any changes to the form.
     public boolean castMindForm(Hero user,int cell) {
-        if (!spawnedForEffect || setID != 0 || !(this instanceof ThrowingStone || this instanceof ThrowingKnife)
+        if (!spawnedForEffect || setID != 0 || !(this instanceof ThrowingStone || this instanceof ThrowingKnife
+                || this instanceof ThrowingSpike || this instanceof ThrowingClub
+                || this instanceof ThrowingSpear || this instanceof ThrowingHammer)
                 || super.throwPos(user,cell)!=cell || user.hasTalent(Talent.SHARED_ENCHANTMENT)) return false;
         level(2 + user.pointsInTalent(Talent.MIND_FORM));
         repair(100);

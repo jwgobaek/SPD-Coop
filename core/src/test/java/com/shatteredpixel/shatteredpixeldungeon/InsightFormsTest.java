@@ -27,6 +27,8 @@ public class InsightFormsTest extends HeadlessDungeon {
         SewerBeeTest.offer(game,seat);
         var hero=game.hero(seat);
         hero.lvl=30;
+        // A tier-five hammer needs a late-game wielder for the damage fixture.
+        if (choice==Choice.THROWING_HAMMER) hero.STR=18;
         assertTrue(step(game,USE_CROWN,1,CrownAbilityTest.crown(game,seat,CoopSession.MaskTrial.OWNER)));
         SewerBeeTest.offer(game,seat);
         assertTrue(step(game,INVEST_TALENT,choice.form.ordinal(),null));
@@ -50,6 +52,11 @@ public class InsightFormsTest extends HeadlessDungeon {
     @Test public void knifeHasNoPhysicalAmmunition() throws Exception { verify(Choice.THROWING_KNIFE); }
     @Test public void hornFeedsOnlyTheReader() throws Exception { verify(Choice.HORN); }
     @Test public void chaliceUsesTheReadersTalentAndExpires() throws Exception { verify(Choice.CHALICE); }
+
+    @Test public void projectedSpike() throws Exception { verify(Choice.THROWING_SPIKE); }
+    @Test public void projectedClub() throws Exception { verify(Choice.THROWING_CLUB); }
+    @Test public void projectedSpear() throws Exception { verify(Choice.THROWING_SPEAR); }
+    @Test public void projectedHammer() throws Exception { verify(Choice.THROWING_HAMMER); }
 
     private void verify(Choice choice) throws Exception {
         for(int seat=0;seat<2;seat++) {
