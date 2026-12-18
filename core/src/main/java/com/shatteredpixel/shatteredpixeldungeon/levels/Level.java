@@ -448,6 +448,9 @@ public abstract class Level implements Bundlable {
 		collection = bundle.getCollection( BLOBS );
 		for (Bundlable b : collection) {
 			Blob blob = (Blob)b;
+			if (Dungeon.coop != null && blobs.containsKey(blob.getClass())) {
+				throw new IllegalArgumentException("Duplicate floor effect " + blob.getClass().getName());
+			}
 			blobs.put( blob.getClass(), blob );
 		}
 
@@ -482,6 +485,14 @@ public abstract class Level implements Bundlable {
 
 	}
 	
+	// Bundle writes the runtime class name after resolving legacy read aliases.
+	// A floor has one blob per class. Never reorder live actors or allocate IDs here.
+	private ArrayList<Blob> orderedCoopBlobs() {
+		ArrayList<Blob> effects = new ArrayList<>(blobs.values());
+		effects.sort(java.util.Comparator.comparing(effect -> effect.getClass().getName()));
+		return effects;
+	}
+
 	@Override
 	public void storeInBundle( Bundle bundle ) {
 		bundle.put( VERSION, Game.versionCode );
@@ -503,10 +514,11 @@ public abstract class Level implements Bundlable {
 			ArrayList<Mob> ordered = new ArrayList<>(mobs);
 			ordered.sort(java.util.Comparator.comparingInt(mob -> mob.pos));
 			bundle.put(MOBS, ordered);
+			bundle.put(BLOBS, orderedCoopBlobs());
 		} else {
 			bundle.put(MOBS, mobs);
+			bundle.put(BLOBS, blobs.values());
 		}
-		bundle.put( BLOBS, blobs.values() );
 		bundle.put( FEELING, feeling );
 		bundle.put( "mobs_to_spawn", mobsToSpawn.toArray(new Class[0]));
 		bundle.put( "respawner", respawner );
