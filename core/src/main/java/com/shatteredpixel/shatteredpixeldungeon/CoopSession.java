@@ -1144,7 +1144,15 @@ public final class CoopSession implements AutoCloseable {
 
     /** Foods with an authoritative eating path. */
     public static boolean basicFood(Item item) {
-        return item!=null && (item.getClass()==Food.class || item.getClass()==SmallRation.class || item.getClass()==SupplyRation.class || item.getClass()==com.shatteredpixel.shatteredpixeldungeon.items.food.Berry.class);
+        if (!(item instanceof Food)) return false;
+        Class<?> type=item.getClass();
+        return type==Food.class || type==SmallRation.class || type==SupplyRation.class
+                || type==com.shatteredpixel.shatteredpixeldungeon.items.food.Berry.class
+                || type==com.shatteredpixel.shatteredpixeldungeon.items.food.ChargrilledMeat.class
+                || type==com.shatteredpixel.shatteredpixeldungeon.items.food.StewedMeat.class
+                || type==com.shatteredpixel.shatteredpixeldungeon.items.food.FrozenCarpaccio.class
+                || type==com.shatteredpixel.shatteredpixeldungeon.items.food.PhantomMeat.class
+                || type==com.shatteredpixel.shatteredpixeldungeon.items.food.MeatPie.class;
     }
 
     public static boolean basicArmorType(Item item) {
