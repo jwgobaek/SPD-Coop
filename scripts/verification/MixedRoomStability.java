@@ -10,6 +10,12 @@ import com.shatteredpixel.shatteredpixeldungeon.SewerSpecialActorTest;
 import com.shatteredpixel.shatteredpixeldungeon.StagedInput;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Blob;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Freezing;
+import com.shatteredpixel.shatteredpixeldungeon.actors.blobs.SmokeScreen;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfCleansing;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfIcyTouch;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.ElixirOfFeatherFall;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TimekeepersHourglass;
 import com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfWarding;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
@@ -506,6 +512,22 @@ public final class MixedRoomStability {
         }
         assertTrue("Missing chest",chest);
         if (furnish!=null) furnish.accept(room);
+        if (Boolean.getBoolean("stability.ember")) {
+            // The first floor is about to go dormant. A pickup on return
+            // must release this local, suspended effect through the wire.
+            int cell=room.hero(0).pos;
+            assertNull(Dungeon.level.heaps.get(cell));
+            Dungeon.level.drop(new PotionOfCleansing().identify(false),cell);
+            com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.add(Blob.seed(cell,3,Freezing.class));
+            int entrance=Dungeon.level.entrance();
+            com.shatteredpixel.shatteredpixeldungeon.scenes.GameScene.add(Blob.seed(entrance,3,SmokeScreen.class));
+            for(int seat=0;seat<2;seat++) {
+                Item drink=seat==0 ? new ElixirOfIcyTouch() : new ElixirOfFeatherFall();
+                assertTrue(drink.identify(false).collect(room.hero(seat).belongings.backpack));
+                room.ownership.claim(drink,room.player(seat));
+            }
+            System.out.println("EMBER seeded depth="+Dungeon.depth+" cell="+cell);
+        }
     }
 
     private final java.util.Set<String> trialShots=new java.util.HashSet<>();
@@ -526,6 +548,20 @@ public final class MixedRoomStability {
             if ((!SKIRMISH || v.hp>4 || rescues>=2) && v.hp*2<v.maxHp) for (var item:v.belongings) {
                 if ("HEALING".equals(item.kind) && v.actions(item).contains("DRINK"))
                     return new VaultPublicRoute.Input("DRINK",v.pos,item.id);
+            }
+        }
+        if (Boolean.getBoolean("stability.ember")) {
+            if(v.depth==1 && v.floor.containsKey(v.pos) && request<160) {
+                var heap=v.floor.get(v.pos);
+                if(trialShots.add("pickup/"+heap.id))
+                    return new VaultPublicRoute.Input("PICK_UP",v.pos,heap.id);
+            }
+            for(var i:v.belongings) if(i.kind.equals("POTION") && v.actions(i).contains("DRINK")
+                    && (i.sprite==com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.ELIXIR_ICY
+                    || i.sprite==com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.ELIXIR_FEATHER)
+                    && trialShots.add("elixir/"+i.sprite)) {
+                System.out.println("EMBER offered sprite="+i.sprite+" request="+request);
+                return new VaultPublicRoute.Input("DRINK",0,i.id);
             }
         }
         if (Boolean.getBoolean("stability.startHungry")) {
@@ -972,6 +1008,11 @@ public final class MixedRoomStability {
                         System.gc();
                         System.out.printf("GC_SAMPLE turn=%d seconds=%.3f before=%d after=%d%n",
                                 Dungeon.coop.turn(),(System.nanoTime()-opened)/1e9,beforeGC,usedHeap());
+                    }
+                    if (Boolean.getBoolean("stability.ember") && (Dungeon.coop.turn()<160 || Dungeon.coop.turn()%500==0)) {
+                        var ice=Dungeon.level.blobs.get(Freezing.class);
+                        System.out.printf("EMBER turn=%d depth=%d kinds=%d remaining=%d%n",Dungeon.coop.turn(),Dungeon.depth,
+                                Dungeon.level.blobs.size(),ice==null ? 0 : ice.volume);
                     }
                     observedTurn = Dungeon.coop.turn();
                     peakActors = Math.max(peakActors, Actor.all().size());
