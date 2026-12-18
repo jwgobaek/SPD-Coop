@@ -1,5 +1,9 @@
 # SPD-Coop 개발 진행 기록
 
+## SYNC66 감옥 성장과 전송 경합
+
+정상 10층 문 앞을 복원해 텐구 HP를 양쪽 생존 중 169까지 낮췄다. 별도 성장 갈래는 도적 레벨 4와 양쪽 생존 8층 도착까지다. 보스 처치와 가면은 미달이다. 진행 중인 좌석별 화면 전송, 공포 순서, 모방자 소지품과 혼합 동결을 수정했다. 응보 실명 ID는 별도 재현 과제다. [검증](docs/coop/sync66-results.md) · [SYNC67 재현 절차](docs/coop/sync66-handoff.md)
+
 ## SYNC65 감옥 전투와 텐구 첫 조우
 
 시드 1105 도적·성직자가 [SYNC64의 양쪽 식사 이후](docs/coop/sync64-results.md) 정상 7층부터 10층까지 함께 진입해 텐구를 만났다. 보스 처치와 가면 획득은 미달이다. 전체 JUnit 614건, 기본 Desktop 344건 및 독립 TCP 280건을 확인했다. 9층 공포 효과 ID 차이와 페이지 전송 경합은 [검증 결과](docs/coop/sync65-results.md)와 [재현 절차](docs/coop/sync65-handoff.md)에 정리했다.
