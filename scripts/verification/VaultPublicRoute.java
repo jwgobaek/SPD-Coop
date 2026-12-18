@@ -1322,7 +1322,46 @@ public final class VaultPublicRoute {
         private int dangerWindow, escapeSteps, retreatTicks;
         private boolean defended;
         private final Set<Integer> campsite=new HashSet<>();
-        private int screenMoves;
+        private int screenMoves, coverSteps;
+
+        private Input regroupUnderFire(PublicDungeon v, Input plan, boolean rogue, boolean hidden) {
+            String style=System.getProperty("trial.crossfire","");
+            if(style.isEmpty() || coverSteps>=Integer.getInteger("trial.coverSteps",5)
+                    || !plan.action.matches("MOVE|WAIT|CLOAK|ATTACK|GUIDING_LIGHT")) return null;
+            // Head back towards a known opening or step into cover rather than
+            // chasing a second skeleton down a visible ranged attack line.
+            List<Integer> ranged=new ArrayList<>();
+            int foes=0;
+            for(int cell:new TreeSet<>(v.monsters.keySet())) if(v.visible(cell) && enemy(v,cell)) {
+                foes++;
+                if(v.monsters.get(cell).matches("DM100|Necromancer")) ranged.add(cell);
+            }
+            if(foes<2 || ranged.isEmpty()) return null;
+            if(style.equals("strike") && !rogue && resource(v,"GUIDING_LIGHT",ranged.get(0))!=null)
+                return null;
+            if(rogue && style.equals("escort") && plan.action.equals("CLOAK")) return null;
+            if(rogue && !hidden && v.hp<=Integer.getInteger("trial.coverFloor",8)) return null;
+            int best=-1, score=Integer.MIN_VALUE;
+            int peer=v.ally>=0 ? v.ally : lastContact;
+            for(int p:around(v,v.pos)) {
+                if(!v.visible(p) || !safeTile(v,p) || !openStep(v,p) || p==v.ally
+                        || v.source.rows.containsKey("cloud"+p) || v.source.rows.containsKey("trap"+p)
+                        || failedActions.contains(v.pos+"/MOVE/"+p+"/0") || dartHints.contains(p)) continue;
+                int lines=0;
+                for(int cell:ranged) if(!behindCover(v,cell,p)) lines++;
+                if(lines==ranged.size() && !campsite.contains(p) && !style.equals("press")) continue;
+                int s=-lines*12-11*contacts(v,p)+(campsite.contains(p)?6:0);
+                if(peer>=0) s-=4*distance(p,peer,v.width);
+                if(style.equals("press")) s-=5*distance(p,ranged.get(0),v.width);
+                if(p==lastFoot && coverSteps>0) s-=9;
+                if(s>score) {score=s; best=p;}
+            }
+            if(best>=0) {
+                coverSteps++;
+                return new Input("MOVE",best,0);
+            }
+            return null;
+        }
         // Cover a short retreat when the other seat disappears in a mixed fight.
         // The guide only knows its own chart and the last directly observed ally.
         private Input fallBackTogether(PublicDungeon v, Input plan, boolean rogue, boolean hidden, int energy) {
@@ -1376,7 +1415,7 @@ public final class VaultPublicRoute {
             if(restDepth!=v.depth) {
                 restDepth=v.depth;
                 lastContact=prevRest=-1;
-                dangerWindow=escapeSteps=retreatTicks=staleRest=restMoves=lastCharge=screenMoves=0;
+                dangerWindow=escapeSteps=retreatTicks=staleRest=restMoves=lastCharge=screenMoves=coverSteps=0;
                 leftCamp=defended=false;
                 campsite.clear();
             }
@@ -1495,6 +1534,13 @@ public final class VaultPublicRoute {
                     screenMoves++;
                     selected=cover;
                     reason="wing";
+                }
+            }
+            if(!quiet && !v.buffs.contains(BuffIndicator.BLINDNESS)) {
+                Input regroup=regroupUnderFire(v,selected,rogue,hidden);
+                if(regroup!=null) {
+                    selected=regroup;
+                    reason="cover";
                 }
             }
             System.out.printf("REGROUP n=%d d=%d seat=%s hp=%d pos=%d ally=%d charge=%d goal=%d hungry=%s starving=%s quiet=%s reason=%s before=%s after=%s%n",
