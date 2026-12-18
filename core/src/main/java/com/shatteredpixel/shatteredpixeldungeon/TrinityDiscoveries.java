@@ -84,7 +84,12 @@ public final class TrinityDiscoveries {
         THROWING_KUNAI(-152, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.Kunai.class),
         THROWING_JAVELIN(-153, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.Javelin.class),
         THROWING_TOMAHAWK(-154, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.Tomahawk.class),
-        THROWING_TRIDENT(-155, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.Trident.class);
+        THROWING_TRIDENT(-155, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.Trident.class),
+        KINETIC(-156, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Kinetic.class),
+        VORPAL(-157, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Vorpal.class),
+        FISHING_SPEAR(-158, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.FishingSpear.class),
+        FORESIGHT(-159, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TalismanOfForesight.class),
+        THIEVERY(-160, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.artifacts.MasterThievesArmband.class);
 
         public final int target;
         public final Talent form;

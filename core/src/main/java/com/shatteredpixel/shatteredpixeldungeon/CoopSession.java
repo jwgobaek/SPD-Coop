@@ -1471,7 +1471,7 @@ public final class CoopSession implements AutoCloseable {
                     if (!(item instanceof ClassArmor) || item!=hero.belongings.armor() || ownership.owner(item)!=player || !(hero.armorAbility instanceof Trinity)
                             || !level.insideMap(cell) || !knowledge(activeSeat).visible(cell)) return false;
                     Trinity trinity=(Trinity)hero.armorAbility;
-                    if (action==Action.TRINITY_MIND ? !trinity.useMind(hero,(ClassArmor)item,cell) : cell!=hero.pos || !trinity.useSpirit(hero,(ClassArmor)item)) return false;
+                    if (action==Action.TRINITY_MIND ? !trinity.useMind(hero,(ClassArmor)item,cell) : !trinity.useSpirit(hero,(ClassArmor)item,cell)) return false;
                     break;
                 }
                 case ARMOR_ABILITY: {

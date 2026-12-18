@@ -24,6 +24,7 @@ import static com.shatteredpixel.shatteredpixeldungeon.CoopSession.Action.*;
 public class InsightFormsTest extends HeadlessDungeon {
     public static StagedInput stage(CoopSession game, int seat, Choice choice, boolean cast) {
         var rat=CoopMageTest.encounter(game,seat);
+        if (choice==Choice.THIEVERY) rat.pos=game.hero(seat).pos+1;
         SewerBeeTest.offer(game,seat);
         var hero=game.hero(seat);
         hero.lvl=30;
@@ -45,6 +46,8 @@ public class InsightFormsTest extends HeadlessDungeon {
         assertTrue(step(game,CoopSession.Action.valueOf(select.verb),select.cell,tome));
         SewerBeeTest.offer(game,seat);
         if (choice==Choice.HORN) hero.buff(Hunger.class).satisfy(-200);
+        if(choice==Choice.FORESIGHT || choice==Choice.THIEVERY)
+            return new StagedInput(game,"TRINITY_SPIRIT",rat.pos);
         return choice.form==Talent.MIND_FORM ? new StagedInput(game,"TRINITY_MIND",rat.pos)
                 : new StagedInput(game,"TRINITY_SPIRIT",hero.pos);
     }
@@ -65,6 +68,10 @@ public class InsightFormsTest extends HeadlessDungeon {
     @Test public void projectedTomahawk() throws Exception { verify(Choice.THROWING_TOMAHAWK); }
     @Test public void projectedTrident() throws Exception { verify(Choice.THROWING_TRIDENT); }
 
+    @Test public void projectedFishingSpear() throws Exception { verify(Choice.FISHING_SPEAR); }
+    @Test public void scryFromMemory() throws Exception { verify(Choice.FORESIGHT); }
+    @Test public void distractFromMemory() throws Exception { verify(Choice.THIEVERY); }
+
     private void verify(Choice choice) throws Exception {
         for(int seat=0;seat<2;seat++) {
             StagedInput cast;
@@ -79,13 +86,17 @@ public class InsightFormsTest extends HeadlessDungeon {
                 var hero=game.hero(seat);
                 var peer=game.hero(1-seat);
                 var armor=(ClassArmor)hero.belongings.armor();
-                assertFalse(step(game,CoopSession.Action.valueOf(cast.verb),peer.pos,armor));
+                assertFalse(step(game,CoopSession.Action.valueOf(cast.verb),choice==Choice.FORESIGHT ? hero.pos : peer.pos,armor));
                 // This assertion measures impact and ammo disposal. Isolate a hit,
                 // as in the broken projectile fixture, without changing gameplay.
                 if(choice.form==Talent.MIND_FORM && choice!=Choice.THROWING_STONE && choice!=Choice.THROWING_KNIFE)
                     com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff.prolong(
                             Actor.findChar(cast.cell),com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis.class,20);
                 float before=armor.charge;
+                if (choice==Choice.THIEVERY) {
+                    assertFalse(step(game,TRINITY_SPIRIT,hero.pos+3,armor));
+                    assertEquals(before,armor.charge,0f);
+                }
                 int hunger=hero.buff(Hunger.class).hunger();
                 assertTrue(step(game,CoopSession.Action.valueOf(cast.verb),cast.cell,armor));
                 assertEquals(before-Trinity.trinityChargeUsePerEffect(hero,choice.effect),armor.charge,1f);
@@ -95,6 +106,12 @@ public class InsightFormsTest extends HeadlessDungeon {
                     assertTrue(rat.HP<rat.HT);
                     assertNull(Dungeon.level.heaps.get(rat.pos));
                     assertNull(rat.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.PinCushion.class));
+                } else if(choice==Choice.THIEVERY) {
+                    assertNotNull(Actor.findChar(cast.cell).buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Cripple.class));
+                    assertNull(peer.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Cripple.class));
+                } else if(choice==Choice.FORESIGHT) {
+                    assertNotNull(hero.buff(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TalismanOfForesight.CharAwareness.class));
+                    assertNull(peer.buff(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TalismanOfForesight.CharAwareness.class));
                 } else if(choice==Choice.HORN) {
                     assertTrue(hero.buff(Hunger.class).hunger()<hunger);
                     assertNull(hero.buff(SpiritFormBuff.class));

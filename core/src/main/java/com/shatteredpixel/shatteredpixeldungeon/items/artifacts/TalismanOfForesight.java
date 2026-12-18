@@ -31,6 +31,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Regeneration;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.SpiritForm;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mimic;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CheckedCell;
@@ -159,11 +160,23 @@ public class TalismanOfForesight extends Artifact {
     }
 
     public boolean scryForSeat(Hero hero, int cell) {
-        if (!canScry(hero) || cell == hero.pos || !Dungeon.level.insideMap(cell)) return false;
+        return canScry(hero) && aimAt(hero, cell, false);
+    }
+
+    public boolean scryAsSpirit(Hero hero, int cell) {
+        return Dungeon.coop != null && aimAt(hero, cell, true);
+    }
+
+    private boolean aimAt(Hero hero, int cell, boolean spirit) {
+        if (cell == hero.pos || !Dungeon.level.insideMap(cell)) return false;
         if (Dungeon.level.adjacent(hero.pos, cell)) {
             int extended = cell + cell - hero.pos;
             if (extended < 0 || extended >= Dungeon.level.length()
                     || !Dungeon.level.adjacent(cell, extended)) return false;
+        }
+        if (spirit) {
+            resetForTrinity(SpiritForm.artifactLevel(hero));
+            Invisibility.dispel(hero);
         }
         scryAt(hero, cell);
         return true;

@@ -159,7 +159,9 @@ public class CoopScene extends PixelScene {
                         protected void onSelect(int index) {
                             if (index<0 || index>=forms.size() || controller.frame().image!=view.source) return;
                             if (forms.get(index)==Talent.MIND_FORM) { targetView=view;targetMove="TRINITY_MIND";targetStaff=item;renderFrame(); }
-                            else controller.act(view.source,forms.get(index)==Talent.BODY_FORM ? action : "TRINITY_SPIRIT",view.pos,item.id);
+                            else if (forms.get(index)==Talent.SPIRIT_FORM && view.source.rows.containsKey("aimspirit")) {
+                                targetView=view; targetMove="TRINITY_SPIRIT"; targetStaff=item; renderFrame();
+                            } else controller.act(view.source,forms.get(index)==Talent.BODY_FORM ? action : "TRINITY_SPIRIT",view.pos,item.id);
                         }
                     });
                 } else if ("WarpBeacon".equals(ability) && view.source.rows.containsKey("beacondepth")) {
@@ -668,7 +670,7 @@ public class CoopScene extends PixelScene {
             return;
         }
         if (targetMove != null) {
-            boolean armor = "BEAMING_RAY".equals(targetMove) || "FLASH".equals(targetMove) || "HALLOWED_GROUND".equals(targetMove) || "WALL_OF_LIGHT".equals(targetMove) || "MNEMONIC_PRAYER".equals(targetMove) || "LAY_ON_HANDS".equals(targetMove) || "HOLY_LANCE".equals(targetMove) || "TRINITY_MIND".equals(targetMove) || "BLESS".equals(targetMove) || "ARMOR_ABILITY".equals(targetMove) || "GUIDING_LIGHT".equals(targetMove) || "SHIELD_OF_LIGHT".equals(targetMove) || "SMITE".equals(targetMove) || "SUNRAY".equals(targetMove);
+            boolean armor = "BEAMING_RAY".equals(targetMove) || "FLASH".equals(targetMove) || "HALLOWED_GROUND".equals(targetMove) || "WALL_OF_LIGHT".equals(targetMove) || "MNEMONIC_PRAYER".equals(targetMove) || "LAY_ON_HANDS".equals(targetMove) || "HOLY_LANCE".equals(targetMove) || "TRINITY_MIND".equals(targetMove) || "TRINITY_SPIRIT".equals(targetMove) || "BLESS".equals(targetMove) || "ARMOR_ABILITY".equals(targetMove) || "GUIDING_LIGHT".equals(targetMove) || "SHIELD_OF_LIGHT".equals(targetMove) || "SMITE".equals(targetMove) || "SUNRAY".equals(targetMove);
             if ("INSERT".equals(targetMove)) {
                 if (targetView == view && view.terrain(cell) >= 0
                         && controller.act(view.source, targetMove, cell, targetStaff.id)) cancelAim();

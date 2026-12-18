@@ -45,6 +45,8 @@ import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClothArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.MasterThievesArmband;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TalismanOfForesight;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.EtherealChains;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome;
@@ -181,13 +183,27 @@ public class Trinity extends ArmorAbility {
         return true;
     }
 
-    public boolean useSpirit(Hero hero,ClassArmor armor) {
-        if (hero.buff(MagicImmune.class)!=null || !(spiritForm instanceof ChaliceOfBlood || spiritForm instanceof HornOfPlenty
+    public boolean targetedSpirit() {
+        return spiritForm instanceof TalismanOfForesight || spiritForm instanceof MasterThievesArmband;
+    }
+
+    public boolean useSpirit(Hero hero,ClassArmor armor,int cell) {
+        if (!targetedSpirit() && cell!=hero.pos) return false;
+        if (hero.buff(MagicImmune.class)!=null || !(targetedSpirit() || spiritForm instanceof ChaliceOfBlood || spiritForm instanceof HornOfPlenty
                 || spiritForm instanceof Ring && TrinityDiscoveries.supportsSpiritRing((Ring)spiritForm))) return false;
         if (hero.belongings.artifact()!=null && hero.belongings.artifact().getClass()==spiritForm.getClass()) return false;
         float cost=trinityChargeUsePerEffect(hero,spiritForm.getClass());
         if (armor.charge<cost || hero.belongings.ring()!=null && hero.belongings.ring().getClass()==spiritForm.getClass()
                 || hero.belongings.misc()!=null && hero.belongings.misc().getClass()==spiritForm.getClass()) return false;
+        if (targetedSpirit()) {
+            // Validate the target before touching the remembered artifact or the caster.
+            if (spiritForm instanceof TalismanOfForesight) {
+                if (!((TalismanOfForesight)spiritForm).scryAsSpirit(hero,cell)) return false;
+            } else if (!((MasterThievesArmband)spiritForm).stealAsSpirit(hero,cell)) return false;
+            armor.charge-=cost;
+            armor.updateQuickslot();
+            return true;
+        }
         if (spiritForm instanceof Artifact)
             ((Artifact)spiritForm).resetForTrinity(SpiritForm.artifactLevel(hero));
         if (spiritForm instanceof HornOfPlenty) {

@@ -33,6 +33,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Cripple;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Invisibility;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.MagicImmune;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.SpiritForm;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mimic;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob;
@@ -165,7 +166,15 @@ public class MasterThievesArmband extends Artifact {
 
 	/** Synchronous equivalent of the original animation completion on the authority thread. */
 	public boolean stealForSeat(Hero wearer, int cell) {
-		if (Dungeon.coop == null || !canSteal(wearer) || !Dungeon.level.insideMap(cell)
+		return canSteal(wearer) && stealAt(wearer, cell, false);
+	}
+
+	public boolean stealAsSpirit(Hero wearer, int cell) {
+		return stealAt(wearer, cell, true);
+	}
+
+	private boolean stealAt(Hero wearer, int cell, boolean spirit) {
+		if (Dungeon.coop == null || !Dungeon.level.insideMap(cell)
 				|| !Dungeon.level.adjacent(wearer.pos, cell)
 				|| !Dungeon.coop.knowledge(wearer).visible(cell)) return false;
 		Char ch = Actor.findChar(cell);
@@ -173,6 +182,10 @@ public class MasterThievesArmband extends Artifact {
 				|| !com.shatteredpixel.shatteredpixeldungeon.CoopSession.basicMob((Mob)ch)
 				|| !(ch.alignment == Char.Alignment.ENEMY || ch instanceof Mimic && ch.alignment == Char.Alignment.NEUTRAL))
 			return false;
+		if (spirit) {
+			resetForTrinity(SpiritForm.artifactLevel(wearer));
+			Invisibility.dispel(wearer);
+		}
 		wearer.busy();
 		resolveTheft(wearer, (Mob) ch);
 		return true;

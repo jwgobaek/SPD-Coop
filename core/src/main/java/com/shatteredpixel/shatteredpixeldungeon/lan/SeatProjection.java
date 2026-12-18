@@ -490,6 +490,7 @@ final class SeatProjection {
                 com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.cleric.Trinity trinity=(com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.cleric.Trinity)hero.armorAbility;
                 for (Talent form : new Talent[]{Talent.BODY_FORM,Talent.MIND_FORM,Talent.SPIRIT_FORM})
                     if (trinity.hasForm(form)) rows.put("trinity"+form.ordinal(),"1");
+                if (trinity.targetedSpirit()) rows.put("aimspirit","1");
             }
             java.util.EnumSet<TrinityDiscoveries.Choice> remembered = java.util.EnumSet.noneOf(TrinityDiscoveries.Choice.class);
             if (hero.armorAbility instanceof com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.cleric.Trinity) {

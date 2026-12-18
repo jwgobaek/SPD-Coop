@@ -52,6 +52,9 @@ public class BodyMemoryTest extends HeadlessDungeon {
     @Test public void vampiricHealsTheActualAttacker() throws Exception { verify("VAMPIRIC"); }
     @Test public void venomousPoisonsTheActualTarget() throws Exception { verify("VENOMOUS"); }
 
+    @Test public void kineticCarriesOverkillForItsOwner() throws Exception { verify("KINETIC"); }
+    @Test public void vorpalBleedsOnlyTheTarget() throws Exception { verify("VORPAL"); }
+
     private void verify(String name) throws Exception {
         String old=System.setProperty("spd.selector.glyph",name);
         try {
@@ -91,7 +94,7 @@ public class BodyMemoryTest extends HeadlessDungeon {
                     assertEquals(actor,h.buff(BodyFormBuff.class).id());
                     assertTrue(SealArtsTest.published(g,"trinity",seat));
                     var peer=g.hero(1-seat);
-                    if (name.matches("PROJECTING|VAMPIRIC|VENOMOUS")) {
+                    if (name.matches("PROJECTING|VAMPIRIC|VENOMOUS|KINETIC|VORPAL")) {
                         var foe=CoopMageTest.encounter(g,seat);
                         var weapon=(com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon)h.belongings.weapon();
                         assertNull(peer.buff(BodyFormBuff.class));
@@ -100,6 +103,15 @@ public class BodyMemoryTest extends HeadlessDungeon {
                             assertEquals(1,weapon.previewReach(peer));
                             foe.pos=h.pos+2;
                             assertTrue(h.canAttack(foe));
+                        } else if (name.equals("KINETIC")) {
+                            foe.damage(weapon.proc(h,foe,foe.HT+12),h);
+                            assertNotNull(h.buff(com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Kinetic.ConservedDamage.class));
+                            assertNull(peer.buff(com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Kinetic.ConservedDamage.class));
+                        } else if (name.equals("VORPAL")) {
+                            for(int i=0;i<120 && foe.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding.class)==null;i++)
+                                foe.damage(weapon.proc(h,foe,6),h);
+                            assertNotNull(foe.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding.class));
+                            assertNull(peer.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Bleeding.class));
                         } else if (name.equals("VAMPIRIC")) {
                             int other=peer.HP;
                             h.HP=1;
