@@ -2,6 +2,7 @@ package com.shatteredpixel.shatteredpixeldungeon.lan;
 
 import com.shatteredpixel.shatteredpixeldungeon.CoopSession;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent;
 import com.shatteredpixel.shatteredpixeldungeon.ImpVaultTest;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Terrain;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
@@ -1310,6 +1311,95 @@ public final class VaultPublicRoute {
         private int screens;
         // Intercept an adjacent enemy before scouting past a visible ally.
         // Do not infer anything from the ally's inventory or health.
+        int anchor=-1, fallback=-1, chase=0, overrides=0, brief=0, priorCell=-1;
+        boolean engaged;
+        private final Set<Integer> footsteps=new HashSet<>();
+
+        // Only public sightings survive a lost contact. Do not infer where
+        // an invisible partner or any off-screen hostile moved afterwards.
+        Input tether(PublicDungeon v, Input proposed) {
+            String mode=System.getProperty("trial.tether","");
+            if(mode.isEmpty() || v.depth<6 || v.depth>9 || v.branch!=0 || !v.offered) return proposed;
+            boolean lead=v.heroClass.equals("ROGUE"), pair=v.ally>=0;
+            int count=0, nearby=0, nearest=-1, dist=Integer.MAX_VALUE;
+            for(int p:new TreeSet<>(v.monsters.keySet())) {
+                if(!v.visible(p) || !enemy(v,p)) continue;
+                count++;
+                int gap=distance(v.pos,p,v.width);
+                if(gap==1) nearby++;
+                if(gap<dist){nearest=p;dist=gap;}
+            }
+            int prior=priorCell;
+            priorCell=v.pos;
+            if(count==0 && safeTile(v,v.pos)) footsteps.add(v.pos);
+            if(pair) {
+                anchor=v.ally;
+                if(dist>3 && distance(v.pos,v.ally,v.width)<=2) fallback=v.pos;
+                chase=0;
+            } else chase++;
+            if(count>0) engaged=true;
+            if(!engaged || anchor<0 || !lastAllyAlive || knownExit>=0 || v.stair>=0
+                    || overrides>=Integer.getInteger("trial.tetherBudget",18)
+                    || !proposed.action.matches("MOVE|WAIT|CLOAK|ATTACK")) return proposed;
+            boolean combine=mode.equals("H");
+            int hp=v.hp+v.shield;
+            boolean ready=hp>=Integer.getInteger("trial.leadHealth",14) && nearby<=1;
+            if(lead && ready && (combine || mode.matches("C|D|G"))
+                    && (pair || chase<=4) && nearest>=0) {
+                if(dist==1 && !failedActions.contains(v.pos+"/ATTACK/"+nearest+"/0")
+                        && (combine || mode.equals("G") || proposed.action.equals("CLOAK"))) {
+                    overrides++;
+                    return new Input("ATTACK",nearest,0);
+                }
+                if(proposed.action.equals("CLOAK") && (mode.equals("C") || count<=2)) {
+                    int next=tetherStep(v,nearest,prior,false,true);
+                    if(next>=0 && distance(next,anchor,v.width)<=3) {
+                        overrides++;
+                        return new Input("MOVE",next,0);
+                    }
+                }
+            }
+            if(lead && (combine || mode.matches("E|G")) && ready && dist>1
+                    && chase<=Integer.getInteger("trial.contactMemory",10)
+                    && (chase>0 || distance(v.pos,anchor,v.width)>2)
+                    && !proposed.action.equals("CLOAK")) {
+                int next=tetherStep(v,anchor,prior,false,true);
+                if(next>=0) {overrides++;return new Input("MOVE",next,0);}
+            }
+            if(!lead && (combine || mode.matches("F|G")) && !pair && chase<=16
+                    && proposed.action.matches("MOVE|WAIT") && v.hp<v.maxHp && dist>1) {
+                if(count>0 && !behindCover(v,v.pos,nearest) && !partnerInLine(v,v.pos,nearest)) {
+                    Input bolt=resource(v,"GUIDING_LIGHT",nearest);
+                    if(bolt!=null && !failedActions.contains(v.pos+"/GUIDING_LIGHT/"+nearest+"/"+bolt.item)) {
+                        overrides++;
+                        return bolt;
+                    }
+                }
+                if(fallback>=0 && (dist<=3 || hp*2<v.maxHp)) {
+                    int next=tetherStep(v,fallback,prior,true,false);
+                    if(next>=0) {overrides++;return new Input("MOVE",next,0);}
+                }
+                if(count==0 && !new Meals(v).starving && brief<3 && safeTile(v,v.pos)) {
+                    brief++;overrides++;
+                    return new Input("WAIT",0,0);
+                }
+            }
+            return proposed;
+        }
+
+        private int tetherStep(PublicDungeon v,int goal,int previous,boolean retrace,boolean melee) {
+            int best=-1, score=Integer.MAX_VALUE;
+            for(int q:around(v,v.pos)) {
+                if(!openStep(v,q) || !safeTile(v,q) || q==previous || dartHints.contains(q)
+                        || v.source.rows.containsKey("cloud"+q) || failedActions.contains(v.pos+"/MOVE/"+q+"/0")
+                        || (retrace && !footsteps.contains(q)) || contacts(v,q)>(melee?1:0)
+                        || distance(q,goal,v.width)>=distance(v.pos,goal,v.width)) continue;
+                int n=contacts(v,q)*5+distance(q,goal,v.width);
+                if(n<score){best=q;score=n;}
+            }
+            return best;
+        }
+
         int vanguardMoves;
 
         // Keep the lead visible at first contact. A cloaked leader cannot
@@ -1440,6 +1530,7 @@ public final class VaultPublicRoute {
                     }
                     for(var i:v.belongings) if(v.actions(i).contains("SELL") && i.slot.equals("BAG") && !rejectedItems.contains(i.id)
                             && (band>0 && i.kind.matches("MELEE|MISSILE|DART|OTHER|STONE|SPIKE|KNIFE")
+                                || band>=5 && i.kind.equals("READ_SCROLL") && !rows.containsKey("label"+i.id)
                                 || band>1 && i.kind.equals("READ_SCROLL") && v.heroClass.equals("CLERIC")
                                 || band>2 && i.kind.equals("READ_SCROLL") && (i.quantity>1 || band>=4 && i.id!=keepPage)))
                         return new Input("SELL",Integer.parseInt(rows.get("merchant")),i.id);
@@ -2029,6 +2120,29 @@ public final class VaultPublicRoute {
         // Compare sharing the line of fire with alternating attacks. Never
         // assume Tengu is targeting the partner or that a future attack misses.
         private int previousHp, screened, lastDuelAlly=-1, unseenDuelTurns;
+        // Only a learned Shield of Light can reduce this caster's incoming
+        // damage from the designated foe. Holy Ward is a different spell.
+        private int guardsCast;
+        private Input guardLight(PublicDungeon v,int target,boolean hurt,int gap) {
+            String timing=System.getProperty("trial.lightTiming","off");
+            if(timing.equals("off") || !v.visible(target) || v.buffs.contains(BuffIndicator.LIGHT_SHIELD)
+                    || !v.source.rows.containsKey("talent"+Talent.SHIELD_OF_LIGHT.ordinal())
+                    || guardsCast>=Integer.getInteger("trial.guardLimit",2)) return null;
+            if(timing.equals("close") && gap>2 || timing.equals("hurt") && !hurt
+                    || timing.equals("exposed") && (behindCover(v,target,v.pos) || partnerInLine(v,target,v.pos))
+                    || timing.equals("low") && v.hp*2>v.maxHp) return null;
+            for(var book:v.belongings) {
+                if(!book.kind.equals("TOME") || book.charges<=Integer.getInteger("trial.keepRays",0)
+                        || !v.actions(book).contains("CAST")) continue;
+                Input cast=new Input("SHIELD_OF_LIGHT",target,book.id);
+                if(!failedActions.contains(v.pos+"/"+cast)) {
+                    guardsCast++;
+                    return cast;
+                }
+            }
+            return null;
+        }
+
         private Input rotate(PublicDungeon v,int target,Input plan) {
             if(plan.action.matches("DRINK|EAT|REVIVE|SCROLL_TARGET|SCROLL_CANCEL")) return plan;
             boolean hurt=previousHp>v.hp;
@@ -2045,6 +2159,15 @@ public final class VaultPublicRoute {
                     ? lastDuelAlly:-1;
             boolean threatened=v.hp+v.shield<=Integer.getInteger("trial.reserveHP",12);
             boolean peerNear=v.ally>=0 && distance(v.ally,target,v.width)<=2;
+            if(!rogue) {
+                Input guard=guardLight(v,target,hurt,gap);
+                if(guard!=null) return guard;
+                if(gap==1 && Boolean.getBoolean("trial.strikeMark")) return new Input("ATTACK",target,0);
+                if(Boolean.getBoolean("trial.useLane") && !partnerInLine(v,v.pos,target) && !behindCover(v,v.pos,target)) {
+                    Input light=resource(v,"GUIDING_LIGHT",target);
+                    if(light!=null) return light;
+                }
+            }
             // At low health a visible partner may screen a projectile. Take a
             // bounded lateral step only if there is no immediate attack.
             int floor=Integer.getInteger("trial.screenHealth",0);
@@ -2065,7 +2188,9 @@ public final class VaultPublicRoute {
             if(heal!=null && (threatened || v.hp*2<v.maxHp)) return heal;
             if(rogue && !hidden) {
                 Input cloak=resource(v,"CLOAK",0);
-                if(cloak!=null && (gap==1 || threatened || hurt && peerNear ||
+                boolean leaveExposed=Boolean.getBoolean("trial.stayVisible") && !threatened
+                        && v.ally>=0 && gap>1 && !behindCover(v,target,v.ally);
+                if(!leaveExposed && cloak!=null && (gap==1 || threatened || hurt && peerNear ||
                         gap>=Integer.getInteger("trial.veilRange",Integer.MAX_VALUE) && !behindCover(v,target,v.pos)))
                     return cloak;
             }
@@ -2758,7 +2883,12 @@ public final class VaultPublicRoute {
         // the ranged attacker. Route to an observed passage before spending turns
         // casting. The scout and escort plan independently on their own charts.
         private boolean crossing;
-        private int rushSteps, unchangedMap;
+        private int rushSteps, unchangedMap, escortSteps;
+        // At an exposed junction, keep the last visible escort in reach.
+        // A change of direction must follow an observed threat or stale frontier.
+        private int sidestepBudget;
+        private String sideDirection;
+
 
         private Input frontier(PublicDungeon v, Input fallback) {
             if(!fallback.action.matches("WAIT|MOVE|SEARCH") || knownExit>=0 && !charting) return fallback;
@@ -2771,6 +2901,14 @@ public final class VaultPublicRoute {
             if(!detour && !charting && v.ally>=0 && leader && distance(v.pos,v.ally,v.width)>pace && calmWaits<2)
                 return pick("formation",new Input("WAIT",0,0));
             int target=v.ally>=0?v.ally:missingTurns<6?lastAlly:-1;
+            boolean tight=Boolean.getBoolean("trial.closePair") && !charting;
+            if(tight && target>=0 && distance(v.pos,target,v.width)>pace+1 && escortSteps<4) {
+                int step=tetherStep(v,target,lastFoot,false,false);
+                if(step>=0 && !failedActions.contains(v.pos+"/MOVE/"+step+"/0")) {
+                    escortSteps++;
+                    return pick("rejoin",new Input("MOVE",step,0));
+                }
+            } else if(v.ally>=0 && distance(v.pos,v.ally,v.width)<=pace) escortSteps=0;
             int size=v.width*v.height;
             int[] first=new int[size],cost=new int[size];
             Arrays.fill(cost,Integer.MAX_VALUE);
@@ -2780,6 +2918,17 @@ public final class VaultPublicRoute {
             int best=-1, high=Integer.MIN_VALUE;
             String direction=System.getProperty("trial.prisonSurvey","north");
             if(crossingLeft>0) direction=System.getProperty("trial.turn",direction);
+            if(!charting && Boolean.getBoolean("trial.fork") && sidestepBudget<=0 && unchangedMap>=5) {
+                // Use the perpendicular axis through bounded periods of poor exploration.
+                boolean across=direction.matches("north|south");
+                boolean reverse=Boolean.getBoolean("trial.reverseFork");
+                sideDirection=across?(reverse?"west":"east"):(reverse?"north":"south");
+                sidestepBudget=12;
+            }
+            if(!charting && sidestepBudget>0) {
+                direction=sideDirection;
+                sidestepBudget--;
+            }
             int dx=direction.equals("east")?1:direction.equals("west")?-1:0;
             int dy=direction.equals("north")?-1:direction.equals("south")?1:0;
             while(!queue.isEmpty()) {
@@ -2790,6 +2939,7 @@ public final class VaultPublicRoute {
                     if(v.terrain(a)<0){unknown++;continue;}
                     if(!safeTile(v,a) || p==v.pos && !v.visible(a)) continue;
                     int weight=cost[p]+3+Math.min(5,visits.getOrDefault(a,0))+dangerMemory.getOrDefault(a,0)*6;
+                    if(tight && p==v.pos && target>=0) weight+=9*Math.max(0,distance(a,target,v.width)-pace);
                     if(detour && p==v.pos) weight+=Math.min(12,visits.getOrDefault(a,0))*16;
                     if(detour && !leader && v.ally>=0 && distance(a,v.ally,v.width)>5) continue;
                     if(crossing) weight+=contacts(v,a)*Integer.getInteger("trial.exposure",4);
@@ -2801,6 +2951,12 @@ public final class VaultPublicRoute {
                 if(p==v.pos)continue;
                 int merit=unknown*7-cost[p]-visits.getOrDefault(p,0)*22
                         +Integer.getInteger("trial.bias",5)*(dx*(p%v.width)+dy*(p/v.width));
+                if(Boolean.getBoolean("trial.sweepEdges") && !charting && (leader || target<0)) {
+                    // Reward frontiers reached through new cells. Penalize
+                    // a return through a repeatedly explored first step.
+                    merit+=4*unknown-Math.min(8,visits.getOrDefault(first[p],0))*6;
+                    if(unchangedMap>=6 && first[p]==lastFoot) merit-=32;
+                }
                 if(!detour && !charting && !leader && target>=0 && distance(v.pos,target,v.width)>1) {
                     merit=200-50*distance(p,target,v.width)-cost[p];
                 } else if(unknown==0) {
@@ -2864,6 +3020,50 @@ public final class VaultPublicRoute {
             return target>=0 && (distance(v.pos,target,v.width)>2 || v.hp<10);
         }
 
+        private int braceWaits,plannedReleases;
+        private Input holdCorner(PublicDungeon v,int target,int count,Input plan) {
+            // Track exposure from direct observations. No remembered enemy is
+            // treated as occupying a square once it leaves the seat's view.
+            if(!Boolean.getBoolean("trial.corner") || target<0 || knownExit>=0) return null;
+            int gap=distance(v.pos,target,v.width);
+            boolean rogue=v.heroClass.equals("ROGUE");
+            boolean close=v.ally>=0 && distance(v.pos,v.ally,v.width)<=2;
+            int hp=v.hp+v.shield;
+            boolean risky=hp<13 || count>1 && !close;
+            if(!rogue && !behindCover(v,v.pos,target) && !partnerInLine(v,v.pos,target)) {
+                Input light=resource(v,"GUIDING_LIGHT",target);
+                if(light!=null && (risky || gap>=2 || v.monsters.get(target).contains("Skeleton"))) return light;
+            }
+            if(gap==1 && v.monsters.get(target).contains("Skeleton") && hp<=12 && plannedReleases<3) {
+                int away=escapeStep(v);
+                if(away>=0 && distance(away,target,v.width)>1 && contacts(v,away)==0 && away!=lastFoot) {
+                    plannedReleases++;
+                    return new Input("MOVE",away,0);
+                }
+            }
+            if(gap==1 && hp>10 && !failedActions.contains(v.pos+"/ATTACK/"+target+"/0")) {
+                braceWaits=0;
+                return new Input("ATTACK",target,0);
+            }
+            // Draw a melee opponent toward the pair rather than entering an
+            // occupied doorway. Never wait in the open against ranged attackers.
+            if(close && gap>1 && gap<=3 && count==1 && braceWaits<2
+                    && v.monsters.get(target).matches("Skeleton|Swarm|Thief|Bandit")
+                    && safeTile(v,v.pos) && !new Meals(v).starving) {
+                braceWaits++;
+                return new Input("WAIT",0,0);
+            }
+            if(gap>1 && !close && !rogue && plan.action.equals("MOVE")
+                    && contacts(v,plan.cell)>0 && plannedReleases<4) {
+                int away=escapeStep(v);
+                if(away>=0 && contacts(v,away)==0 && away!=lastFoot) {
+                    plannedReleases++;
+                    return new Input("MOVE",away,0);
+                }
+            }
+            return null;
+        }
+
         private Input respond(PublicDungeon v,Input plan) {
             if(v.source.rows.containsKey("scrollphase")) {
                 for(var item:v.belongings) {
@@ -2899,6 +3099,8 @@ public final class VaultPublicRoute {
                 Input approach=approachObservedExit(v);
                 if(approach!=null) return pick("observed-exit",approach);
             }
+            Input corner=holdCorner(v,target,total,plan);
+            if(corner!=null) return pick("corner",corner);
             if (!departed && muster<Integer.getInteger("trial.muster",0)) {
                 if (v.ally<0 || target>=0 || new Meals(v).starving || v.source.rows.containsKey("trap"+v.pos)
                         || v.source.rows.containsKey("aim"+v.pos)) {

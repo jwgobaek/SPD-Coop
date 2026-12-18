@@ -210,7 +210,12 @@ public final class ExperienceProgress {
                     }
                 }
                 if (v.offered) {
-                    for (com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent t:com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent.values()) {
+                    var choices=new java.util.ArrayList<>(java.util.Arrays.asList(
+                            com.shatteredpixel.shatteredpixeldungeon.actors.hero.Talent.values()));
+                    String preferred=System.getProperty("trial.clericTalent","");
+                    if(v.heroClass.equals("CLERIC") && !preferred.isEmpty())
+                        choices.sort(java.util.Comparator.comparing(t -> !t.name().equals(preferred)));
+                    for (var t:choices) {
                         String offered=v.source.rows.get("learn"+t.ordinal());
                         String tier=v.source.rows.get("tier"+t.ordinal());
                         if (offered!=null && Integer.parseInt(v.source.rows.getOrDefault("freepoints"+tier,"0"))>0 && Integer.parseInt(offered)<t.maxPoints()) {
@@ -308,6 +313,10 @@ public final class ExperienceProgress {
                 input=guides[seat].insight(v,input,n);
                 input=guides[seat].market(v,input);
                 input=guides[seat].screen(v,input);
+                var preContact=input;
+                input=guides[seat].tether(v,input);
+                if(input!=preContact) System.out.printf("CONTACT n=%d seat=%d hp=%d ally=%d old=%s new=%s%n",
+                        n,seat,v.hp,v.ally,preContact,input);
                 if (Boolean.getBoolean("trial.adjacentExit") && input.action.equals("MOVE")
                         && (VaultPublicRoute.Guide.downstairs(v.terrain(input.cell)) || v.terrain(input.cell)==com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.ENTRANCE))
                     input = new VaultPublicRoute.Input("WAIT",0,0);
