@@ -1709,6 +1709,225 @@ public final class VaultPublicRoute {
             return best;
         }
 
+        // Only the active seat's decoded replica and its own history enter these decisions.
+        private final Set<String> evaluated = new HashSet<>();
+        private int setupReads, guardedSteps, lastDanger=-1;
+        private double appraisal(PublicDungeon v, PublicDungeon.Loot item) {
+            String row=v.source.rows.get("appraisal"+item.id);
+            if (row==null || !item.upgrade.matches("[+]?[0-9]+")) return -1;
+            String[] f=row.split(",");
+            if (Boolean.parseBoolean(f[3]) || Integer.parseInt(f[2])>Integer.parseInt(v.source.rows.get("strength"))) return -1;
+            if ("A".equals(f[0])) return Integer.parseInt(f[4])+Integer.parseInt(f[5]);
+            // Prefer a faster weapon in the same tier. Only identified stats are projected.
+            return (Integer.parseInt(f[1])*2+Integer.parseInt(item.upgrade)+0.5*Integer.parseInt(f[4]))
+                    /Double.parseDouble(f[5]);
+        }
+
+        private Input outfit(PublicDungeon v,Input plan,boolean safe) {
+            var rows=v.source.rows;
+            boolean pending=rows.containsKey("scrollphase");
+            String preference=System.getProperty("trial.outfit","off");
+            if(preference.equals("off")) return plan;
+            var pack=v.belongings;
+            for(var i:pack) {
+                String info=rows.get("appraisal"+i.id);
+                if(evaluated.add(i.id+"/"+i.slot+"/"+i.upgrade+"/"+i.kind+"/"+info))
+                    System.out.printf("GEAR seat=%s item=%d slot=%s type=%s level=%s stats=%s str=%s options=%s%n",
+                            v.heroClass,i.id,i.slot,i.kind,i.upgrade,info,rows.get("strength"),v.actions(i));
+            }
+            if(!pending && !safe) return plan;
+            String key=rows.getOrDefault("scrollkey","");
+            for(var page:pack) {
+                if(!pending && rejectedItems.contains(page.id)) continue;
+                if(!pending && "strength".equals(rows.get("bottle"+page.id)) && v.actions(page).contains("DRINK"))
+                    return new Input("DRINK",0,page.id);
+                String action=pending ? (key.endsWith(".scrollofupgrade")?"UPGRADE":key.endsWith(".scrollofidentify")?"IDENTIFY":"")
+                        : v.actions(page).contains("IDENTIFY")?"IDENTIFY":v.actions(page).contains("UPGRADE")?"UPGRADE":"";
+                if(action.isEmpty()) continue;
+                int best=-1;
+                Input picked=null;
+                for(var target:pack) {
+                    int at=pending?0:v.scrollTarget(target,action);
+                    if(pending?!rows.containsKey("scrollgear"+target.id):at<=0) continue;
+                    int score=0;
+                    if(action.equals("IDENTIFY")) {
+                        if("unknown".equals(rows.get("bottle"+target.id))) score=4;
+                        else if(target.kind.equals("READ_SCROLL")) score=3;
+                        else if(tier(target)>0) score=2;
+                    } else if(appraisal(v,target)>=0) {
+                        if(target.slot.equals("WEAPON")) score=preference.equals("weapon")?4:2;
+                        if(target.slot.equals("ARMOR")) score=preference.equals("weapon")?2:4;
+                    }
+                    if(score>0 && score>best) {
+                        best=score;
+                        picked=pending?new Input("SCROLL_TARGET",0,target.id):new Input(action,at,page.id);
+                    }
+                }
+                if(picked!=null) return picked;
+                if(pending) break;
+            }
+            if(pending) return plan;
+            for(var item:pack) if(item.slot.equals("BAG") && v.actions(item).contains("EQUIP") && !rejectedItems.contains(item.id)) {
+                String slot=item.kind.equals("MELEE")?"WEAPON":"ARMOR";
+                for(var held:pack) if(held.slot.equals(slot) && appraisal(v,item)>appraisal(v,held) && appraisal(v,held)>=0)
+                    return new Input("EQUIP",0,item.id);
+            }
+            if(setupReads<Integer.getInteger("trial.inspectPages",1) && !v.buffs.contains(BuffIndicator.BLINDNESS)) {
+                for(var item:pack) if(item.kind.equals("READ_SCROLL") && v.actions(item).contains("READ_SCROLL")
+                        && !rejectedItems.contains(item.id) && attemptedPages.add(item.id)) {
+                    setupReads++;
+                    return new Input("READ_SCROLL",0,item.id);
+                }
+            }
+            return plan;
+        }
+
+        private Input engage(PublicDungeon v,int cell,String mode,Input plan,boolean boss) {
+            int d=distance(v.pos,cell,v.width);
+            boolean line=!behindCover(v,v.pos,cell);
+            Input light=resource(v,"GUIDING_LIGHT",cell), missile=resource(v,"THROW",cell);
+            Input cloak=resource(v,"CLOAK",0), heal=resource(v,"DRINK",0);
+            boolean hidden=v.buffs.contains(BuffIndicator.INVISIBLE)
+                    || v.belongings.stream().anyMatch(i->v.source.rows.containsKey("cloaked"+i.id));
+            boolean combined=mode.equals(boss?"H":"G");
+            System.out.printf("WINDOW kind=%s hero=%s pos=%d target=%d hp=%d dist=%d peer=%d near=%d line=%b light=%b missile=%b cloak=%b heal=%b before=%s%n",
+                    boss?"Tengu":"Guard",v.heroClass,v.pos,cell,v.hp,d,v.ally,contacts(v,v.pos),line,
+                    light!=null,missile!=null,cloak!=null,heal!=null,plan);
+            if(mode.equals("A") || plan.action.matches("REVIVE|DRINK|EAT|CONSENT|TRAVEL|SCROLL_TARGET|SCROLL_CANCEL")) return plan;
+            if((combined || mode.equals(boss?"E":"F")) && heal!=null && v.hp*2<v.maxHp) return heal;
+            if((combined || mode.equals(boss?"B":"E")) && line) {
+                if(light!=null && (d>1 || v.hp<12)) return light;
+                if(missile!=null && d>1) return missile;
+            }
+            if((combined || mode.equals(boss?"C":"D")) && !hidden && cloak!=null
+                    && (d>1 || v.hp*2<v.maxHp)) return cloak;
+            if(!boss && !hidden && guardedSteps<Integer.getInteger("trial.guardSteps",4)) {
+                boolean yield=(mode.equals("F") || combined) && d==1 && v.hp*2<v.maxHp;
+                boolean corner=mode.equals("C") || combined;
+                if(yield || d>=2 && d<5 && (corner || mode.equals("B"))) {
+                    int best=-1,rank=Integer.MIN_VALUE;
+                    for(int p:around(v,v.pos)) {
+                        if(!v.visible(p) || !safeTile(v,p) || p==lastDanger || contacts(v,p)>0) continue;
+                        int gap=distance(p,cell,v.width);
+                        boolean cover=behindCover(v,cell,p);
+                        if(!yield && !cover && (gap<=d || corner && gap<5)) continue;
+                        int score=(cover?20:0)+gap+(v.ally>=0 && adjacent(v.ally,p,v.width)?3:0)-visits.getOrDefault(p,0);
+                        if(score>rank) {best=p;rank=score;}
+                    }
+                    if(best>=0) {
+                        guardedSteps++;
+                        lastDanger=v.pos;
+                        return new Input("MOVE",best,0);
+                    }
+                }
+            }
+            if(boss && (combined || mode.equals("D")) && d>1 && plan.action.equals("MOVE")
+                    && (dartHints.contains(plan.cell) || v.source.rows.containsKey("trap"+plan.cell)))
+                return advanceOnBoss(v,cell,plan);
+            if((mode.equals("F") || combined) && d==1 && plan.action.matches("WAIT|MOVE"))
+                return new Input("ATTACK",cell,0);
+            return plan;
+        }
+
+        private int searches;
+        private Input salvage(PublicDungeon v,Input plan) {
+            if(!Boolean.getBoolean("trial.salvage") || searches>=30 || !calm(v)
+                    || !plan.action.matches("MOVE|WAIT|SEARCH") || knownExit>=0) return plan;
+            for(int at:new TreeSet<>(v.floor.keySet())) {
+                var item=v.floor.get(at);
+                if(!v.visible(at) || rejectedItems.contains(item.id) || v.source.rows.containsKey("quote"+at)
+                        || failedActions.contains(v.pos+"/PICK_UP/"+at+"/"+item.id)) continue;
+                if(!v.chest(at) && !item.kind.matches("FOOD|GOLD|POTION|HEALING|READ_SCROLL|IDENTIFY|UPGRADE|ARMOR|MELEE|WAND|UNIDENTIFIED_WAND")
+                        && !PublicDungeon.isMissileKind(item.kind)
+                        && !(item.sprite>=ItemSpriteSheet.POTION_CRIMSON && item.sprite<=ItemSpriteSheet.POTION_IVORY)
+                        && !(item.sprite>=ItemSpriteSheet.SCROLL_KAUNAN && item.sprite<=ItemSpriteSheet.SCROLL_KAUNAN+11)) continue;
+                if(v.chest(at) && rejectedChests.contains(at)) continue;
+                searches++;
+                if(v.chest(at) && adjacent(at,v.pos,v.width)) return new Input("OPEN",at,0);
+                if(at==v.pos) return new Input("PICK_UP",at,item.id);
+                int step=advance(v,at);
+                if(step>=0) return new Input("MOVE",step,0);
+            }
+            return plan;
+        }
+
+        // Both guides choose the same turn relative to their survey bearing.
+        // Only cells each player has actually seen are considered. Persist this
+        // bearing for a bounded push through the first defended corridor.
+        private int crossingLeft, sentryTurns, lostBy;
+        private boolean reunion;
+        // A cloaked player may still occupy the last observed cell. Do not
+        // step there on a failed move. Defend the junction for a short time.
+        private Input sentry(PublicDungeon v,Input plan) {
+            int limit=Integer.getInteger("trial.sentry",0);
+            if(limit<=0 || !v.heroClass.equals("CLERIC") || v.depth<7 || v.depth>=10
+                    || v.stair>=0 || knownExit>=0) return plan;
+            if(v.ally>=0) {
+                lostBy=distance(v.ally,v.pos,v.width);
+                reunion=true;
+            } else if(reunion && lostBy<=2 && !calm(v)) {
+                sentryTurns=limit;
+                reunion=false;
+            }
+            if(sentryTurns<=0) return plan;
+            sentryTurns--;
+            if(!plan.action.matches("MOVE|WAIT") || v.hp<10 || v.ally>=0) return plan;
+            for(int p:new TreeSet<>(v.monsters.keySet())) {
+                if(!enemy(v,p) || !v.visible(p)) continue;
+                if(adjacent(v.pos,p,v.width)) return new Input("ATTACK",p,0);
+                if(Boolean.getBoolean("trial.sentryFire") && !behindCover(v,v.pos,p)) {
+                    Input ray=resource(v,"GUIDING_LIGHT",p);
+                    if(ray!=null) return ray;
+                }
+            }
+            return new Input("WAIT",0,0);
+        }
+        private boolean brokeContact;
+        private Input traverse(PublicDungeon v, Input plan) {
+            String swing=System.getProperty("trial.turn","off");
+            if(swing.equals("off") || v.depth<7 || v.depth>=10 || v.stair>=0 || knownExit>=0
+                    || v.source.rows.containsKey("scrollphase")) return plan;
+            boolean threat=!calm(v);
+            if(threat && !brokeContact && (Boolean.getBoolean("trial.turnEarly") || contacts(v,v.pos)>0 || v.monsters.size()>1
+                    || v.monsters.containsValue("DM100"))) {
+                brokeContact=true;
+                crossingLeft=Integer.getInteger("trial.push",24);
+            }
+            if(crossingLeft<=0) return plan;
+            crossingLeft--;
+            if(!plan.action.matches("MOVE|WAIT|ATTACK|GUIDING_LIGHT|SEARCH") || stalls>2) return plan;
+            if(threat && v.heroClass.equals("ROGUE") && !v.buffs.contains(BuffIndicator.INVISIBLE)) {
+                Input hide=resource(v,"CLOAK",0);
+                if(hide!=null) return hide;
+            }
+            if(v.hp<6 && threat) return plan;
+            charting=crossing=true;
+            Input next;
+            try {next=frontier(v,new Input("WAIT",0,0));}
+            finally {charting=crossing=false;}
+            if(!next.action.equals("MOVE") || contacts(v,next.cell)>Math.max(1,contacts(v,v.pos))) return plan;
+            return next;
+        }
+
+        Input insight(PublicDungeon v,Input plan,int n) {
+            if(!v.offered || v.branch!=0 || v.depth<6 || !Boolean.getBoolean("trial.insight")) return plan;
+            Input out=outfit(v,plan,calm(v) && !plan.action.matches("EAT|DRINK|CONSENT|TRAVEL|REVIVE"));
+            if(out==plan) out=traverse(v,plan);
+            if(out==plan && !v.source.rows.containsKey("scrollphase")) {
+                out=salvage(v,plan);
+                for(int cell:new TreeSet<>(v.monsters.keySet())) {
+                    String kind=v.monsters.get(cell);
+                    if(!v.visible(cell) || !enemy(v,cell) || !kind.matches("Guard|Tengu")) continue;
+                    out=engage(v,cell,System.getProperty("trial.tactic","A"),plan,kind.equals("Tengu"));
+                    break;
+                }
+            }
+            out=sentry(v,out);
+            if(!out.toString().equals(plan.toString()))
+                System.out.printf("DECISION n=%d hero=%s from=%s to=%s%n",n,v.heroClass,plan,out);
+            return out;
+        }
+
         Input growth(PublicDungeon v,Input plan,int n) {
             String mode=System.getProperty("trial.growth","A");
             if(!mode.matches("[B-E]") || !v.offered || v.branch!=0 || v.depth<6 || v.depth>9) return plan;
@@ -2057,6 +2276,7 @@ public final class VaultPublicRoute {
             cost[v.pos]=0;
             int best=-1, high=Integer.MIN_VALUE;
             String direction=System.getProperty("trial.prisonSurvey","north");
+            if(crossingLeft>0) direction=System.getProperty("trial.turn",direction);
             int dx=direction.equals("east")?1:direction.equals("west")?-1:0;
             int dy=direction.equals("north")?-1:direction.equals("south")?1:0;
             while(!queue.isEmpty()) {
@@ -2230,8 +2450,11 @@ public final class VaultPublicRoute {
             if(Boolean.getBoolean("trial.fieldRead") && (total>1 || dReady(v,target))
                     && v.hp*100 <= v.maxHp*Integer.getInteger("trial.readBelow",100)) {
                 // Public READ_SCROLL only. No use of item class, type mapping or server RNG.
-                for(var page:v.belongings) if(page.kind.equals("READ_SCROLL") && v.actions(page).contains("READ_SCROLL")
-                       && attemptedPages.add(page.id)) return pick("read",new Input("READ_SCROLL",0,page.id));
+                var pages=new ArrayList<PublicDungeon.Loot>();
+                for(var page:v.belongings) if(page.kind.equals("READ_SCROLL") && v.actions(page).contains("READ_SCROLL"))
+                    pages.add(page);
+                if (!pages.isEmpty()) Collections.rotate(pages,-Integer.getInteger("trial.rotatePages",0));
+                for(var page:pages) if(attemptedPages.add(page.id)) return pick("read",new Input("READ_SCROLL",0,page.id));
             }
             if(target<0) {
                 withdrawal=0;

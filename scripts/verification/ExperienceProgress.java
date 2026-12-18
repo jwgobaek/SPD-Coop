@@ -305,6 +305,7 @@ public final class ExperienceProgress {
                 if (footwork>=0) input=guides[seat].formation(v,input,footwork);
                 input=guides[seat].decideCombat(v,input,n);
                 input=guides[seat].growth(v,input,n);
+                input=guides[seat].insight(v,input,n);
                 if (Boolean.getBoolean("trial.adjacentExit") && input.action.equals("MOVE")
                         && (VaultPublicRoute.Guide.downstairs(v.terrain(input.cell)) || v.terrain(input.cell)==com.shatteredpixel.shatteredpixeldungeon.levels.Terrain.ENTRANCE))
                     input = new VaultPublicRoute.Input("WAIT",0,0);
