@@ -15,6 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FIELD = runpy.run_path(str(HERE / 'check-watch-extras.py'))
+INSIGHT = runpy.run_path(str(HERE / 'prepare-insight-ui.py'))
 RINGS = ('FORCE', 'SHARPSHOOTING', 'WEALTH')
 GLYPHS = ('FLOW', 'BRIMSTONE', 'OBFUSCATION', 'ANTIMAGIC', 'CAMOUFLAGE', 'VISCOSITY', 'ENTANGLEMENT', 'THORNS', 'POTENTIAL', 'AFFECTION', 'STONE', 'VAMPIRIC', 'PROJECTING', 'VENOMOUS')
 TCP = ('key', 'fuse', 'more-darts', 'stances', 'upper', 'armband', 'darts',
@@ -30,6 +31,7 @@ def features(ui, flag, *names):
 
 # Freeze feature sets by game tree. Never apply the newest runner to an earlier result.
 VERSIONS = {
+    '57dcac53b1712bbdde49f0ba8b4d28c79c902c34': (67, 408, 326),
     '06ec61be409ba128c29eb1be55c43709720677a4': (66, 372, 300),
     '7c2087f36eddc6f9beac883fd433bb1bd60d2dc5': (65, 344, 280),
     'bf39b5a6f23ede773daddee487f07b4515fee046': (60, 180, 180),
@@ -73,6 +75,12 @@ def cases(ui, commit):
                 discovered.append(key)
                 if not ui and frozen.get(key) != verb:
                     raise ValueError('Field spell request drift: ' + name)
+        if revision >= 67:
+            for name, verb in INSIGHT['scenarios'](ui):
+                key = ('insight', '', name)
+                discovered.append(key)
+                if not ui and frozen.get(key) != verb:
+                    raise ValueError('Insight request drift: ' + name)
         if Counter(discovered) != Counter(frozen.keys()):
             raise ValueError('Runner drift: ' + str(set(discovered) ^ set(frozen)))
     for flag, form, feature in frozen:
@@ -97,6 +105,8 @@ def binding(root, commit, mode, proofs):
     runners = ['verify-prison-content-recovery.py', 'verify-rose-guest-ui.py', 'content-cases.tsv']
     if VERSIONS[commit][0] >= 66:
         runners.append('check-watch-extras.py')
+    if VERSIONS[commit][0] >= 67:
+        runners.extend(['prepare-insight-ui.py', 'verification/InsightFixture.java'])
     return dict(game=commit, mode=mode, apk=apk_hash, runners={name: digest(HERE / name) for name in runners},
                 evidence={str(path.relative_to(root)): sha for path, sha in proofs.items()})
 
@@ -118,6 +128,10 @@ def png(path):
 
 
 def stages(feature, form):
+    if feature in INSIGHT['GEAR']:
+        return ['ready', 'target', 'applied'] if feature in ('bottle', 'forge') else ['ready', 'applied']
+    if feature in INSIGHT['FORMS']:
+        return ['discovered-selection', 'discovered-committed', 'armor-choice', 'armor-applied']
     if feature in FIELD['SCENARIOS']:
         return ['ready', 'aim', 'applied'] if feature.startswith('alarm') else ['ready', 'applied']
     if form:
@@ -139,6 +153,8 @@ def stages(feature, form):
 
 
 def verify_tcp(root, suite, seat, feature, expected_verb):
+    if suite == 'insight':
+        return INSIGHT['check_transaction'](root, feature, seat, expected_verb)
     if suite == 'field':
         path = root / 'field/tcp' / f'{feature}-{seat}.json'
         FIELD['check_receipt'](path, feature, expected_verb, seat)
@@ -193,6 +209,12 @@ def verify_ui(root, form, seat, lang, feature):
     if feature in FIELD['SCENARIOS']:
         prefix = f"PASS trial {feature} {FIELD['SCENARIOS'][feature]} "
         assert sum(line.startswith(prefix) for line in proof) == 1, log
+    elif feature in INSIGHT['GEAR']:
+        prefix = f"PASS insight {feature} {INSIGHT['GEAR'][feature]} "
+        assert sum(line.startswith(prefix) for line in proof) == 1, log
+    elif feature in INSIGHT['FORMS']:
+        assert proof.count('PASS discovery picker, cancel and native charge ' + feature) == 1, log
+        assert proof.count('PASS nested inventory opened and cancelled from ' + feature + ' memory') == 1, log
     elif form:
         assert any(('PASS discovery picker, cancel and native charge ' + form) in line for line in proof), log
     else:

@@ -19,18 +19,22 @@ COLUMNS = ('test,suite,form,seat,language,feature,game,coverage,staged_role,expe
 
 
 def export(args):
-    checkout = args.legacy_root or args.sync64_root or args.sync65_root
+    checkout = args.legacy_root or args.sync64_root or args.sync65_root or args.sync66_root
     here = (checkout.resolve() / 'scripts') if checkout else HERE
     audit = runpy.run_path(str(here / 'audit-content-evidence.py'))
     game = LEGACY_GAME if args.legacy_root else GAME64 if args.sync64_root else args.game
     if args.sync65_root:
         game = '7c2087f36eddc6f9beac883fd433bb1bd60d2dc5'
+    if args.sync66_root:
+        game = '06ec61be409ba128c29eb1be55c43709720677a4'
     revision, ui_count, tcp_count = audit['VERSIONS'][game]
     git = ['git', '-C', str(here), 'rev-parse']
     current = subprocess.check_output(git + ['HEAD'], text=True).strip()
     ref = LEGACY_TOOLS if args.legacy_root else TOOLS64 if args.sync64_root else current
     if args.sync65_root:
         ref = 'c1caf240666e86973f9a3f0e8f6d740161a35ee8'
+    if args.sync66_root:
+        ref = 'f901534dcd9acc09e0a0a23c94122b8ba3166e32'
     if checkout and current != ref:
         raise ValueError('Use a detached worktree at ' + ref)
     with (here / 'content-cases.tsv').open(encoding='utf-8') as f:
@@ -106,6 +110,7 @@ if __name__ == '__main__':
     group.add_argument('--legacy-root', type=Path, help='Pinned SYNC63 verification checkout')
     group.add_argument('--sync64-root', type=Path, help='Pinned SYNC64 verification checkout')
     group.add_argument('--sync65-root', type=Path, help='Pinned SYNC65 verification checkout')
+    group.add_argument('--sync66-root', type=Path, help='Pinned SYNC66 verification checkout')
     group.add_argument('--game', help='Registered full game commit SHA')
     parser.add_argument('--review-root', type=Path, help='Run the evidence checks on the supplied private root')
     if not __debug__:
