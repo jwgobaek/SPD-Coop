@@ -10,7 +10,7 @@ PKG = 'com.shatteredpixel.shatteredpixeldungeon'
 def compile_trace(cp, out, source=None):
     out.mkdir(parents=True)
     sources = {}
-    for path in ('actors/Actor', 'actors/Char', 'actors/mobs/Skeleton', 'actors/mobs/Swarm'):
+    for path in ('actors/Actor', 'actors/Char', 'actors/mobs/Skeleton', 'actors/mobs/Swarm', 'actors/mobs/Mob', 'actors/mobs/Tengu'):
         src = ROOT / 'core/src/main/java' / PKG.replace('.', '/') / (path + '.java')
         sources[src.name] = src.read_text() if source is None else subprocess.check_output(
             ['git', 'show', source + ':' + src.relative_to(ROOT).as_posix()], cwd=ROOT, text=True)
@@ -42,6 +42,11 @@ def compile_trace(cp, out, source=None):
                 src==null ? "unknown" : src.getClass().getSimpleName(),traceId(src),pos,effects);
         }
     """)
+    hook('Mob', 'recipient.earnExp(exp, getClass());',
+         'trace("KILL",getClass().getSimpleName(),traceId(this),maxLvl,Dungeon.coop.hero(0)==recipient?0:1,recipient.lvl,recipient.exp,exp);',
+         'trace("EARNED",recipient.lvl,recipient.exp,recipient.HT);')
+    hook('Tengu', 'int newBracket =  HP / hpBracket;',
+         'trace("BOSS",traceId(this),pos,HP,HT,src==null?"unknown":src.getClass().getSimpleName());')
     hook('Skeleton', 'ch.damage( damage, this );',
          'trace("BLAST",traceId(this),pos,traceId(ch),ch.pos,damage);')
     hook('Skeleton', 'int damage = Math.round(Random.NormalIntRange(6, 12));',

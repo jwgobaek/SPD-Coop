@@ -37,7 +37,7 @@ def main(args):
                     *(HERE/'verification'/(name+'.java') for name in files)], check=True)
     java = ['java', '-Xmx448m', '-cp', str(classes) + os.pathsep + cp]
     cwd = ROOT / 'core/src/main/assets'
-    with member(root, 'lineage.tsv').open() as stream:
+    with member(root, args.lineage).open() as stream:
         chain = list(csv.DictReader(stream, delimiter='\t'))
     if not chain:
         raise ValueError('No replay segments')
@@ -52,23 +52,30 @@ def main(args):
         ledger = member(root, row['inputs'])
         if hashlib.sha256(ledger.read_bytes()).hexdigest() != row['inputs_hash']:
             raise ValueError(ledger)
-        requests = len(ledger.read_text().splitlines())
+        with ledger.open() as stream:
+            events = list(csv.reader(stream, delimiter='\t'))
+        if any(len(event) != 8 for event in events) or sum(event[7] == 'APPLIED' for event in events) != int(row['confirmed']):
+            raise ValueError(f'Receipt count mismatch in {ledger}')
+        requests = len(events)
         if requests != int(row['requests']) or not requests:
             raise ValueError('Incomplete ledger')
         total += requests
         stem = work / f'run-{i:02d}'
         with stem.with_suffix('.log').open('x') as log:
-            subprocess.run([*java, PKG+'RepeatCampaign', row['engine'], parent, ledger, stem, '1'],
+            subprocess.run([*java, PKG+'RepeatCampaign', args.reader or row['engine'], parent, ledger, stem, '1'],
                            cwd=cwd, stdout=log, stderr=subprocess.STDOUT, check=True)
         parent = Path(f'{stem}-1.bundle')
         fresh = describe(parent)
         baseline = describe(member(root, row['save']))
+        if ([int(row[k]) for k in ('depth', 'turn', 'hp0', 'hp1')] !=
+                [fresh['depth'], fresh['turn'], *fresh['hp']]):
+            raise ValueError(f'Arrival metadata mismatch in segment {i}')
         if (baseline['sha256'] != row['raw'] or baseline['canonical'] != row['normal']
                 or fresh['canonical'] != baseline['canonical']):
             raise ValueError(f'State mismatch at segment {i}: {fresh}')
         print(i, requests, row['save'], fresh['depth'], fresh['turn'], fresh['hp'],
               fresh['sha256'], fresh['canonical'], flush=True)
-    subprocess.run([*java, PKG+'ArrivalCheck', chain[-1]['engine'], parent, str(fresh['depth']),
+    subprocess.run([*java, PKG+'ArrivalCheck', args.reader or chain[-1]['engine'], parent, str(fresh['depth']),
                     work/'after-wait.bundle'], cwd=cwd, check=True)
     print('MATCH', total, 'requests including rejected actions')
 
@@ -78,4 +85,6 @@ if __name__ == '__main__':
     p.add_argument('resume', type=Path)
     p.add_argument('classpath', help='Game + test runtime from :core:coopTestClasspath')
     p.add_argument('out', type=Path, help='New directory for this run')
+    p.add_argument('--lineage', default='lineage.tsv', help='Relative path of the selected branch table')
+    p.add_argument('--reader', help='Replay immutable writer records with this game build and enforce the same hashes')
     main(p.parse_args())
