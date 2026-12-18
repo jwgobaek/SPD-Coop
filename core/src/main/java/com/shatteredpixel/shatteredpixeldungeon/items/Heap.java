@@ -368,7 +368,10 @@ public class Heap implements Bundlable {
 				((Potion) item).shatter(pos);
 				frozen = true;
 			} else if (item instanceof Bomb && ((Bomb) item).fuse != null){
-				frozen = frozen || ((Bomb) item).fuse.freeze();
+				// In co-op the fuse is a separately tracked Actor. A previous
+				// meat conversion or potion must not skip its native freeze().
+				if (Dungeon.coop != null) frozen |= ((Bomb) item).fuse.freeze();
+				else frozen = frozen || ((Bomb) item).fuse.freeze();
 			}
 		}
 		

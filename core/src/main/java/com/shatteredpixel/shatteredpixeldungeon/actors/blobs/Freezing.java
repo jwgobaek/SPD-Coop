@@ -36,6 +36,21 @@ import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 
 public class Freezing extends Blob {
 	
+    @Override
+    public boolean act() {
+        // Blob.act spends time and resets volume before calling evolve.
+        // Reject an unsupported tick before either of those mutations, even
+        // on the first tick after loading, when area is still empty.
+        if (Dungeon.coop!=null && volume>0) {
+            Fire fire=(Fire)Dungeon.level.blobs.get(Fire.class);
+            for (int cell=0;cell<cur.length;cell++) {
+                if (cur[cell]>0 && !(fire!=null && fire.volume>0 && fire.cur[cell]>0))
+                    checkHeap(cell);
+            }
+        }
+        return super.act();
+    }
+
 	@Override
 	protected void evolve() {
 		
@@ -43,16 +58,6 @@ public class Freezing extends Blob {
 		
 		Fire fire = (Fire)Dungeon.level.blobs.get( Fire.class );
 		
-        // Validate the entire next tick before clearing opposing fire, adding
-        // chill or replacing anything. A cell consumed by fire will not freeze.
-        if (Dungeon.coop != null) {
-            for (int x=area.left-1; x<=area.right; x++) {
-                for (int y=area.top-1; y<=area.bottom; y++) {
-                    int at=x+y*Dungeon.level.width();
-                    if (cur[at]>0 && !(fire!=null && fire.volume>0 && fire.cur[at]>0)) checkHeap(at);
-                }
-            }
-        }
 		for (int i = area.left-1; i <= area.right; i++) {
 			for (int j = area.top-1; j <= area.bottom; j++) {
 				cell = i + j*Dungeon.level.width();
@@ -123,6 +128,7 @@ public class Freezing extends Blob {
 	
 	//legacy functionality from before this was a proper blob. Returns true if this cell is visible
 	public static boolean affect( int cell ) {
+        if (Dungeon.coop!=null) checkHeap(cell);
 		
 		Char ch = Actor.findChar( cell );
 		if (ch != null) {
