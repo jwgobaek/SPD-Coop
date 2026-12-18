@@ -1744,6 +1744,20 @@ public final class VaultPublicRoute {
                     route.add(a);
                 }
             }
+            // A blocked firing lane may leave no reachable melee square. Try
+            // the least-repeated safe approach inside this observer's own FOV.
+            if(Boolean.getBoolean("trial.sideline")) {
+                int best=-1, score=Integer.MAX_VALUE;
+                for(int p=0;p<first.length;p++) if(first[p]>=0 && p!=v.pos) {
+                    int d=distance(p,goal,v.width);
+                    if(d>distance(v.pos,goal,v.width)) continue;
+                    int price=10*d+Math.min(4,visits.getOrDefault(first[p],0))*4
+                            +(first[p]==lastFoot?12:0);
+                    if(price<score) { score=price; best=first[p]; }
+                }
+                if(best>=0) return new Input("MOVE",best,0);
+                if(fallback.action.equals("MOVE")) return new Input("WAIT",0,0);
+            }
             if(fallback.action.equals("MOVE") && (!safeTile(v,fallback.cell) || dartHints.contains(fallback.cell))) {
                 // A partner can temporarily block the route. Avoid a permanent wait behind them.
                 if(held++>=2) {
@@ -1793,21 +1807,21 @@ public final class VaultPublicRoute {
                 }
                 Input light=resource(v,"GUIDING_LIGHT",enemy);
                 if(light!=null && (mode<11 || !near)) return light;
-                if(mode==14 && !near && !v.buffs.contains(BuffIndicator.INVISIBLE)) {
+                if((mode==14 || mode==16 && v.hp*2<v.maxHp) && !near && !v.buffs.contains(BuffIndicator.INVISIBLE)) {
                     // Optional, single public DRINK offer. The item's hidden identity is not used.
                     for(var bottle:v.belongings) if(bottle.kind.equals("POTION")
                             && v.actions(bottle).contains("DRINK") && attemptedPages.add(bottle.id))
                         return new Input("DRINK",0,bottle.id);
                 }
                 if(near) {
-                    if(mode==10 || (mode==15 && v.hp*2<v.maxHp)) {
+                    if(mode==10 || (mode>=15 && v.hp*2<v.maxHp)) {
                         Input sneak=resource(v,"CLOAK",0);
                         if(sneak!=null) return sneak;
                     }
                     return new Input("ATTACK",enemy,0);
                 }
                 Input cloak=resource(v,"CLOAK",0);
-                if(cloak!=null && (mode!=15 || v.hp*2<v.maxHp)) return cloak;
+                if(cloak!=null && (mode<15 || v.hp*2<v.maxHp)) return cloak;
                 Input missile=resource(v,"THROW",enemy);
                 if(missile!=null) return missile;
                 return advanceOnBoss(v,enemy,fallback);
