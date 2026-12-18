@@ -2122,17 +2122,41 @@ public final class VaultPublicRoute {
         private int previousHp, screened, lastDuelAlly=-1, unseenDuelTurns;
         // Only a learned Shield of Light can reduce this caster's incoming
         // damage from the designated foe. Holy Ward is a different spell.
-        private int guardsCast;
+        private int guardsCast, retreats, heldForMeal, deferredVeil, sharedFront;
+        private Input breakLine(PublicDungeon v,int enemy) {
+            int threshold=Integer.getInteger("trial.emergencyHp",0);
+            if(v.hp+v.shield>threshold || retreats>=3 || resource(v,"DRINK",0)!=null) return null;
+            int best=-1,score=Integer.MIN_VALUE;
+            for(int p:around(v,v.pos)) {
+                if(!v.visible(p) || !openStep(v,p) || !safeTile(v,p) || p==lastFoot
+                        || dartHints.contains(p) || v.source.rows.containsKey("trap"+p)
+                        || v.source.rows.containsKey("cloud"+p)
+                        || failedActions.contains(v.pos+"/MOVE/"+p+"/0")) continue;
+                boolean wall=behindCover(v,enemy,p);
+                boolean protectedCell=v.ally>=0 && partnerInLine(v,enemy,p);
+                if(!wall && !protectedCell) continue;
+                int price=(wall?12:5)-distance(p,enemy,v.width);
+                if(price>score) { score=price; best=p; }
+            }
+            if(best<0) return null;
+            retreats++;
+            return new Input("MOVE",best,0);
+        }
+
         private Input guardLight(PublicDungeon v,int target,boolean hurt,int gap) {
             String timing=System.getProperty("trial.lightTiming","off");
             if(timing.equals("off") || !v.visible(target) || v.buffs.contains(BuffIndicator.LIGHT_SHIELD)
                     || !v.source.rows.containsKey("talent"+Talent.SHIELD_OF_LIGHT.ordinal())
                     || guardsCast>=Integer.getInteger("trial.guardLimit",2)) return null;
-            if(timing.equals("close") && gap>2 || timing.equals("hurt") && !hurt
+            if(timing.equals("shared") && (gap>1 || v.ally<0 || distance(v.ally,target,v.width)>1)
+                    || timing.equals("risky") && (gap>2 || behindCover(v,target,v.pos)
+                    || partnerInLine(v,target,v.pos))
+                    || timing.equals("close") && gap>2 || timing.equals("hurt") && !hurt
                     || timing.equals("exposed") && (behindCover(v,target,v.pos) || partnerInLine(v,target,v.pos))
                     || timing.equals("low") && v.hp*2>v.maxHp) return null;
             for(var book:v.belongings) {
                 if(!book.kind.equals("TOME") || book.charges<=Integer.getInteger("trial.keepRays",0)
+                        || book.charges>Integer.getInteger("trial.defendAt",Integer.MAX_VALUE)
                         || !v.actions(book).contains("CAST")) continue;
                 Input cast=new Input("SHIELD_OF_LIGHT",target,book.id);
                 if(!failedActions.contains(v.pos+"/"+cast)) {
@@ -2160,6 +2184,21 @@ public final class VaultPublicRoute {
             boolean threatened=v.hp+v.shield<=Integer.getInteger("trial.reserveHP",12);
             boolean peerNear=v.ally>=0 && distance(v.ally,target,v.width)<=2;
             if(!rogue) {
+                // Avoid running straight back into the same adjacent volley.
+                // A visible partner or a wall may offer a one-step screen.
+                if(Boolean.getBoolean("trial.coverAfterHit") && hurt && gap==1
+                        && v.hp*2<v.maxHp && retreats<2 && resource(v,"DRINK",0)==null
+                        && resource(v,"GUIDING_LIGHT",target)==null) {
+                    for(int cell:around(v,v.pos)) if(openStep(v,cell) && safeTile(v,cell)
+                            && !dartHints.contains(cell) && !v.source.rows.containsKey("cloud"+cell)
+                            && !failedActions.contains(v.pos+"/MOVE/"+cell+"/0")
+                            && (partnerInLine(v,target,cell) || behindCover(v,target,cell))) {
+                        retreats++;
+                        return new Input("MOVE",cell,0);
+                    }
+                }
+                Input escape=breakLine(v,target);
+                if(escape!=null) return escape;
                 Input guard=guardLight(v,target,hurt,gap);
                 if(guard!=null) return guard;
                 if(gap==1 && Boolean.getBoolean("trial.strikeMark")) return new Input("ATTACK",target,0);
@@ -2188,13 +2227,40 @@ public final class VaultPublicRoute {
             if(heal!=null && (threatened || v.hp*2<v.maxHp)) return heal;
             if(rogue && !hidden) {
                 Input cloak=resource(v,"CLOAK",0);
+                // Do not withdraw from a shared front immediately after the
+                // partner joins. Only our own health and a visible ally count.
+                int floorHp=Integer.getInteger("trial.sharedFrontHP",12);
+                if(gap==1 && cloak!=null && v.ally>=0 && v.visible(v.ally)
+                        && distance(v.ally,target,v.width)==1 && v.hp+v.shield>floorHp
+                        && sharedFront<Integer.getInteger("trial.sharedFront",0)) {
+                    sharedFront++;
+                    return new Input("ATTACK",target,0);
+                }
                 boolean leaveExposed=Boolean.getBoolean("trial.stayVisible") && !threatened
                         && v.ally>=0 && gap>1 && !behindCover(v,target,v.ally);
+                // A visible scout can keep the line blocked. Give the partner a
+                // short exchange without abandoning emergency concealment.
+                if(v.ally>=0 && !threatened && gap==1 && cloak!=null
+                        && deferredVeil<Integer.getInteger("trial.skipVeil",0)
+                        && distance(v.ally,target,v.width)<=2) {
+                    deferredVeil++;
+                    return new Input("ATTACK",target,0);
+                }
                 if(!leaveExposed && cloak!=null && (gap==1 || threatened || hurt && peerNear ||
                         gap>=Integer.getInteger("trial.veilRange",Integer.MAX_VALUE) && !behindCover(v,target,v.pos)))
                     return cloak;
             }
             boolean exposed=!behindCover(v,target,v.pos);
+            // An optional reserve is released as soon as the caster needs
+            // protection. A clear shot is worth more than an unused charge.
+            boolean holdOne=false;
+            if(!rogue && Boolean.getBoolean("trial.checkCharge") && guardsCast==0
+                    && v.source.rows.containsKey("talent"+Talent.SHIELD_OF_LIGHT.ordinal())
+                    && !hurt && gap>2 && v.hp*2>v.maxHp && !v.buffs.contains(BuffIndicator.LIGHT_SHIELD)) {
+                for(var book:v.belongings)
+                    if(book.kind.equals("TOME") && book.charges==1 && v.actions(book).contains("CAST"))
+                        holdOne=true;
+            }
             int reserve=Integer.getInteger("trial.wardReserve",0);
             if(!rogue && Boolean.getBoolean("trial.endow") && !v.buffs.contains(BuffIndicator.HOLY_WEAPON)
                     && gap<=2) {
@@ -2212,7 +2278,7 @@ public final class VaultPublicRoute {
                     if(!failedActions.contains(v.pos+"/"+ward)) return ward;
                 }
             }
-            if(!rogue && !partnerInLine(v,v.pos,target) && !behindCover(v,v.pos,target)) {
+            if(!rogue && !holdOne && !partnerInLine(v,v.pos,target) && !behindCover(v,v.pos,target)) {
                 Input light=resource(v,"GUIDING_LIGHT",target);
                 if(light!=null) return light;
             }
@@ -2738,6 +2804,12 @@ public final class VaultPublicRoute {
                 preparedMeal=true;
                 for(var food:v.belongings) if(food.kind.equals("FOOD") && v.actions(food).contains("EAT"))
                     return pick("preparation-meal",new Input("EAT",0,food.id));
+            }
+            if(key && v.heroClass.equals("ROGUE") && v.ally>=0 && calm(v) && lastDoor>=0
+                    && v.terrain(lastDoor)==Terrain.LOCKED_DOOR && !new Meals(v).starving
+                    && heldForMeal<Integer.getInteger("trial.mealGrace",0)) {
+                heldForMeal++;
+                return pick("hold-door",new Input("WAIT",0,0));
             }
             int staging=Integer.getInteger("trial.rallyBudget",0);
             if(key && staging>0 && lastDoor>=0 && v.terrain(lastDoor)==Terrain.LOCKED_DOOR) {

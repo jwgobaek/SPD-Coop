@@ -71,6 +71,8 @@ def compile_trace(cp, out, source=None, exposure=False):
         if (this instanceof Hero) {
             StringBuilder effects = new StringBuilder();
             for(Buff b:buffs()) effects.append(b.getClass().getSimpleName()).append(',');
+            trace("AT_IMPACT", Dungeon.coop.hero(0).invisible, Dungeon.coop.hero(1).invisible,
+                    Actor.now(), Dungeon.coop.hero(0).pos, Dungeon.coop.hero(1).pos);
             trace("LOSS", Dungeon.coop.hero(0)==this ? 0 : 1, beforeHit, HP, shielded,
                 src==null ? "unknown" : src.getClass().getSimpleName(),traceId(src),pos,effects);
         }
