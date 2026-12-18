@@ -187,10 +187,14 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
 
     public static final class NativeScroll extends UnstableSpell {
         void cast(Hero h) {
+            cast(h,ScrollOfRecharging.class);
+        }
+
+        void cast(Hero h,Class<?> expected) {
             curItem=this;
             curUser=h;
             onCast(h);
-            assertEquals(ScrollOfRecharging.class,curItem.getClass());
+            assertEquals(expected,curItem.getClass());
         }
     }
 
@@ -243,6 +247,95 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
             assertNull(g.hero(1-seat).buff(ArtifactRecharge.class));
             System.out.printf("FIXTURE seat=%d pool=%d scroll=%d effect=Recharging validCurses=%d zap=%d effect=SpawnRegrowth%n",
                 seat,seen.size(),scroll,effects.size(),zap);
+        }
+    }
+
+    // Scan a fixed, independent seed range before each isolated experiment.
+    // The chosen cast goes through the native draw, without filtering any candidate.
+    private static long sample(java.util.function.Supplier<Class<?>> draw,Class<?> wanted) {
+        for (long seed=0;seed<4096;seed++) {
+            Random.pushGenerator(seed*1000003L);
+            try {
+                if (draw.get()==wanted) return seed*1000003L;
+            } finally { Random.popGenerator(); }
+        }
+        throw new AssertionError(wanted);
+    }
+
+    @Test public void wildEnergyImmediateEffectsAndCallerCharge() {
+        for (int seat=0;seat<2;seat++) for (Class<?> outcome:List.of(CursedWand.SelfOoze.class,
+                CursedWand.Alarm.class,CursedWand.MassInvuln.class)) try (var g=room()) {
+            Hero h=g.hero(seat), other=g.hero(1-seat);
+            var rat=CoopMageTest.encounter(g,seat);
+            var wild=new Recharge();
+            prepare(h,wild);
+            var bolt=new Ballistica(h.pos,rat.pos,Ballistica.PROJECTILE);
+            long seed=sample(()->{
+                if(h==Dungeon.hero) Random.Float(); // native WondrousResin gate, no resin equipped
+                return CursedWand.randomValidEffect(wild,h,bolt,false).getClass();
+            },outcome);
+            float before=h.cooldown();
+            Random.pushGenerator(seed);
+            try {
+                CursedWand.cursedZap(wild,h,bolt,()->wild.afterZap(h));
+            } finally { Random.popGenerator(); }
+            assertEquals(before+1,h.cooldown(),0.001);
+            assertEquals(1,wild.quantity());
+            assertNotNull(h.buff(ArtifactRecharge.class));
+            assertNotNull(h.buff(Recharging.class));
+            assertNull(other.buff(ArtifactRecharge.class));
+            assertNull(other.buff(Recharging.class));
+            if (outcome==CursedWand.SelfOoze.class) {
+                assertNotNull(h.buff(Ooze.class));
+                assertNotNull(other.buff(Ooze.class));
+                assertNull(rat.buff(Ooze.class));
+            } else if (outcome==CursedWand.Alarm.class) {
+                Bundle data=new Bundle();
+                rat.storeInBundle(data);
+                assertEquals(h.pos,data.getInt("target"));
+            } else {
+                for (var ch:List.of(h,other,rat)) {
+                    assertNotNull(ch.buff(Invulnerability.class));
+                    assertNotNull(ch.buff(Bless.class));
+                }
+            }
+            System.out.printf("ISOLATED wild seat=%d seed=%d effect=%s consumed=1 time=1%n",seat,seed,outcome.getSimpleName());
+        }
+    }
+
+    @Test public void unstableCombatAndActualReader() throws Exception {
+        var pool=(HashMap<Class<? extends Scroll>,Float>)table("scrollChances");
+        for(int seat=0;seat<2;seat++) for(Class<?> outcome:List.of(ScrollOfTerror.class,
+                ScrollOfRetribution.class,ScrollOfLullaby.class)) try(var g=room()) {
+            Hero h=g.hero(seat), other=g.hero(1-seat);
+            var rat=CoopMageTest.encounter(g,seat);
+            g.observe(seat);
+            h.fieldOfView=new boolean[Dungeon.level.length()];
+            Dungeon.level.updateDirectSight(h,h.fieldOfView);
+            h.checkVisibleMobs();
+            assertEquals(1,h.visibleEnemies());
+            var spell=new NativeScroll();
+            prepare(h,spell);
+            float before=h.cooldown();
+            long seed=sample(()->Random.chances(pool),outcome);
+            Random.pushGenerator(seed);
+            try { spell.cast(h,outcome); } finally { Random.popGenerator(); }
+            assertEquals(1,spell.quantity());
+            assertEquals(before+1,h.cooldown(),0.001);
+            if(outcome==ScrollOfTerror.class) {
+                assertEquals(h.id(),rat.buff(Terror.class).object);
+                assertNull(other.buff(Terror.class));
+            } else if(outcome==ScrollOfRetribution.class) {
+                assertTrue(rat.HP<rat.HT);
+                assertNotNull(rat.buff(Blindness.class));
+                assertNotNull(h.buff(Weakness.class));
+                assertNull(other.buff(Weakness.class));
+            } else {
+                assertNotNull(rat.buff(Drowsy.class));
+                assertNotNull(h.buff(Drowsy.class));
+                assertNull(other.buff(Drowsy.class));
+            }
+            System.out.printf("ISOLATED unstable seat=%d seed=%d effect=%s consumed=1 time=1%n",seat,seed,outcome.getSimpleName());
         }
     }
 }
