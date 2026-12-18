@@ -153,6 +153,19 @@ public abstract class Actor implements Bundlable {
 		}
 	}
 
+    /** Snapshot at the scroll's original iteration point, before any beckon or buff.
+     * Only registered co-op residents need repeatable allocation order. Never call
+     * id() from a comparator: unregistered actors must not consume an ID here. */
+    public static Mob[] scrollResidents() {
+        Mob[] residents = Dungeon.level.mobs.toArray(new Mob[0]);
+        if (Dungeon.coop != null) {
+            java.util.Arrays.sort(residents, java.util.Comparator
+                    .comparingInt((Mob mob) -> mob.pos)
+                    .thenComparingInt(mob -> ((Actor) mob).id));
+        }
+        return residents;
+    }
+
 	public int id() {
 		if (id > 0) {
 			return id;

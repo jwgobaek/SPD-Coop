@@ -23,6 +23,7 @@ package com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic;
 
 import com.shatteredpixel.shatteredpixeldungeon.Assets;
 import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+import com.shatteredpixel.shatteredpixeldungeon.actors.Actor;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
@@ -50,7 +51,7 @@ public class ScrollOfDread extends ExoticScroll {
 		if (Dungeon.coop == null) new Flare( 5, 32 ).color( 0xFF0000, true ).show( reader.sprite, 2f );
 		Sample.INSTANCE.play( Assets.Sounds.READ );
 
-		for (Mob mob : Dungeon.level.mobs.toArray( new Mob[0] )) {
+		for (Mob mob : Actor.scrollResidents()) {
 			if (mob.alignment != Char.Alignment.ALLY && (Dungeon.coop == null ? Dungeon.level.heroFOV[mob.pos] : Dungeon.coop.knowledge(reader).visible(mob.pos))) {
 				if (!mob.isImmune(Dread.class)){
 					Buff.affect( mob, Dread.class ).object = reader.id();
