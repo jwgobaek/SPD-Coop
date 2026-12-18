@@ -1322,6 +1322,52 @@ public final class VaultPublicRoute {
         private int dangerWindow, escapeSteps, retreatTicks;
         private boolean defended;
         private final Set<Integer> campsite=new HashSet<>();
+        private int screenMoves;
+        // Cover a short retreat when the other seat disappears in a mixed fight.
+        // The guide only knows its own chart and the last directly observed ally.
+        private Input fallBackTogether(PublicDungeon v, Input plan, boolean rogue, boolean hidden, int energy) {
+            String drill=System.getProperty("trial.escortWing","");
+            if(drill.isEmpty() || screenMoves>=Integer.getInteger("trial.escortLimit",7)
+                    || !v.monsters.values().stream().anyMatch(kind->kind.matches("DM100|Necromancer|Guard|Skeleton|NecroSkeleton")))
+                return null;
+            if(rogue && !hidden && v.ally>=0 && v.hp>12 && plan.action.equals("CLOAK")
+                    && drill.equals("front") && contacts(v,v.pos)<2) {
+                for(int q:around(v,v.pos)) {
+                    if(v.monsters.containsKey(q) && enemy(v,q) && !failedActions.contains(v.pos+"/ATTACK/"+q+"/0"))
+                        return new Input("ATTACK",q,0);
+                }
+                if(screenMoves<1) return new Input("WAIT",0,0);
+            }
+            if(rogue && !hidden || !rogue && v.ally>=0 || lastContact<0) return null;
+            if(!rogue && energy>0 && !drill.equals("pass") && !v.buffs.contains(BuffIndicator.BLINDNESS)) {
+                int chosen=-1,best=Integer.MIN_VALUE;
+                for(int cell:v.monsters.keySet()) {
+                    if(!v.visible(cell) || !enemy(v,cell) || partnerInLine(v,v.pos,cell) || behindCover(v,v.pos,cell)) continue;
+                    int value=(v.monsters.get(cell).matches("Necromancer|DM100")?50:0)-distance(v.pos,cell,v.width);
+                    if(value>best || value==best && cell<chosen) {chosen=cell;best=value;}
+                }
+                if(chosen>=0) {
+                    Input shot=resource(v,"GUIDING_LIGHT",chosen);
+                    if(shot!=null && !failedActions.contains(v.pos+"/"+shot)) return shot;
+                }
+            }
+            if(rogue && hidden && v.ally>=0 && !drill.equals("pass") && distance(v.ally,v.pos,v.width)>=2) {
+                for(int cell:around(v,v.pos))
+                    if(v.monsters.containsKey(cell) && enemy(v,cell) && distance(v.ally,cell,v.width)<=2 && !failedActions.contains(v.pos+"/ATTACK/"+cell+"/0"))
+                        return new Input("ATTACK",cell,0);
+            }
+            if(!rogue && contacts(v,v.pos)>0 && !drill.equals("pass")) {
+                int safest=escapeStep(v);
+                if(safest>=0 && campsite.contains(safest) && contacts(v,safest)==0
+                        && !v.source.rows.containsKey("cloud"+safest) && !dartHints.contains(safest)
+                        && !failedActions.contains(v.pos+"/MOVE/"+safest+"/0")) return new Input("MOVE",safest,0);
+            }
+            if(distance(v.pos,lastContact,v.width)>1 && (!rogue || !drill.equals("pass"))) {
+                int step=tetherStep(v,lastContact,lastFoot,false,true);
+                if(step>=0) return new Input("MOVE",step,0);
+            }
+            return null;
+        }
 
         // Each seat uses only its own visible meter. No partner-resource handshake.
         Input regroup(PublicDungeon v,Input proposal,int index) {
@@ -1330,7 +1376,7 @@ public final class VaultPublicRoute {
             if(restDepth!=v.depth) {
                 restDepth=v.depth;
                 lastContact=prevRest=-1;
-                dangerWindow=escapeSteps=retreatTicks=staleRest=restMoves=lastCharge=0;
+                dangerWindow=escapeSteps=retreatTicks=staleRest=restMoves=lastCharge=screenMoves=0;
                 leftCamp=defended=false;
                 campsite.clear();
             }
@@ -1341,6 +1387,10 @@ public final class VaultPublicRoute {
             prevRest=v.pos;
             boolean quiet=calm(v) && safeTile(v,v.pos) && !v.source.rows.containsKey("cloud"+v.pos);
             if(quiet) campsite.add(v.pos);
+            if(quiet && proposal.action.matches("MOVE|WAIT|SEARCH") && Boolean.getBoolean("trial.fieldRation")) {
+                Input food=fieldRation(v);
+                if(food!=null) return food;
+            }
             if(!proposal.action.matches("MOVE|WAIT|SEARCH|CLOAK|ATTACK|THROW|GUIDING_LIGHT|SHIELD_OF_LIGHT")
                     || knownExit>=0 || v.stair>=0 || !lastAllyAlive) return proposal;
             var tool=v.belongings.stream().filter(x->x.kind.equals(rogue?"CLOAK":"TOME")).findFirst().orElse(null);
@@ -1437,6 +1487,14 @@ public final class VaultPublicRoute {
                         }
                     }
                     escapeSteps++;
+                }
+            }
+            if(!quiet && !reason.equals("guard") && !v.buffs.contains(BuffIndicator.BLINDNESS)) {
+                Input cover=fallBackTogether(v,selected,rogue,hidden,energy);
+                if(cover!=null) {
+                    screenMoves++;
+                    selected=cover;
+                    reason="wing";
                 }
             }
             System.out.printf("REGROUP n=%d d=%d seat=%s hp=%d pos=%d ally=%d charge=%d goal=%d hungry=%s starving=%s quiet=%s reason=%s before=%s after=%s%n",
@@ -2252,6 +2310,39 @@ public final class VaultPublicRoute {
         // damage from the designated foe. Holy Ward is a different spell.
         private int guardsCast, retreats, heldForMeal, deferredVeil, sharedFront;
         private int lastReserveTarget=-1;
+        private int coveredShifts, braced, shieldSteps;
+        // An empty tome and a jump can leave the cleric backtracking in a
+        // narrow gap. Let the visible partner clear the route once, or choose
+        // a lateral step that keeps cover. Never wait if a legal attack exists.
+        private Input releaseLane(PublicDungeon v,int target,int gap,int avoid) {
+            String policy=System.getProperty("trial.releaseLane","");
+            if(policy.isEmpty() || gap<=1 || v.hp+v.shield>Integer.getInteger("trial.releaseAt",8)
+                    || shifts<=coveredShifts || braced>=2 || v.source.rows.containsKey("cloud"+v.pos)
+                    || v.source.rows.containsKey("aim"+v.pos)) return null;
+            int ally=v.ally>=0?v.ally:avoid;
+            if(ally<0 || distance(ally,v.pos,v.width)>2 || distance(ally,target,v.width)>gap) return null;
+            int best=-1,cost=Integer.MAX_VALUE;
+            for(int step:around(v,v.pos)) {
+                if(!openStep(v,step) || !safeTile(v,step) || step==avoid || dartHints.contains(step)
+                        || v.source.rows.containsKey("cloud"+step)
+                        || failedActions.contains(v.pos+"/MOVE/"+step+"/0")) continue;
+                int d=distance(step,target,v.width);
+                if(d>gap || d==gap && !behindCover(v,target,step) && !partnerInLine(v,target,step)) continue;
+                int score=d*6+(partnerInLine(v,target,step)?0:3)+(step==lastFoot?2:0);
+                if(score<cost){best=step;cost=score;}
+            }
+            if(best>=0 && !policy.equals("hold")) {
+                coveredShifts=shifts;
+                return new Input("MOVE",best,0);
+            }
+            if(v.ally>=0 && (policy.equals("hold") || policy.equals("yield"))
+                    && (gap>2 || partnerInLine(v,target,v.pos))) {
+                coveredShifts=shifts;
+                braced++;
+                return new Input("WAIT",0,0);
+            }
+            return null;
+        }
         private Input breakLine(PublicDungeon v,int enemy) {
             int threshold=Integer.getInteger("trial.emergencyHp",0);
             if(v.hp+v.shield>threshold || retreats>=3 || resource(v,"DRINK",0)!=null) return null;
@@ -2319,6 +2410,31 @@ public final class VaultPublicRoute {
                     ? lastDuelAlly:-1;
             boolean threatened=v.hp+v.shield<=Integer.getInteger("trial.reserveHP",12);
             boolean peerNear=v.ally>=0 && distance(v.ally,target,v.width)<=2;
+            // After a jump, try to interpose the rogue on the *observed* line
+            // while approaching. This does not predict which hero will be attacked.
+            int stepBudget=Integer.getInteger("trial.interpose",0);
+            if(rogue && !hidden && v.ally>=0 && shifts>0 && shieldSteps<stepBudget
+                    && v.hp+v.shield>Integer.getInteger("trial.interposeHP",9)
+                    && !behindCover(v,target,v.ally)) {
+                if(gap==1 && (inRay(v,target,v.ally,v.pos)
+                        || distance(v.ally,target,v.width)==1)) {
+                    shieldSteps++;
+                    return new Input("ATTACK",target,0);
+                }
+                if(gap>1 && distance(v.ally,target,v.width)>1) {
+                    for(int step:around(v,v.pos)) {
+                        if(!v.visible(step) || !safeTile(v,step) || !openStep(v,step)
+                                || step==v.ally || step==lastFoot || dartHints.contains(step)
+                                || v.source.rows.containsKey("cloud"+step)
+                                || v.source.rows.containsKey("trap"+step)
+                                || failedActions.contains(v.pos+"/MOVE/"+step+"/0")) continue;
+                        if(distance(step,target,v.width)<gap && inRay(v,target,v.ally,step)) {
+                            shieldSteps++;
+                            return new Input("MOVE",step,0);
+                        }
+                    }
+                }
+            }
             if(!rogue) {
                 // Avoid running straight back into the same adjacent volley.
                 // A visible partner or a wall may offer a one-step screen.
@@ -2456,6 +2572,10 @@ public final class VaultPublicRoute {
             if(!partnerInLine(v,v.pos,target) && !behindCover(v,v.pos,target)) {
                 Input missile=resource(v,"THROW",target);
                 if(missile!=null) return missile;
+            }
+            if(!rogue && resource(v,"GUIDING_LIGHT",target)==null && resource(v,"THROW",target)==null) {
+                Input lateral=releaseLane(v,target,gap,avoid);
+                if(lateral!=null) return lateral;
             }
             // Prefer a protected approach, then unoccupied adjacent squares.
             // Recompute on every public position change, with a bounded detour.
@@ -2663,6 +2783,40 @@ public final class VaultPublicRoute {
             return plan;
         }
 
+        // While starving, value a visible meal or dew over a speculative chest.
+        // Budget only the detour, and stop following a dropped item when it leaves sight.
+        private int rationDepth=-1, foraging;
+        private Input fieldRation(PublicDungeon v) {
+            if(rationDepth!=v.depth) {
+                rationDepth=v.depth;
+                foraging=0;
+            }
+            boolean starving=v.buffs.contains(BuffIndicator.STARVATION);
+            if(starving || v.buffs.contains(BuffIndicator.HUNGER)) {
+                for(var item:v.belongings) if(v.actions(item).contains("EAT")
+                        && !failedActions.contains(v.pos+"/EAT/0/"+item.id))
+                    return new Input("EAT",0,item.id);
+            }
+            if(foraging>=Integer.getInteger("trial.foraging",12)) return null;
+            for(int at:new TreeSet<>(v.floor.keySet())) {
+                var item=v.floor.get(at);
+                if(!v.visible(at) || v.chest(at) || rejectedItems.contains(item.id)
+                        || v.source.rows.containsKey("quote"+at) || v.source.rows.containsKey("cloud"+at)
+                        || dartHints.contains(at) || distance(at,v.pos,v.width)>4
+                        || failedActions.contains(v.pos+"/PICK_UP/"+at+"/"+item.id)) continue;
+                boolean dew=v.hp<v.maxHp && item.sprite==ItemSpriteSheet.DEWDROP;
+                if(!dew && !item.kind.equals("FOOD") && !item.kind.equals("HEALING")) continue;
+                if(at==v.pos) return new Input("PICK_UP",at,item.id);
+                int p=advance(v,at);
+                if(p>=0 && p!=v.ally && safeTile(v,p) && !dartHints.contains(p)
+                        && !v.source.rows.containsKey("cloud"+p) && !failedActions.contains(v.pos+"/MOVE/"+p+"/0")) {
+                    foraging++;
+                    return new Input("MOVE",p,0);
+                }
+            }
+            return null;
+        }
+
         private int searches;
         private Input salvage(PublicDungeon v,Input plan) {
             if(!Boolean.getBoolean("trial.salvage") || searches>=30 || !calm(v)
@@ -2746,7 +2900,11 @@ public final class VaultPublicRoute {
         // Ballistica's major-axis step and tie rule, evaluated on the seat's
         // public cells only. A positive result vetoes a shot, never approves one.
         private boolean partnerInLine(PublicDungeon v,int from,int goal) {
-            if(v.ally<0 || !v.visible(v.ally) || from==goal) return false;
+            return v.ally>=0 && v.visible(v.ally) && inRay(v,from,goal,v.ally);
+        }
+
+        private boolean inRay(PublicDungeon v,int from,int goal,int probe) {
+            if(from==goal) return false;
             int x=goal%v.width-from%v.width,y=goal/v.width-from/v.width;
             int dx=Math.abs(x),dy=Math.abs(y),major=Math.max(dx,dy);
             int primary=dx>dy ? Integer.signum(x) : Integer.signum(y)*v.width;
@@ -2759,7 +2917,7 @@ public final class VaultPublicRoute {
                     err-=major;
                     cell+=secondary;
                 }
-                if(cell==v.ally) return true;
+                if(cell==probe) return true;
             }
             return false;
         }
@@ -3177,8 +3335,10 @@ public final class VaultPublicRoute {
             if(!detour && !charting && v.ally>=0 && leader && distance(v.pos,v.ally,v.width)>pace && calmWaits<2)
                 return pick("formation",new Input("WAIT",0,0));
             int target=v.ally>=0?v.ally:missingTurns<6?lastAlly:-1;
+            boolean pressed=Boolean.getBoolean("trial.expedite")
+                    && (v.buffs.contains(BuffIndicator.STARVATION) || unchangedMap>=5);
             boolean tight=Boolean.getBoolean("trial.closePair") && !charting;
-            if(tight && target>=0 && distance(v.pos,target,v.width)>pace+1 && escortSteps<4) {
+            if(tight && (!pressed || !leader) && target>=0 && distance(v.pos,target,v.width)>pace+1 && escortSteps<4) {
                 int step=tetherStep(v,target,lastFoot,false,false);
                 if(step>=0 && !failedActions.contains(v.pos+"/MOVE/"+step+"/0")) {
                     escortSteps++;
@@ -3264,6 +3424,11 @@ public final class VaultPublicRoute {
                 if (charting) {
                     merit-=contacts(v,p)*16;
                     for(int adj:around(v,p)) if(adj>=0 && adj<size && downstairs(v.terrain(adj))) merit=10000-cost[p];
+                }
+                if(pressed && !charting && (leader || target<0)) {
+                    // Count only the observer’s unexplored edges and recent traversals.
+                    merit+=10*unknown-2*cost[p]-Math.min(10,visits.getOrDefault(first[p],0))*8;
+                    if(first[p]==lastFoot && unchangedMap>3) merit-=40;
                 }
                 if(stalls>1 && first[p]==lastFoot) merit-=160;
                 if(merit>high){high=merit;best=first[p];}

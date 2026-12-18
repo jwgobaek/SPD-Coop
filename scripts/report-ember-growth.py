@@ -43,7 +43,7 @@ def report(root, dest, groups):
         for hero in states(file):
             summary.append([file.name,info['depth'],info['turn'],*hero,info['sha256'],info['canonical']])
     write('recharge', 'save depth turn hero level xp needed str hp ht attack defense artifact rank charges partialCharge buffClock hunger hungerFraction gold raw normal',summary)
-    known, controls, pure = {}, {}, set()
+    known, controls, pure, profiles = {}, {}, set(), {}
     for group in groups:
         for args in sorted((root/group).glob('*/args.log')):
             folder = args.parent
@@ -71,6 +71,8 @@ def report(root, dest, groups):
                 version += row[7] in ('APPLIED','PARTY_DEFEATED')
                 turn = int(row[3])
             public = (folder/'public.log').read_text().splitlines()
+            profile = next((l.split('=',1)[1] for l in public if l.startswith('PROFILE intro=')), 'unknown')
+            condition = profiles.setdefault((source,sig,profile),name)
             for i,(old,new) in enumerate(zip(states(root/parent),states(folder/'end.bundle'))):
                 own = Counter(r[4] for r in rows if int(r[0])==i and r[7] in ('APPLIED','PARTY_DEFEATED'))
                 trace = [dict(t.split('=',1) for t in line.split()[1:]) for line in public if line.startswith('REGROUP ')]
@@ -85,9 +87,9 @@ def report(root, dest, groups):
                 records.append([name,parent,sig,same,control,delta,i,len(rows),sum(own.values()),
                                 own['WAIT'],own['MOVE'],own['ATTACK'],own['CLOAK'],own['GUIDING_LIGHT'],
                                 own['SHIELD_OF_LIGHT'],own['EAT'],xp,old[1],new[1],new[4],old[5],new[5],
-                                old[11],new[11],old[12],new[12],old[14],new[14],meta['depth'],final['depth']])
-    print('runs',len(records)//2,'unique parent+ledger',len(known),'ledger only',len(pure))
-    write('progress', 'run parent ledger unique control firstDelta seat requests ownApplied wait move attack cloak ray shield meals xp level0 level1 str hp0 hp1 initialCharge endCharge initialPartial endPartial hunger0 hunger1 depth0 depth1',records)
+                                old[11],new[11],old[12],new[12],old[14],new[14],meta['depth'],final['depth'],profile,condition])
+    print('runs',len(records)//2,'unique parent+ledger',len(known),'ledger only',len(pure),'profile and parent and ledger',len(profiles))
+    write('progress', 'run parent ledger unique control firstDelta seat requests ownApplied wait move attack cloak ray shield meals xp level0 level1 str hp0 hp1 initialCharge endCharge initialPartial endPartial hunger0 hunger1 depth0 depth1 intro sameProfileRoute',records)
     write('charge-decisions','run index seat hp visibleAlly hungry starving charges goal reason before after',changes)
 
 

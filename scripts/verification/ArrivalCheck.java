@@ -28,6 +28,8 @@ public final class ArrivalCheck {
         ImpVaultTest backend=new ImpVaultTest();
         backend.temporary.create();
         backend.startBackend();
+        if (Boolean.getBoolean("trial.completedIntro"))
+            com.shatteredpixel.shatteredpixeldungeon.SPDSettings.intro(false);
         UUID id=UUID.randomUUID();
         try (var in=Files.newInputStream(Path.of(args[1]));
              CoopSession game=CoopSession.restore(Bundle.read(in))) {

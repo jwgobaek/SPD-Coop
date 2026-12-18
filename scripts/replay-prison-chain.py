@@ -32,10 +32,13 @@ def main(args):
     work.mkdir(parents=True)
     cp = os.pathsep.join(str(Path(s).resolve()) for s in args.classpath.split(os.pathsep))
     classes = work / 'classes'
+
     files = ('ComboSlots', 'VaultPublicRoute', 'ExperienceProgress', 'RepeatCampaign', 'ArrivalCheck')
     subprocess.run(['javac', '--release', '11', '-cp', cp, '-d', classes,
                     *(HERE/'verification'/(name+'.java') for name in files)], check=True)
     java = ['java', '-Xmx448m', '-cp', str(classes) + os.pathsep + cp]
+    if args.completed_intro:
+        java.insert(1, "-Dtrial.completedIntro=true")
     cwd = ROOT / 'core/src/main/assets'
     with member(root, args.lineage).open() as stream:
         chain = list(csv.DictReader(stream, delimiter='\t'))
@@ -87,4 +90,6 @@ if __name__ == '__main__':
     p.add_argument('out', type=Path, help='New directory for this run')
     p.add_argument('--lineage', default='lineage.tsv', help='Relative path of the selected branch table')
     p.add_argument('--reader', help='Replay immutable writer records with this game build and enforce the same hashes')
+    p.add_argument("--completed-intro", action="store_true",
+                   help="Only for paths explicitly recorded with the intro already completed")
     main(p.parse_args())
