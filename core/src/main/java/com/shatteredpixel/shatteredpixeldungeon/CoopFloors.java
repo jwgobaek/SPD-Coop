@@ -482,6 +482,14 @@ public final class CoopFloors {
         if (next.respawner()==null) next.addRespawner(); else Actor.add(next.respawner());
         for(Char ch:Actor.chars()) game.attachSprite(ch);
         game.restoreBeeHomes();
+        if (parked==null) {
+            // Generated loot carried by a resident (notably a disguised
+            // mimic) never passed through Heap.drop. Register in the same
+            // path order as a checkpoint, before later drops can claim IDs.
+            // A restored floor already has its original physical ledger.
+            for (Item item:CoopSession.floorItems(next,game.wandIdentities,game.sealIdentities).values())
+                game.ownership.identity(item);
+        }
         if (parked!=null && game.fuseFormat) CoopFuses.register(game,parked.getBundle("level"),parked.getBundle("items"));
         if (!sameFloor) dormant.put(from,leaving);
         cancel();

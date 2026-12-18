@@ -53,7 +53,13 @@ public class ScrollOfTerror extends Scroll {
 		
 		int count = 0;
 		Mob affected = null;
-		for (Mob mob : Dungeon.level.mobs.toArray( new Mob[0] )) {
+		// Each resident occupies a distinct cell. Buff attachment allocates an
+		// Actor ID, so use the same cell order as cooperative Actor.init().
+		Mob[] residents = Dungeon.level.mobs.toArray( new Mob[0] );
+		if (Dungeon.coop != null) {
+			java.util.Arrays.sort(residents, java.util.Comparator.comparingInt(m -> m.pos));
+		}
+		for (Mob mob : residents) {
 			if (mob.alignment != Char.Alignment.ALLY && (Dungeon.coop == null ? Dungeon.level.heroFOV[mob.pos] : Dungeon.coop.knowledge(reader).visible(mob.pos))) {
 				Buff.affect( mob, Terror.class, Terror.DURATION ).object = reader.id();
 
