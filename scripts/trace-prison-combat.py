@@ -87,6 +87,26 @@ def compile_trace(cp, out, source=None, exposure=False):
     hook('Swarm', 'HP -= clone.HP;', after='trace("SPLIT",traceId(this),traceId(clone),pos,clone.pos,HP,clone.HP,SPLIT_DELAY);')
     hook('ExperienceProgress', 'if (++seq[seat]!=Long.parseLong(f[1]) || current.source.version!=Long.parseLong(f[2])',
          """com.shatteredpixel.shatteredpixeldungeon.actors.Actor.trace("INPUT",count,seat,f[3],f[4],f[5],current.pos,current.hp,current.ally,current.monsters,"width="+current.width);""")
+    # Test JVM only. Capture the original calculation before armor and barrier,
+    # including tracker identity. Neither accessor rolls damage or creates IDs.
+    hook('Char', 'damage -= Random.NormalIntRange(min, 2*min);',
+         'int beforeLight=damage;', """
+        trace("LIGHT",Dungeon.coop.hero(0)==this?0:1,traceId(enemy),shield.object,
+                shield.cooldown(),min-1,beforeLight,Math.max(damage,0));""")
+    hook('Char', 'int effectiveDamage = enemy.defenseProc( this, Math.round(dmg) );', after="""
+        if (this instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Tengu && enemy instanceof Hero) {
+            var guard=enemy.buff(ShieldOfLight.ShieldOfLightTracker.class);
+            trace("MITIGATION", Dungeon.coop.hero(0)==enemy?0:1,traceId(this),Math.round(dmg),
+                    effectiveDamage,dr,guard==null?-1:guard.object,guard==null?0:guard.cooldown());
+        }""")
+    hook('Char','Hero priest = light.caster();',after="""
+        trace("MARK",traceId(enemy),traceId(this),traceId(priest),
+                this instanceof Hero ? ((Hero)this).pointsInTalent(Talent.SEARING_LIGHT):0);""")
+    hook('Mob','boolean enemyInFOV = enemy != null && enemy.isAlive() && fieldOfView[enemy.pos] && enemy.invisible <= 0;',
+         """if (Dungeon.coop!=null && Dungeon.depth>=6 && Dungeon.depth<=10)
+            trace("FOCUS",traceId(this),getClass().getSimpleName(),pos,
+                enemy==null?-1:enemy==Dungeon.coop.hero(0)?0:enemy==Dungeon.coop.hero(1)?1:2,
+                Dungeon.coop.hero(0).invisible,Dungeon.coop.hero(1).invisible,Actor.now());""")
     files = []
     for name, text in sources.items():
         target = out / name

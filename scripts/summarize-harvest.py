@@ -15,7 +15,7 @@ write = helpers['write']
 damage = runpy.run_path(str(here/'summarize-tengu-damage.py'))['attempts']
 
 
-def scan(campaign, out, groups):
+def scan(campaign, out, groups, revision=68):
     out.mkdir(parents=True, exist_ok=True)
     ledgers, bosses, offers, market, gear, impacts, windows = [], [], [], [], [], [], []
     seen = set()
@@ -46,7 +46,7 @@ def scan(campaign, out, groups):
             current = []
             report['windows'](run.parent, name, current)
             offers.extend(current)
-            if parent not in ('blade-gate','blade-ten','rise-gate','rise-ten','lock-1'):
+            if not (revision==69 and parent.endswith('-gate')) and parent not in ('blade-gate','blade-ten','rise-gate','rise-ten','lock-1'):
                 ledgers.append(route+suffix)
                 continue
             bosses.append(boss+suffix)
@@ -59,14 +59,14 @@ def scan(campaign, out, groups):
                 seen.add((parent,boss[1]))
     prefix = 'run inputSHA requests confirmed firstDelta firstZero seat acting source depth HP0 HP1 turn normal actions0 actions1 maxWait0 maxWait1 '
     tail = ' comparison parent guideRecordSHA'
-    write(out/'campaign-policies68.tsv',prefix+'xp0 xp1 kills killInputs actions incoming'+tail,ledgers)
-    write(out/'tengu68.tsv',prefix+'encounter minBoth lastBeforeKO minAfter actions incoming damageBySource turnsWithBossDamage reached175 reached150 reached125 reached100 publicBoth publicAfter'+tail,bosses)
-    write(out/'market68.tsv','run hero pos offerCell sprite id price quantity eligible publicLabel gold',market)
-    write(out/'equipment68.tsv','run parent request seat sequence version turn verb cell argument receipt',gear)
-    write(out/'boss-windows68.tsv','run parent ledger windows adjacent clearLineResource moveOrWaitWhenOffered appliedAttack appliedLight appliedMove appliedWait minBoth minAfter firstLoss',windows)
-    write(out/'opportunities68.tsv','run index seat kind hero pos target hp dist peer near line light missile cloak heal before action result adjacent potentialShot movedOrWaited',offers)
-    write(out/'tengu-damage68.tsv','run input turn acting verb cell victim tick from to range skill defense before hit roll dr effective shield hpLost after sinceLastDecision effects',impacts)
-    write(out/'growth68.tsv','file depth turn hero level xp next hp maxHp str weapon armor artifact charges talents inventory gold canonical',
+    write(out/f'campaign-policies{revision}.tsv',prefix+'xp0 xp1 kills killInputs actions incoming'+tail,ledgers)
+    write(out/f'tengu{revision}.tsv',prefix+'encounter minBoth lastBeforeKO minAfter actions incoming damageBySource turnsWithBossDamage reached175 reached150 reached125 reached100 publicBoth publicAfter'+tail,bosses)
+    write(out/f'market{revision}.tsv','run hero pos offerCell sprite id price quantity eligible publicLabel gold',market)
+    write(out/f'equipment{revision}.tsv','run parent request seat sequence version turn verb cell argument receipt',gear)
+    write(out/f'boss-windows{revision}.tsv','run parent ledger windows adjacent clearLineResource moveOrWaitWhenOffered appliedAttack appliedLight appliedMove appliedWait minBoth minAfter firstLoss',windows)
+    write(out/f'opportunities{revision}.tsv','run index seat kind hero pos target hp dist peer near line light missile cloak heal before action result adjacent potentialShot movedOrWaited',offers)
+    write(out/f'tengu-damage{revision}.tsv','run input turn acting verb cell victim tick from to range skill defense before hit roll dr effective shield hpLost after sinceLastDecision effects',impacts)
+    write(out/f'growth{revision}.tsv','file depth turn hero level xp next hp maxHp str weapon armor artifact charges talents inventory gold canonical',
           helpers['states'](sorted(campaign.glob('*.bundle'))))
     for rows in (ledgers,bosses):
         unique = {(r[-2],r[1]):r for r in rows}
@@ -80,8 +80,9 @@ def scan(campaign, out, groups):
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--revision',type=int,choices=(68,69),default=68)
     cli.add_argument('campaign', type=Path)
     cli.add_argument('out', type=Path)
     cli.add_argument('groups', nargs='+', help='Control group first for each parent')
     opts = cli.parse_args()
-    scan(opts.campaign, opts.out, opts.groups)
+    scan(opts.campaign, opts.out, opts.groups,opts.revision)
