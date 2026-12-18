@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.ToxicImbue;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -37,7 +39,7 @@ public class ElixirOfToxicEssence extends Elixir {
 	@Override
 	public void apply(Hero hero) {
 		Buff.affect(hero, ToxicImbue.class).set(ToxicImbue.DURATION);
-		hero.sprite.emitter().burst(PoisonParticle.SPLASH, 10);
+		if (Dungeon.coop == null) hero.sprite.emitter().burst(PoisonParticle.SPLASH, 10);
 	}
 	
 	public static class Recipe extends com.shatteredpixel.shatteredpixeldungeon.items.Recipe.SimpleRecipe {

@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.FlavourBuff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -44,7 +46,7 @@ public class ElixirOfFeatherFall extends Elixir {
 	public void apply(Hero hero) {
 		Buff.append(hero, FeatherBuff.class, FeatherBuff.DURATION);
 
-		hero.sprite.emitter().burst(Speck.factory(Speck.JET), 20);
+		if (Dungeon.coop == null) hero.sprite.emitter().burst(Speck.factory(Speck.JET), 20);
 		GLog.p(Messages.get(this, "light"));
 	}
 

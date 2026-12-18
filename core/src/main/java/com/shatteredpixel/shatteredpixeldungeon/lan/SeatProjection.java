@@ -371,7 +371,7 @@ final class SeatProjection {
                 Heap heap = level.heaps.get(cell);
                 if (heap != null && heap.hidden) continue;
                 if (heap != null && heap.type == Heap.Type.HEAP && heap.peek()!=null) {
-                    putItem(rows,visibleItems,heap.peek(),"F"+cell);
+                    putItem(game,rows,visibleItems,heap.peek(),"F"+cell);
                 } else if (heap!=null && heap.type==Heap.Type.FOR_SALE && heap.peek()!=null) {
                     Item stock=heap.peek();
                     rows.put("sale"+cell,Integer.toString(stock.image()));
@@ -546,7 +546,7 @@ final class SeatProjection {
             int selection=0;
             for (Item item : hero.belongings) {
                 selection++;
-                putItem(rows,visibleItems,item,slot(hero.belongings,item));
+                putItem(game,rows,visibleItems,item,slot(hero.belongings,item));
                 com.shatteredpixel.shatteredpixeldungeon.CoopRuneStones.project(rows, hero, item, ids.get(item), selection, guessing, detecting);
                 if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows
                         && item.actions(hero).contains(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.CloakOfShadows.AC_STEALTH))
@@ -854,7 +854,7 @@ final class SeatProjection {
         return id;
     }
 
-    private void putItem(Map<String,String> rows, Map<Long,Item> visible, Item item,String slot) {
+    private void putItem(CoopSession game, Map<String,String> rows, Map<Long,Item> visible, Item item,String slot) {
         long id=handle(visible,item);
         String kind = item instanceof com.shatteredpixel.shatteredpixeldungeon.items.Honeypot ? "HONEYPOT"
                 : item instanceof com.shatteredpixel.shatteredpixeldungeon.items.Honeypot.ShatteredPot ? "SHELL"
@@ -866,7 +866,7 @@ final class SeatProjection {
             if (!slot.startsWith("F")) rows.put("seedtype"+id,item.getClass().getEnclosingClass().getSimpleName().toLowerCase(Locale.ROOT));
         }
         if (com.shatteredpixel.shatteredpixeldungeon.CoopConsumables.thrownStone(item)) kind="THROW_STONE";
-        if (com.shatteredpixel.shatteredpixeldungeon.CoopConsumables.drinkable(item) && kind.equals("OTHER")) kind="POTION";
+        if (com.shatteredpixel.shatteredpixeldungeon.CoopConsumables.drinkable(game,item) && kind.equals("OTHER")) kind="POTION";
         if (!slot.startsWith("F") && com.shatteredpixel.shatteredpixeldungeon.CoopConsumables.throwablePotion(item))
             rows.put("potionthrow"+id, "1");
         if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfDeepSleep) kind="SLEEP_STONE";

@@ -1144,6 +1144,11 @@ public final class CoopSession implements AutoCloseable {
 
     /** Foods with an authoritative eating path. */
     public static boolean basicFood(Item item) {
+        if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.food.Blandfruit) {
+            // Cooked sunfruit only. Raw fruit cannot be eaten and other infusions may shatter.
+            Potion filling=((com.shatteredpixel.shatteredpixeldungeon.items.food.Blandfruit)item).potionAttrib;
+            return filling!=null && filling.getClass()==PotionOfHealing.class;
+        }
         if (!(item instanceof Food)) return false;
         Class<?> type=item.getClass();
         return type==Food.class || type==SmallRation.class || type==SupplyRation.class
@@ -1350,7 +1355,9 @@ public final class CoopSession implements AutoCloseable {
     }
 
     static boolean supportedWornGlyph(Armor.Glyph glyph) {
-        return glyph==null || glyph instanceof com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Swiftness
+        return glyph==null || glyph instanceof com.shatteredpixel.shatteredpixeldungeon.items.armor.curses.Bulk
+                || glyph instanceof com.shatteredpixel.shatteredpixeldungeon.items.armor.curses.Metabolism
+                || glyph instanceof com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Swiftness
                 || glyph instanceof Brimstone || glyph instanceof com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Flow;
     }
 
@@ -2323,7 +2330,7 @@ public final class CoopSession implements AutoCloseable {
                     if (!readEquipmentScroll(hero,action,item,cell)) return false;
                     break;
                 case DRINK:
-                    if (!CoopConsumables.drinkable(item) || ownership.owner(item) != player
+                    if (!CoopConsumables.drinkable(this,item) || ownership.owner(item) != player
                             || !hero.belongings.backpack.contains(item)) return false;
                     item.execute(hero, Potion.AC_DRINK);
                     break;

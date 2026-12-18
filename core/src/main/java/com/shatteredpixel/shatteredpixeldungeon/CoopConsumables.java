@@ -14,6 +14,12 @@ import com.shatteredpixel.shatteredpixeldungeon.items.stones.*;
 public final class CoopConsumables {
     private CoopConsumables() {}
 
+    /** Environmental imbues can reach a partner. Keep these in the elemental laboratory. */
+    public static boolean drinkable(CoopSession room, Item item) {
+        return drinkable(item) || room.elementalTrial() && item instanceof Elixir && ((Elixir)item).isKnown()
+                && (item.getClass()==ElixirOfDragonsBlood.class || item.getClass()==ElixirOfToxicEssence.class);
+    }
+
     public static boolean drinkable(Item item) {
         if (!(item instanceof Potion)) return false;
         // Identified, self-applied elixirs only. Their shatter effects are separate.
@@ -21,12 +27,14 @@ public final class CoopConsumables {
             Class<?> type=item.getClass();
             return ((Elixir)item).isKnown() && (type==ElixirOfArcaneArmor.class
                     || type==ElixirOfAquaticRejuvenation.class || type==ElixirOfMight.class
-                    || type==ElixirOfHoneyedHealing.class);
+                    || type==ElixirOfHoneyedHealing.class || type==ElixirOfIcyTouch.class
+                    || type==ElixirOfFeatherFall.class);
         }
         if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.ExoticPotion)
             return ((Potion)item).isKnown() && (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfShielding
                     || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfStamina
-                    || item.getClass()==PotionOfEarthenArmor.class);
+                    || item.getClass()==PotionOfEarthenArmor.class
+                    || item.getClass()==com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfCleansing.class);
         if (!((Potion)item).isKnown()) {
             // Use only party identification knowledge to decide an unknown regular bottle's menu.
             java.util.Set<Class<? extends Potion>> unknown = Potion.getUnknown();

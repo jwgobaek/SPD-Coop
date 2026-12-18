@@ -21,6 +21,8 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
+
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff;
 import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.FrostImbue;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
@@ -37,7 +39,7 @@ public class ElixirOfIcyTouch extends Elixir {
 	@Override
 	public void apply(Hero hero) {
 		Buff.prolong(hero, FrostImbue.class, FrostImbue.DURATION);
-		hero.sprite.emitter().burst(SnowParticle.FACTORY, 5);
+		if (Dungeon.coop == null) hero.sprite.emitter().burst(SnowParticle.FACTORY, 5);
 	}
 	
 	public static class Recipe extends com.shatteredpixel.shatteredpixeldungeon.items.Recipe.SimpleRecipe {
