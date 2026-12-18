@@ -317,6 +317,11 @@ public abstract class Actor implements Bundlable {
 		}
 	}
 
+	/** True only during this actor's scheduled turn, not a direct effect call. */
+	protected final boolean scheduledTurn() {
+		return current == this;
+	}
+
 	public static boolean processing(){
 		return current != null;
 	}

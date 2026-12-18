@@ -36,12 +36,16 @@ import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
 
 public class Freezing extends Blob {
 	
+    // Only rate-limit diagnostics. The duration itself stays in Blob.cur and
+    // therefore survives saves and floor transitions without extra metadata.
+    private final java.util.BitSet deferred = new java.util.BitSet();
+
     @Override
     public boolean act() {
         // Blob.act spends time and resets volume before calling evolve.
         // Reject an unsupported tick before either of those mutations, even
         // on the first tick after loading, when area is still empty.
-        if (Dungeon.coop!=null && volume>0) {
+        if (Dungeon.coop!=null && !scheduledTurn() && volume>0) {
             Fire fire=(Fire)Dungeon.level.blobs.get(Fire.class);
             for (int cell=0;cell<cur.length;cell++) {
                 if (cur[cell]>0 && !(fire!=null && fire.volume>0 && fire.cur[cell]>0))
@@ -69,6 +73,19 @@ public class Freezing extends Blob {
 						continue;
 					}
 					
+                    // A heap can arrive *after* the cast. On an actual scheduled
+                    // tick quarantine just this cell before chilling anyone or
+                    // mutating its heap. Other cells and the clock still advance.
+                    if (Dungeon.coop != null && scheduledTurn() && blocked(cell)) {
+                        if (!deferred.get(cell))
+                            System.err.println("Co-op delayed freeze deferred: unsupported heap at depth "
+                                    + Dungeon.depth + " cell " + cell);
+                        deferred.set(cell);
+                        off[cell] = cur[cell];
+                        volume += off[cell];
+                        continue;
+                    }
+                    deferred.clear(cell);
 					Freezing.freeze(cell);
 					
 					off[cell] = cur[cell] - 1;
@@ -80,9 +97,13 @@ public class Freezing extends Blob {
 		}
 	}
 	
-    private static void checkHeap(int cell) {
+    private static boolean blocked(int cell) {
         Heap heap=Dungeon.level.heaps.get(cell);
-        if (heap!=null && !heap.supportsFreezing())
+        return heap!=null && !heap.supportsFreezing();
+    }
+
+    private static void checkHeap(int cell) {
+        if (blocked(cell))
             throw new IllegalStateException("Unsupported frozen heap");
     }
 
