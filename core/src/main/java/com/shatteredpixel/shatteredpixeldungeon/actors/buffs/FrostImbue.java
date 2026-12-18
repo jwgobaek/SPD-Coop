@@ -21,6 +21,7 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.actors.buffs;
 
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.effects.particles.SnowParticle;
 import com.shatteredpixel.shatteredpixeldungeon.ui.BuffIndicator;
@@ -37,7 +38,7 @@ public class FrostImbue extends FlavourBuff {
 	
 	public void proc(Char enemy){
 		Buff.affect(enemy, Chill.class, 3f);
-		enemy.sprite.emitter().burst( SnowParticle.FACTORY, 3 );
+		if (Dungeon.coop == null) enemy.sprite.emitter().burst( SnowParticle.FACTORY, 3 );
 	}
 	
 	@Override
