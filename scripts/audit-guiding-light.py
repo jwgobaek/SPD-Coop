@@ -19,6 +19,7 @@ HOOK='''
                     if(!screen.offered || target!=Integer.getInteger("probe.target")) throw new AssertionError();
                     var shot=adjacent ? new VaultPublicRoute.Input("ATTACK",target,0)
                             : new VaultPublicRoute.Input("GUIDING_LIGHT",target,tome.id);
+                    System.out.println("PROBE_FORK");
                     String status=send(room,screen,seat,game.player(seat),++seq[seat],shot);
                     System.out.printf("PROBE target=%d charges=%d status=%s%n",target,adjacent ? -1 : tome.charges,status);
                 }
@@ -48,6 +49,7 @@ def probe(cp,private,out,revision=68,melee=False):
     subprocess.run(['javac','--release','11','-cp',f'{cls}:{cp}','-d',cls,java,session],check=True)
     runs={r['run']:r for r in table(private/f'tengu{revision}.tsv')}
     seen=set()
+    prefixes=set()
     with (out/'branches.tsv').open('x') as stream:
         w=csv.writer(stream,delimiter='\t',lineterminator='\n')
         w.writerow('run index seat target branch verb status HP0 HP1 cumulativeBossDamage prefixSHA ledgerSHA collision collider charge'.split())
@@ -61,7 +63,7 @@ def probe(cp,private,out,revision=68,melee=False):
             seen.add(identity)
             if melee:
                 if event['light']=='true' or event['adjacent']!='1': continue
-            elif revision==69 and event['light']!='true':
+            elif revision>=69 and event['light']!='true':
                 print('NO_LIGHT',run,n,event['before'],event['result'])
                 continue
             else:
@@ -70,6 +72,12 @@ def probe(cp,private,out,revision=68,melee=False):
             ledger=private/'campaign'/group/trial/'inputs.tsv'
             assert hashlib.sha256(ledger.read_bytes()).hexdigest()==record['inputSHA']
             lines=ledger.read_text().splitlines()
+            if revision >= 70:
+                # A changed later policy is not an independent opportunity here.
+                prefix = (record['parent'], tuple(lines[:n]), event['seat'], event['target'])
+                if prefix in prefixes:
+                    continue
+                prefixes.add(prefix)
             parent=private/'campaign'/(record['parent']+'.bundle')
             dest=out/(run+'-'+str(n))
             dest.mkdir()
@@ -94,20 +102,25 @@ def probe(cp,private,out,revision=68,melee=False):
                 trace=log.read_text().splitlines()
                 hp=next(line.rsplit('=',1)[1] for line in trace if line.startswith('REPLAY requests='))
                 boss=[int(line.split()[4]) for line in trace if line.startswith('TRACE BOSS ')]
-                reason=next((l.split()[2:] for l in reversed(trace) if l.startswith("PROBE_RAY ")),['-','-'])
+                # A previously cast spell must not supply the collision for a later melee fork.
+                branch=trace[trace.index('PROBE_FORK')+1:] if mode!='original' else []
+                reason=next((l.split()[2:] for l in reversed(branch) if l.startswith("PROBE_RAY ")),['-','-'])
                 charge=next((l.split()[2].split("=")[1] for l in trace if l.startswith("PROBE target=")),'-')
                 w.writerow([run,n,event['seat'],event['target'],mode,end[4],end[7],*hp.split('/'),
                             200-(boss[-1] if boss else 200),hashlib.sha256(('\n'.join(lines[:n])+'\n').encode()).hexdigest(),
                             hashlib.sha256((path/'inputs.tsv').read_bytes()).hexdigest(),*reason,charge])
                 stream.flush()
-    print('Paired probes',len(seen))
+    if revision >= 70:
+        print('Windows',len(seen),'paired prefixes',len(prefixes))
+    else:
+        print('Paired probes',len(seen))
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('cp')
     ap.add_argument('private',type=Path)
     ap.add_argument('out',type=Path)
-    ap.add_argument('--revision',type=int,choices=(68,69),default=68)
+    ap.add_argument('--revision',type=int,choices=(68,69,70),default=68)
     ap.add_argument('--melee',action='store_true')
     a=ap.parse_args()
     probe(a.cp,a.private.resolve(),a.out.resolve(),a.revision,a.melee)
