@@ -1917,6 +1917,27 @@ public final class VaultPublicRoute {
             return next;
         }
 
+        // Ballistica's major-axis step and tie rule, evaluated on the seat's
+        // public cells only. A positive result vetoes a shot, never approves one.
+        private boolean partnerInLine(PublicDungeon v,int from,int goal) {
+            if(v.ally<0 || !v.visible(v.ally) || from==goal) return false;
+            int x=goal%v.width-from%v.width,y=goal/v.width-from/v.width;
+            int dx=Math.abs(x),dy=Math.abs(y),major=Math.max(dx,dy);
+            int primary=dx>dy ? Integer.signum(x) : Integer.signum(y)*v.width;
+            int secondary=dx>dy ? Integer.signum(y)*v.width : Integer.signum(x);
+            int err=major/2,cell=from;
+            for(int step=1;step<major;step++) {
+                cell+=primary;
+                err+=Math.min(dx,dy);
+                if(err>=major) {
+                    err-=major;
+                    cell+=secondary;
+                }
+                if(cell==v.ally) return true;
+            }
+            return false;
+        }
+
         Input insight(PublicDungeon v,Input plan,int n) {
             if(!v.offered || v.branch!=0 || v.depth<6 || !Boolean.getBoolean("trial.insight")) return plan;
             Input out=outfit(v,plan,calm(v) && !plan.action.matches("EAT|DRINK|CONSENT|TRAVEL|REVIVE"));
@@ -1931,6 +1952,28 @@ public final class VaultPublicRoute {
                 }
             }
             out=sentry(v,out);
+            if(Boolean.getBoolean("trial.preserveLane") && out.action.equals("GUIDING_LIGHT")
+                    && "Tengu".equals(v.monsters.get(out.cell)) && v.visible(out.cell)
+                    && partnerInLine(v,v.pos,out.cell)) {
+                int target=out.cell;
+                int best=-1,cost=Integer.MAX_VALUE;
+                for(int p:around(v,v.pos)) {
+                    if(!v.visible(p) || !safeTile(v,p) || p==v.ally || v.monsters.containsKey(p)
+                            || dartHints.contains(p) || v.source.rows.containsKey("cloud"+p)
+                            || failedActions.contains(v.pos+"/MOVE/"+p+"/0")
+                            || partnerInLine(v,p,target) || behindCover(v,p,target)) continue;
+                    int rank=distance(p,target,v.width)+visits.getOrDefault(p,0);
+                    if(rank<cost || rank==cost && p<best) {
+                        cost=rank;
+                        best=p;
+                    }
+                }
+                if(best>=0) {
+                    System.out.printf("LANE n=%d hero=%s pos=%d peer=%d goal=%d step=%d%n",
+                            n,v.heroClass,v.pos,v.ally,target,best);
+                    out=new Input("MOVE",best,0);
+                }
+            }
             if(!out.toString().equals(plan.toString()))
                 System.out.printf("DECISION n=%d hero=%s from=%s to=%s%n",n,v.heroClass,plan,out);
             return out;
