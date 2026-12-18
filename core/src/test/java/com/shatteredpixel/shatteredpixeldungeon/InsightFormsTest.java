@@ -28,7 +28,8 @@ public class InsightFormsTest extends HeadlessDungeon {
         var hero=game.hero(seat);
         hero.lvl=30;
         // A tier-five hammer needs a late-game wielder for the damage fixture.
-        if (choice==Choice.THROWING_HAMMER) hero.STR=18;
+        if (choice==Choice.THROWING_HAMMER || choice==Choice.THROWING_BOLAS || choice==Choice.THROWING_KUNAI
+                || choice==Choice.THROWING_JAVELIN || choice==Choice.THROWING_TOMAHAWK || choice==Choice.THROWING_TRIDENT) hero.STR=18;
         assertTrue(step(game,USE_CROWN,1,CrownAbilityTest.crown(game,seat,CoopSession.MaskTrial.OWNER)));
         SewerBeeTest.offer(game,seat);
         assertTrue(step(game,INVEST_TALENT,choice.form.ordinal(),null));
@@ -57,6 +58,12 @@ public class InsightFormsTest extends HeadlessDungeon {
     @Test public void projectedClub() throws Exception { verify(Choice.THROWING_CLUB); }
     @Test public void projectedSpear() throws Exception { verify(Choice.THROWING_SPEAR); }
     @Test public void projectedHammer() throws Exception { verify(Choice.THROWING_HAMMER); }
+
+    @Test public void projectedBolas() throws Exception { verify(Choice.THROWING_BOLAS); }
+    @Test public void projectedKunai() throws Exception { verify(Choice.THROWING_KUNAI); }
+    @Test public void projectedJavelin() throws Exception { verify(Choice.THROWING_JAVELIN); }
+    @Test public void projectedTomahawk() throws Exception { verify(Choice.THROWING_TOMAHAWK); }
+    @Test public void projectedTrident() throws Exception { verify(Choice.THROWING_TRIDENT); }
 
     private void verify(Choice choice) throws Exception {
         for(int seat=0;seat<2;seat++) {

@@ -79,7 +79,12 @@ public final class TrinityDiscoveries {
         THROWING_SPIKE(-147, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingSpike.class),
         THROWING_CLUB(-148, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingClub.class),
         THROWING_SPEAR(-149, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingSpear.class),
-        THROWING_HAMMER(-150, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingHammer.class);
+        THROWING_HAMMER(-150, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingHammer.class),
+        THROWING_BOLAS(-151, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.Bolas.class),
+        THROWING_KUNAI(-152, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.Kunai.class),
+        THROWING_JAVELIN(-153, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.Javelin.class),
+        THROWING_TOMAHAWK(-154, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.Tomahawk.class),
+        THROWING_TRIDENT(-155, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.Trident.class);
 
         public final int target;
         public final Talent form;

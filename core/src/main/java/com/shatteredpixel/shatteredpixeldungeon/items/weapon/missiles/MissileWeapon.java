@@ -366,7 +366,9 @@ abstract public class MissileWeapon extends Weapon {
     public boolean castMindForm(Hero user,int cell) {
         if (!spawnedForEffect || setID != 0 || !(this instanceof ThrowingStone || this instanceof ThrowingKnife
                 || this instanceof ThrowingSpike || this instanceof ThrowingClub
-                || this instanceof ThrowingSpear || this instanceof ThrowingHammer)
+                || this instanceof ThrowingSpear || this instanceof ThrowingHammer
+                || this instanceof Bolas || this instanceof Kunai || this instanceof Javelin
+                || this instanceof Tomahawk || this instanceof Trident)
                 || super.throwPos(user,cell)!=cell || user.hasTalent(Talent.SHARED_ENCHANTMENT)) return false;
         level(2 + user.pointsInTalent(Talent.MIND_FORM));
         repair(100);
