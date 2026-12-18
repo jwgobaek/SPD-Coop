@@ -11,6 +11,39 @@ import static com.shatteredpixel.shatteredpixeldungeon.CoopSession.Action.*;
 
 /** Uses the staged arena and stair fixtures. Never enables the trial on a normal save. */
 public final class RosterChoices extends HeadlessDungeon {
+    @Test public void normalPolicyDoesNotGateTheFirstCavesStair() {
+        for(int owner=0;owner<2;owner++) {
+            Bundle carried;
+            long id;
+            try(var g=CoopSession.open(578,11,HeroClass.ROGUE)) {
+                g.join(22,HeroClass.CLERIC);
+                TengusMask mask=PlayerGrowthTest.pickMask(g,owner);
+                id=g.ownership.identity(mask);
+                assertFalse(g.mayUseMask(owner));
+                assertFalse(step(g,USE_MASK,g.hero(owner).heroClass.subClasses()[0].ordinal(),mask));
+                SewerDepthTest.gate(g,true);
+                assertEquals(11,Dungeon.depth);
+                carried=g.checkpoint();
+            }
+            try(var g=CoopSession.restore(carried)) {
+                assertEquals(11,Dungeon.depth);
+                var mask=g.hero(owner).belongings.getItem(TengusMask.class);
+                assertNotNull(mask);
+                assertEquals(1,mask.quantity());
+                assertEquals(id,g.ownership.identity(mask));
+                assertEquals(g.player(owner),g.ownership.owner(mask));
+                assertNull(g.hero(1-owner).belongings.getItem(TengusMask.class));
+                for(int i=0;i<2;i++) {
+                    assertEquals(HeroSubClass.NONE,g.hero(i).subClass);
+                    assertFalse(g.mayUseMask(i));
+                    assertFalse(g.mayClaimSubclass(i));
+                }
+                TenguArenaTest.waitOne(g);
+                System.out.printf("OFF owner=%d physical=%d floor=11%n",owner,id);
+            }
+        }
+    }
+
     @Test public void separateChoicesAcrossSaves() {
         for(int owner=0;owner<2;owner++) {
             for(var rogue:HeroClass.ROGUE.subClasses()) for(var cleric:HeroClass.CLERIC.subClasses()) {
@@ -60,6 +93,29 @@ public final class RosterChoices extends HeadlessDungeon {
                     assertEquals(11,Dungeon.depth);
                     assertEquals(rogue,g.hero(0).subClass);
                     assertEquals(cleric,g.hero(1).subClass);
+                    TenguArenaTest.waitOne(g);
+                    // Arrangement for a single casualty. Keep the actual revival
+                    // input, resource consumption and subsequent save authoritative.
+                    SewerBeeTest.offer(g,owner);
+                    MultiAlchemyTest.pick(g,owner,new com.shatteredpixel.shatteredpixeldungeon.items.Ankh());
+                    CavesBossTest.beside(g,peer,g.hero(owner).pos);
+                    var casualty=g.hero(owner);
+                    casualty.damage(casualty.HP+casualty.shielding()+20,
+                            new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat());
+                    g.finishEffects();
+                    assertEquals(CoopSession.Life.DOWNED,g.life(owner));
+                    assertEquals(peer,g.activeSeat());
+                    assertTrue(step(g,REVIVE,casualty.pos,null));
+                    assertEquals(CoopSession.Life.ALIVE,g.life(owner));
+                    assertNull(casualty.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.Ankh.class));
+                    after=g.checkpoint();
+                }
+                try(var g=CoopSession.restore(after)) {
+                    assertEquals(11,Dungeon.depth);
+                    assertEquals(rogue,g.hero(0).subClass);
+                    assertEquals(cleric,g.hero(1).subClass);
+                    assertEquals(CoopSession.Life.ALIVE,g.life(owner));
+                    assertFalse(g.mayClaimSubclass(peer));
                     TenguArenaTest.waitOne(g);
                     System.out.printf("ROSTER owner=%d rogue=%s cleric=%s floor=11%n",owner,rogue,cleric);
                 }
