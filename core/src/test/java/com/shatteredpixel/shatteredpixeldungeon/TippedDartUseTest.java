@@ -308,7 +308,7 @@ public class TippedDartUseTest extends HeadlessDungeon {
         var consume=CoopDarts.class.getDeclaredMethod("consume",CoopSession.class,Hero.class,Dart.class,
                 Plant.Seed.class,int.class,int.class,boolean.class);
         var impact=com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.MissileWeapon.class
-                .getDeclaredMethod("resolveCoopImpact",Hero.class,int.class);
+                .getDeclaredMethod("resolveCoopImpact",Hero.class,int.class,boolean.class);
         consume.setAccessible(true);
         var advance=CoopSession.class.getDeclaredMethod("advance");
         advance.setAccessible(true);
@@ -342,7 +342,7 @@ public class TippedDartUseTest extends HeadlessDungeon {
                 assertFalse(step(game,THROW,rat.pos,tip));
                 int previous=rat.pos;
                 Buff.prolong(owner,Invisibility.class,5f);
-                impact.invoke(tip,owner,previous);
+                impact.invoke(tip,owner,previous,false); // A physical dart, never a Trinity projection.
                 advance.invoke(game);
                 assertEquals(1,tip.quantity());
                 cell=rat.pos;
