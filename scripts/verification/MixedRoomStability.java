@@ -36,12 +36,48 @@ import static org.junit.Assert.*;
 
 /** One JVM, one backend, real persistent rooms and two authenticated TCP clients per room. */
 public final class MixedRoomStability {
+    // Linux test JVM only. Match the process's own inodes before logging a
+    // local port. Never copy addresses, process arguments or peer details.
+    static void sockets(String phase,int port) throws Exception {
+        if (!Boolean.getBoolean("stability.sockets")) return;
+        Map<String,String> sockets=new TreeMap<>();
+        int count=0;
+        try (var files=java.nio.file.Files.list(java.nio.file.Path.of("/proc/self/fd"))) {
+            for(var file:files.toArray(java.nio.file.Path[]::new)) {
+                try {
+                    String link=java.nio.file.Files.readSymbolicLink(file).toString();
+                    count++;
+                    if(link.startsWith("socket:[")) sockets.put(link.substring(8,link.length()-1),file.getFileName().toString());
+                } catch(java.nio.file.NoSuchFileException ignored) { /* closed after list */ }
+            }
+        }
+        long workers=Thread.getAllStackTraces().keySet().stream().filter(t->t.getName().equals("spd-lan-io")).count();
+        String head=String.format("SOCKET %d %d %s %d %d %d",ProcessHandle.current().pid(),System.nanoTime(),phase,port,count,workers);
+        if(sockets.isEmpty()) System.out.println(head+" - - none 0 none");
+        for(String protocol:new String[]{"unix","tcp","tcp6","udp","udp6"}) {
+            var path=java.nio.file.Path.of("/proc/self/net",protocol);
+            if(!java.nio.file.Files.isRegularFile(path)) continue;
+            boolean unix=protocol.equals("unix");
+            for(var line:java.nio.file.Files.readAllLines(path)) {
+                String[] f=line.trim().split(" +");
+                if(f.length<(unix?7:10)) continue;
+                String ino=f[unix?6:9];
+                if(!sockets.containsKey(ino)) continue;
+                int local=unix?0:Integer.parseInt(f[1].substring(f[1].indexOf(':')+1),16);
+                System.out.println(head+" "+sockets.remove(ino)+" "+ino+" "+protocol+" "+local+" "+(unix?f[4]+"-"+f[5]:f[3]));
+            }
+        }
+        for(var pair:sockets.entrySet()) System.out.println(head+" "+pair.getValue()+" "+pair.getKey()+" unknown 0 unresolved");
+    }
+
     final Map<String,Integer> verbs=new TreeMap<>();
     final List<Long> latencies=new ArrayList<>();
     final Map<String,List<Long>> latencyByVerb=new TreeMap<>();
 
     void record(String action,long start) {
         long elapsed=System.nanoTime()-start;
+        if (Boolean.getBoolean("stability.intervals"))
+            System.out.printf("OBS_ACTION %d %s %d%n",System.nanoTime(),action,elapsed);
         verbs.merge(action,1,Integer::sum);
         latencies.add(elapsed);
         latencyByVerb.computeIfAbsent(action,key->new ArrayList<>()).add(elapsed);
@@ -417,7 +453,11 @@ public final class MixedRoomStability {
         kit.charge(user,24);
         Dungeon.energy+=40;
         for (int i=0;i<2;i++) {
-            var food=new com.shatteredpixel.shatteredpixeldungeon.items.food.Food().quantity(16);
+            var food=Boolean.getBoolean("stability.supplies")
+                    ? (i==0?new com.shatteredpixel.shatteredpixeldungeon.items.food.ChargrilledMeat()
+                           :new com.shatteredpixel.shatteredpixeldungeon.items.food.StewedMeat()).quantity(16)
+                    : new com.shatteredpixel.shatteredpixeldungeon.items.food.Food().quantity(16);
+            System.out.printf("SUPPLY seat=%d food=%s%n",i,food.getClass().getSimpleName());
             room.ownership.claim(food,room.player(i));
             assertTrue(food.collect(room.hero(i).belongings.backpack));
         }
@@ -696,6 +736,7 @@ public final class MixedRoomStability {
                     }
                 }
             }
+            sockets("connected",addr.getPort());
             VaultPublicRoute.Input first=stage==null?null:ready.get(90,TimeUnit.SECONDS);
             int seat=0;
             long stop=System.nanoTime()+Long.getLong("stability.durationSeconds",1800L)*1_000_000_000L;
@@ -708,6 +749,7 @@ public final class MixedRoomStability {
                     images[1].confirmReconnect(clients[1]);
                     images[0].confirmReconnect(clients[0]);
                     rejoins++;
+                    if(n==15 || n==0) sockets("reconnected",addr.getPort());
                 }
                 images[seat].refresh(clients[seat]);
                 int active=Integer.parseInt(images[seat].image().rows.get("active"));
@@ -886,7 +928,9 @@ public final class MixedRoomStability {
     void room(File root,int seed,int budget,String stage) throws Exception {
         InetAddress loop=InetAddress.getLoopbackAddress();
         ExecutorService worker=Executors.newSingleThreadExecutor();
+        sockets("beforeRoom",0);
         try(LanRoom room=LanRoom.persistentGame(loop,0,0,seed,new CoopSaves(root))) {
+            sockets("listen",room.tcpPort());
             InetSocketAddress address=new InetSocketAddress(loop,room.tcpPort());
             CompletableFuture<VaultPublicRoute.Input> ready=new CompletableFuture<>();
             Future<?> run=worker.submit(()-> {play(room,address,budget,stage,ready);return null;});
@@ -904,6 +948,13 @@ public final class MixedRoomStability {
                             (System.nanoTime()-opened)/1e9,Dungeon.coop.turn(),usedHeap(),Actor.all().size());
                 if (profile && Dungeon.coop != null && observedTurn != Dungeon.coop.turn()) {
                     if (Boolean.getBoolean("stability.gcSamples") && Dungeon.coop.turn()%1000==0) {
+                        if (Boolean.getBoolean("stability.intervals")) {
+                            var ice=Dungeon.level.blobs.get(com.shatteredpixel.shatteredpixeldungeon.actors.blobs.Freezing.class);
+                            System.out.printf("SAMPLE_HP turn=%d hp=%d/%d freezeVolume=%d%n",
+                                    Dungeon.coop.turn(),Dungeon.coop.hero(0).HP,Dungeon.coop.hero(1).HP,
+                                    ice==null?0:ice.volume);
+                            sockets("active",0);
+                        }
                         long beforeGC=usedHeap();
                         System.gc();
                         System.out.printf("GC_SAMPLE turn=%d seconds=%.3f before=%d after=%d%n",
@@ -986,8 +1037,13 @@ public final class MixedRoomStability {
             }
             closed.add(new WeakReference<>(room));
         } finally {
+            sockets("closed",0);
             worker.shutdownNow();
             assertTrue(worker.awaitTermination(10,TimeUnit.SECONDS));
+            if(Boolean.getBoolean("stability.sockets")) {
+                Thread.sleep(500);
+                sockets("settled",0);
+            }
         }
     }
 
@@ -1023,6 +1079,24 @@ public final class MixedRoomStability {
             closed.stream().filter(ref->ref.get()!=null).count(),bytes,saveNanos/1000,quantile(sorted,.5),quantile(sorted,.95),quantile(sorted,.99));
     }
     public static void main(String[] args) throws Exception {
+        sockets("jvm",0);
+        if (Boolean.getBoolean("stability.sockets")) {
+            // Separate JVM NIO initialization from game and network setup.
+            try(var probe=java.nio.channels.Selector.open()) { sockets("selector",0); }
+            sockets("selectorClosed",0);
+            if(Boolean.getBoolean("stability.socketControl")) {
+                // No game, network peer, broadcast, bind or external traffic.
+                Class.forName("sun.nio.ch.FileDispatcherImpl");
+                sockets("fileDispatcher",0);
+                Class.forName("sun.nio.ch.SocketDispatcher");
+                sockets("socketDispatcher",0);
+                try(var socket=java.nio.channels.SocketChannel.open()) { sockets("localUnbound",0); }
+                sockets("channelClosed",0);
+                try(var socket=java.nio.channels.ServerSocketChannel.open()) { sockets("serverUnbound",0); }
+                sockets("serverClosed",0);
+                return;
+            }
+        }
         ImpVaultTest fixture=new ImpVaultTest();
         fixture.temporary.create();fixture.startBackend();
         try {
@@ -1095,6 +1169,6 @@ public final class MixedRoomStability {
                 System.out.printf("ACTION_US %s n=%d median=%d p95=%d p99=%d%n",entry.getKey(),samples.size(),
                         quantile(samples,.5),quantile(samples,.95),quantile(samples,.99));
             }
-        } finally {fixture.stopBackend();fixture.temporary.delete();}
+        } finally {fixture.stopBackend();fixture.temporary.delete();sockets("cleanup",0);}
     }
 }
