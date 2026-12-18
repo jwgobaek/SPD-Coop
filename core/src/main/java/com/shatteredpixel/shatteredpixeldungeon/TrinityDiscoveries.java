@@ -68,7 +68,10 @@ public final class TrinityDiscoveries {
         THORNS(-136, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Thorns.class),
         POTENTIAL(-137, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Potential.class),
         AFFECTION(-138, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Affection.class),
-        STONE(-139, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Stone.class);
+        STONE(-139, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Stone.class),
+        PROJECTING(-140, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Projecting.class),
+        VAMPIRIC(-141, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Vampiric.class),
+        VENOMOUS(-142, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Venomous.class);
 
         public final int target;
         public final Talent form;

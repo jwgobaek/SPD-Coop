@@ -49,7 +49,7 @@ public class SealArtsTest extends HeadlessDungeon {
             case "body":
                 talent = Talent.BODY_FORM;
                 reference = Boolean.getBoolean("spd.selector.blocking")
-                        ? new Quarterstaff().enchant(new Blocking()) : new ClothArmor().inscribe(stagedGlyph());
+                        ? new Quarterstaff().enchant(new Blocking()) : bodyReference();
                 break;
             case "mind":
                 talent = Talent.MIND_FORM;
@@ -79,6 +79,14 @@ public class SealArtsTest extends HeadlessDungeon {
 
     static TrinityDiscoveries.Choice stagedBody() {
         return TrinityDiscoveries.Choice.valueOf(System.getProperty("spd.selector.glyph","SWIFTNESS"));
+    }
+
+    static Item bodyReference() {
+        if (com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon.Enchantment.class.isAssignableFrom(stagedBody().effect)) {
+            return new Quarterstaff().enchant((com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon.Enchantment)
+                    com.watabou.utils.Reflection.newInstance(stagedBody().effect));
+        }
+        return new ClothArmor().inscribe(stagedGlyph());
     }
 
     static Armor.Glyph stagedGlyph() {
@@ -285,10 +293,10 @@ public class SealArtsTest extends HeadlessDungeon {
                 assertTrue(CoopFloorsTest.step(game,CoopSession.Action.IDENTIFY,index,scroll));
                 SewerBeeTest.offer(game,seat);
             }
-            ClothArmor reference=new ClothArmor();
+            Item reference=trinity ? bodyReference() : new ClothArmor();
             assertTrue(reference.collect(hero.belongings.backpack));
             game.ownership.claim(reference,game.player(seat));
-            if (trinity) { reference.inscribe(stagedGlyph()); reference.identify(); }
+            if (trinity) reference.identify();
             if (type.equals("trinitybodyhistory")) return historyInput(game, seat, reference, stagedBody());
             if (type.equals("trinity") && System.getProperty("spd.selector.glyph")!=null) {
                 var pick = historyInput(game,seat,reference,stagedBody());
@@ -444,6 +452,10 @@ public class SealArtsTest extends HeadlessDungeon {
                     && game.hero(1-seat).armorAbility == null;
         case "trinityselect": return ((Trinity)hero.armorAbility).hasForm(Talent.BODY_FORM) && ((HolyTome)hero.belongings.artifact).charges()<3 && hero.armorAbility instanceof Trinity;
         case "trinity":
+            if (com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon.Enchantment.class.isAssignableFrom(stagedBody().effect))
+                return hero.buff(BodyForm.BodyFormBuff.class)!=null
+                        && stagedBody().effect.isInstance(hero.buff(BodyForm.BodyFormBuff.class).enchant())
+                        && game.hero(1-seat).buff(BodyForm.BodyFormBuff.class)==null;
             Class<? extends Armor.Glyph> glyph=stagedGlyph().getClass();
             return hero.buff(BodyForm.BodyFormBuff.class)!=null && glyph.isInstance(hero.buff(BodyForm.BodyFormBuff.class).glyph())
                 && armor.hasGlyph(glyph,hero) && !game.hero(1-seat).belongings.armor().hasGlyph(glyph,game.hero(1-seat));

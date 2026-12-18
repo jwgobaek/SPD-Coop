@@ -48,6 +48,10 @@ public class BodyMemoryTest extends HeadlessDungeon {
     @Test public void affectionCharmsForTheWearer() throws Exception { verify("AFFECTION"); }
     @Test public void stoneUsesTheWearersEvasion() throws Exception { verify("STONE"); }
 
+    @Test public void projectingExtendsOnlyTheWearersReach() throws Exception { verify("PROJECTING"); }
+    @Test public void vampiricHealsTheActualAttacker() throws Exception { verify("VAMPIRIC"); }
+    @Test public void venomousPoisonsTheActualTarget() throws Exception { verify("VENOMOUS"); }
+
     private void verify(String name) throws Exception {
         String old=System.setProperty("spd.selector.glyph",name);
         try {
@@ -87,7 +91,29 @@ public class BodyMemoryTest extends HeadlessDungeon {
                     assertEquals(actor,h.buff(BodyFormBuff.class).id());
                     assertTrue(SealArtsTest.published(g,"trinity",seat));
                     var peer=g.hero(1-seat);
-                    if (name.equals("AFFECTION") || name.equals("STONE")) {
+                    if (name.matches("PROJECTING|VAMPIRIC|VENOMOUS")) {
+                        var foe=CoopMageTest.encounter(g,seat);
+                        var weapon=(com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon)h.belongings.weapon();
+                        assertNull(peer.buff(BodyFormBuff.class));
+                        if (name.equals("PROJECTING")) {
+                            assertEquals(2,weapon.previewReach(h));
+                            assertEquals(1,weapon.previewReach(peer));
+                            foe.pos=h.pos+2;
+                            assertTrue(h.canAttack(foe));
+                        } else if (name.equals("VAMPIRIC")) {
+                            int other=peer.HP;
+                            h.HP=1;
+                            for (int i=0;i<120 && h.HP==1;i++) weapon.proc(h,foe,6);
+                            assertEquals(4,h.HP);
+                            assertEquals(other,peer.HP);
+                        } else {
+                            for(int i=0;i<120 && foe.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison.class)==null;i++)
+                                weapon.proc(h,foe,6);
+                            assertNotNull(foe.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison.class));
+                            assertNull(peer.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Poison.class));
+                        }
+                        g.checkpoint();
+                    } else if (name.equals("AFFECTION") || name.equals("STONE")) {
                         var foe=CoopMageTest.encounter(g,seat);
                         if (name.equals("AFFECTION")) {
                             assertTrue(h.glyphLevel(Affection.class)>=0);
