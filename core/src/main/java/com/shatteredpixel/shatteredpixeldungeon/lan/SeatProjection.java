@@ -878,8 +878,11 @@ final class SeatProjection {
         if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfAugmentation) kind="AUGMENT_GEAR";
         if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.armor.ClassArmor) kind="CLASS_ARMOR";
         if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.quest.VaultBeacon) kind="VAULT_BEACON";
-        if (!slot.startsWith("F") && item.isIdentified() && CoopSession.basicArmorType(item)
-                && ((com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor)item).glyph!=null) kind="INSCRIBED";
+        // Reserve the non-wearable presentation for unsupported inscriptions.
+        // Unknown equipment must not reveal a hidden glyph through its menu.
+        if (!slot.startsWith("F") && item.isIdentified() && CoopSession.wearableArmorType(item)
+                && !CoopSession.supportedWornGlyph(((com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor)item).glyph))
+            kind="INSCRIBED";
         if (!slot.startsWith("F") && CoopSession.supportedScroll(item)
                 && ((com.shatteredpixel.shatteredpixeldungeon.items.scrolls.Scroll)item).isKnown())
             kind=item instanceof com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfRecharging ? "RECHARGING_SCROLL"

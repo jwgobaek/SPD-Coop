@@ -149,6 +149,10 @@ public class TrailSuppliesTest extends HeadlessDungeon {
                 hero.STR=18;
                 MultiAlchemyTest.pick(g,seat,armor.identify());
                 id=g.ownership.identity(armor);
+                var owner = com.shatteredpixel.shatteredpixeldungeon.lan.ProjectionChecks.seatImage(g,seat);
+                var inPack = owner.belongings.stream().filter(it -> it.slot.equals("BAG")
+                        && it.sprite==armor.image()).findFirst().orElseThrow();
+                assertTrue(owner.actions(inPack).contains("EQUIP"));
                 SewerBeeTest.offer(g,1-seat);
                 assertFalse(step(g,EQUIP,0,armor));
                 SewerBeeTest.offer(g,seat);

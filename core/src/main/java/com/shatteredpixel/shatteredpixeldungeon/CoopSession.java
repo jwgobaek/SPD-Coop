@@ -1354,7 +1354,7 @@ public final class CoopSession implements AutoCloseable {
         return wearableArmorType(item) && supportedWornGlyph(((Armor)item).glyph);
     }
 
-    static boolean supportedWornGlyph(Armor.Glyph glyph) {
+    public static boolean supportedWornGlyph(Armor.Glyph glyph) {
         return glyph==null || glyph instanceof com.shatteredpixel.shatteredpixeldungeon.items.armor.curses.Bulk
                 || glyph instanceof com.shatteredpixel.shatteredpixeldungeon.items.armor.curses.Metabolism
                 || glyph instanceof com.shatteredpixel.shatteredpixeldungeon.items.armor.glyphs.Swiftness
