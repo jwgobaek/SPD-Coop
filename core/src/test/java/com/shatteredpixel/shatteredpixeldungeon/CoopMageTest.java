@@ -30,8 +30,10 @@ public class CoopMageTest extends HeadlessDungeon {
         for(int dy=-2;dy<=2;dy++) for(int dx=-4;dx<=4;dx++) {
             int cell=center+dx+dy*width;
             Level.set(cell,Terrain.EMPTY);
-            level.discoverable[cell]=true;
         }
+        // Restore derives discoverable from the whole neighbourhood, including
+        // perimeter walls outside the rectangle. Build the same mask now.
+        level.cleanWalls();
         game.hero(seat).pos=center;
         game.hero(1-seat).pos=center+width;
         Rat rat=new Rat();
