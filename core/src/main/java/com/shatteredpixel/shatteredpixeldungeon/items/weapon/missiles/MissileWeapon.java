@@ -358,10 +358,21 @@ abstract public class MissileWeapon extends Weapon {
                 || ordinary!=target && !ForceCube.allowed(user,ordinary))) return -1;
         if (this instanceof HeavyBoomerang && !com.shatteredpixel.shatteredpixeldungeon.CoopSession.supportedLanding(user.pos)) return -1;
         // Validate both possible impact cells before the native trajectory roll consumes any RNG.
-        return resolveCoopImpact(user,throwPos(user,target));
+        return resolveCoopImpact(user,throwPos(user,target),false);
     }
 
-    private int resolveCoopImpact(Hero user,int cell) {
+    // As in MindForm, do not detach or leave physical ammunition behind.
+    // Reject obstruction before the projecting roll and any changes to the form.
+    public boolean castMindForm(Hero user,int cell) {
+        if (!spawnedForEffect || setID != 0 || !(this instanceof ThrowingStone || this instanceof ThrowingKnife)
+                || super.throwPos(user,cell)!=cell || user.hasTalent(Talent.SHARED_ENCHANTMENT)) return false;
+        level(2 + user.pointsInTalent(Talent.MIND_FORM));
+        repair(100);
+        resolveCoopImpact(user,throwPos(user,cell),true);
+        return true;
+    }
+
+    private int resolveCoopImpact(Hero user,int cell,boolean projection) {
         Char hit=Actor.findChar(cell);
 		boolean occupied=Actor.findChar(cell)!=null;
 		float delay=castDelay(user,cell);
@@ -369,7 +380,7 @@ abstract public class MissileWeapon extends Weapon {
 		MissileWeapon unit=null;
 		try {
 			parent=null;
-			unit=(MissileWeapon)detach(user.belongings.backpack);
+			unit=projection ? this : (MissileWeapon)detach(user.belongings.backpack);
 			if (unit==null) throw new IllegalStateException("Missing thrown missile");
 			unit.coopThrower=user;
 			if (!occupied) user.spend(delay);

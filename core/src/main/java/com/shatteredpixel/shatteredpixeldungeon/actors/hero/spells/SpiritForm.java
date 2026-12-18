@@ -103,7 +103,11 @@ public class SpiritForm extends ClericSpell {
 	}
 
 	public static int artifactLevel(){
-		return 2 + 2*Dungeon.hero.pointsInTalent(Talent.SPIRIT_FORM);
+		return artifactLevel(Dungeon.hero);
+	}
+
+	public static int artifactLevel(Hero owner){
+		return 2 + 2*owner.pointsInTalent(Talent.SPIRIT_FORM);
 	}
 
 	public static class SpiritFormBuff extends FlavourBuff{
@@ -157,8 +161,9 @@ public class SpiritForm extends ClericSpell {
 
 		public Artifact artifact(){
 			if (effect instanceof Artifact){
-				if (((Artifact) effect).visiblyUpgraded() < artifactLevel()){
-					((Artifact) effect).transferUpgrade(artifactLevel() - ((Artifact) effect).visiblyUpgraded());
+				int rank = Dungeon.coop!=null && target instanceof Hero ? artifactLevel((Hero)target) : artifactLevel();
+				if (((Artifact) effect).visiblyUpgraded() < rank){
+					((Artifact) effect).transferUpgrade(rank - ((Artifact) effect).visiblyUpgraded());
 				}
 				return (Artifact) effect;
 			}

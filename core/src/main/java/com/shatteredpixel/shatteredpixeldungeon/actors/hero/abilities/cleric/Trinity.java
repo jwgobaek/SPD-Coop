@@ -43,6 +43,9 @@ import com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClassArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.ClothArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact;
+import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HornOfPlenty;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingStone;
+import com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingKnife;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.ChaliceOfBlood;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.EtherealChains;
@@ -114,6 +117,11 @@ public class Trinity extends ArmorAbility {
     // The host has verified a personally discovered type or an identified item owned by this seat.
     public void selectEffect(Hero hero, HolyTome tome, TrinityDiscoveries.Choice choice, ClericSpell spell) {
         Bundlable effect = Reflection.newInstance(choice.effect);
+        if (effect instanceof MissileWeapon) {
+            // A memory never owns ammunition or an upgrade-history set.
+            ((MissileWeapon)effect).spawnedForEffect = true;
+            ((MissileWeapon)effect).setID = 0;
+        }
         if (effect instanceof Item) ((Item)effect).identify(false);
         switch (choice.form) {
             case BODY_FORM: bodyForm = effect; break;
@@ -129,6 +137,17 @@ public class Trinity extends ArmorAbility {
     }
 
     public boolean useMind(Hero hero,ClassArmor armor,int cell) {
+        if (mindForm instanceof ThrowingStone || mindForm instanceof ThrowingKnife) {
+            float cost = trinityChargeUsePerEffect(hero,mindForm.getClass());
+            Char enemy = Actor.findChar(cell);
+            if (armor.charge < cost || enemy == null || enemy.alignment != Char.Alignment.ENEMY
+                    || enemy.invisible > 0 || com.shatteredpixel.shatteredpixeldungeon.CoopSession.disguised(enemy)) return false;
+            MissileWeapon missile = (MissileWeapon)mindForm;
+            if (!missile.castMindForm(hero,cell)) return false;
+            armor.charge -= cost;
+            armor.updateQuickslot();
+            return true;
+        }
         if (!(mindForm instanceof WandOfRegrowth || mindForm instanceof WandOfWarding || mindForm instanceof WandOfLivingEarth || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfCorruption || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfTransfusion || mindForm instanceof WandOfDisintegration || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfPrismaticLight || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFireblast || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfFrost || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfLightning || mindForm instanceof com.shatteredpixel.shatteredpixeldungeon.items.wands.WandOfMagicMissile)
                 || hero.buff(MagicImmune.class)!=null || hero.belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.trinkets.WondrousResin.class)!=null) return false;
         Wand wand=(Wand)mindForm;
@@ -165,10 +184,21 @@ public class Trinity extends ArmorAbility {
     }
 
     public boolean useSpirit(Hero hero,ClassArmor armor) {
-        if (!(spiritForm instanceof Ring) || !TrinityDiscoveries.supportsSpiritRing((Ring)spiritForm) || hero.buff(MagicImmune.class)!=null) return false;
+        if (hero.buff(MagicImmune.class)!=null || !(spiritForm instanceof ChaliceOfBlood || spiritForm instanceof HornOfPlenty
+                || spiritForm instanceof Ring && TrinityDiscoveries.supportsSpiritRing((Ring)spiritForm))) return false;
+        if (hero.belongings.artifact()!=null && hero.belongings.artifact().getClass()==spiritForm.getClass()) return false;
         float cost=trinityChargeUsePerEffect(hero,spiritForm.getClass());
         if (armor.charge<cost || hero.belongings.ring()!=null && hero.belongings.ring().getClass()==spiritForm.getClass()
                 || hero.belongings.misc()!=null && hero.belongings.misc().getClass()==spiritForm.getClass()) return false;
+        if (spiritForm instanceof Artifact)
+            ((Artifact)spiritForm).resetForTrinity(SpiritForm.artifactLevel(hero));
+        if (spiritForm instanceof HornOfPlenty) {
+            Invisibility.dispel(hero);
+            ((HornOfPlenty)spiritForm).doEatEffect(hero,1);
+            armor.charge-=cost;
+            armor.updateQuickslot();
+            return true;
+        }
         Buff.prolong(hero,SpiritForm.SpiritFormBuff.class,SpiritForm.SpiritFormBuff.DURATION).setEffect(spiritForm);
         armor.charge-=cost;
         armor.updateQuickslot();

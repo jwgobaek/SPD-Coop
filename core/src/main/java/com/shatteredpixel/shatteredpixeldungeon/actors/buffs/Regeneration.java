@@ -62,7 +62,7 @@ public class Regeneration extends Buff {
 						chaliceLevel = target.buff(ChaliceOfBlood.chaliceRegen.class).itemLevel();
 					} else if (target.buff(SpiritForm.SpiritFormBuff.class) != null
 							&& target.buff(SpiritForm.SpiritFormBuff.class).artifact() instanceof ChaliceOfBlood) {
-						chaliceLevel = SpiritForm.artifactLevel();
+						chaliceLevel = Dungeon.coop == null ? SpiritForm.artifactLevel() : SpiritForm.artifactLevel((Hero)target);
 					}
 				}
 
