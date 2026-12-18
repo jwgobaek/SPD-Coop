@@ -7,6 +7,8 @@ import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
 import com.watabou.utils.BArray;
 import com.watabou.utils.PathFinder;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.*;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.*;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfEarthenArmor;
 import com.shatteredpixel.shatteredpixeldungeon.items.stones.*;
 
 public final class CoopConsumables {
@@ -14,9 +16,17 @@ public final class CoopConsumables {
 
     public static boolean drinkable(Item item) {
         if (!(item instanceof Potion)) return false;
+        // Identified, self-applied elixirs only. Their shatter effects are separate.
+        if (item instanceof Elixir) {
+            Class<?> type=item.getClass();
+            return ((Elixir)item).isKnown() && (type==ElixirOfArcaneArmor.class
+                    || type==ElixirOfAquaticRejuvenation.class || type==ElixirOfMight.class
+                    || type==ElixirOfHoneyedHealing.class);
+        }
         if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.ExoticPotion)
             return ((Potion)item).isKnown() && (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfShielding
-                    || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfStamina);
+                    || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfStamina
+                    || item.getClass()==PotionOfEarthenArmor.class);
         if (!((Potion)item).isKnown()) {
             // Use only party identification knowledge to decide an unknown regular bottle's menu.
             java.util.Set<Class<? extends Potion>> unknown = Potion.getUnknown();
@@ -31,7 +41,7 @@ public final class CoopConsumables {
     }
 
     public static boolean throwablePotion(Item item) {
-        return item instanceof Potion && ((Potion)item).isKnown() && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.ExoticPotion) && drinkable(item) && !(item instanceof PotionOfLevitation);
+        return item instanceof Potion && !(item instanceof Elixir) && ((Potion)item).isKnown() && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.ExoticPotion) && drinkable(item) && !(item instanceof PotionOfLevitation);
     }
 
     public static boolean canEnchantFromPack(com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero hero, Item item) {

@@ -14,6 +14,7 @@ public class ProvisionTest extends HeadlessDungeon {
     @Test public void stewed() { verify(StewedMeat.class); }
     @Test public void frozen() { verify(FrozenCarpaccio.class); }
     @Test public void phantom() { verify(PhantomMeat.class); }
+    @Test public void berry() { verify(Berry.class); }
     @Test public void pie() { verify(MeatPie.class); }
 
     private void verify(Class<? extends Food> type) {
