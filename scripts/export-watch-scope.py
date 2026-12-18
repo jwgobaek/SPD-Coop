@@ -43,7 +43,7 @@ def random_effects():
         contexts = [pool for pool in ['combatScrolls', 'nonCombatScrolls']
                     if f'{pool}.add( {candidate}.class ' in spell]
         rows.append(['UnstableSpell', candidate, weight, ','.join(contexts), '-',
-                     'ISOLATED_EFFECT' if candidate in ('ScrollOfRecharging','ScrollOfTerror','ScrollOfRetribution','ScrollOfLullaby') else 'NOT_VERIFIED'])
+                     'ISOLATED_EFFECT' if candidate in ('ScrollOfRecharging','ScrollOfTerror','ScrollOfRetribution','ScrollOfLullaby','ScrollOfRage') else 'NOT_VERIFIED'])
     cursed = (ITEMS / 'wands/CursedWand.java').read_text()
     chances = re.search(r'EFFECT_CAT_CHANCES = new float\[\]\{([\d, ]+)\}', cursed)
     groups = ['COMMON', 'UNCOMMON', 'RARE', 'VERY_RARE']
@@ -54,7 +54,7 @@ def random_effects():
         raise ValueError('Inspect changed random pools')
     for group, candidate in effects:
         rows.append(['WildEnergy', candidate, category[group], group, sizes[group],
-                     'ISOLATED_EFFECT' if candidate in ('SpawnRegrowth','SelfOoze','Alarm','MassInvuln') else 'NOT_VERIFIED'])
+                     'ISOLATED_EFFECT' if candidate in ('SpawnRegrowth','SelfOoze','Alarm','MassInvuln','RandomGas','BurnAndFreeze','Levitate') else 'NOT_VERIFIED'])
     return rows
 
 
@@ -83,6 +83,6 @@ if __name__ == '__main__':
     dest = parser.parse_args().out
     dest.mkdir(parents=True, exist_ok=True)
     forms, spells, melee = trinity(), random_effects(), weapons()
-    save(dest/'trinity66.tsv', 'form original catalog registered', forms)
-    save(dest/'random66.tsv', 'spell draw raw_weight pool_or_context pool_size sample', spells)
-    save(dest/'melee66.tsv', 'weapon skill restriction', melee)
+    save(dest/'trinity67.tsv', 'form original catalog registered', forms)
+    save(dest/'random67.tsv', 'spell draw raw_weight pool_or_context pool_size sample', spells)
+    save(dest/'melee67.tsv', 'weapon skill restriction', melee)

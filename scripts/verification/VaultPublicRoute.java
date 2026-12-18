@@ -1795,6 +1795,14 @@ public final class VaultPublicRoute {
                     light!=null,missile!=null,cloak!=null,heal!=null,plan);
             if(mode.equals("A") || plan.action.matches("REVIVE|DRINK|EAT|CONSENT|TRAVEL|SCROLL_TARGET|SCROLL_CANCEL")) return plan;
             if((combined || mode.equals(boss?"E":"F")) && heal!=null && v.hp*2<v.maxHp) return heal;
+            // Spend the rogue's charge just before a reachable attack. A visible,
+            // unoccupied route and an available attack are different observations.
+            if(boss && mode.equals("B") && !hidden && cloak!=null && d==1
+                    && v.hp*100<=Integer.getInteger("trial.ambushBelow",0)*v.maxHp)
+                return cloak;
+            if(boss && mode.equals("B") && d>1 && !hidden && cloak!=null
+                    && v.hp*100<=Integer.getInteger("trial.vanishBelow",0)*v.maxHp)
+                return cloak;
             if((combined || mode.equals(boss?"B":"E")) && line) {
                 if(light!=null && (d>1 || v.hp<12)) return light;
                 if(missile!=null && d>1) return missile;
@@ -1991,6 +1999,7 @@ public final class VaultPublicRoute {
             return fallback;
         }
 
+        private boolean preparedMeal;
         private int wards;
         private Input duelBoss(PublicDungeon v, int enemy, Input fallback) {
             int mode=Integer.getInteger("trial.challenge",0);
@@ -2098,7 +2107,7 @@ public final class VaultPublicRoute {
             return best>=0?new Input("MOVE",best,0):fallback;
         }
 
-        private int lastDoor=-1, lastKey=-1, passAttempts;
+        private int rallied, lastDoor=-1, lastKey=-1, passAttempts;
 
         private Input cellBlock(PublicDungeon v, Input plan) {
             if(v.source.rows.containsKey("scrollphase")) return respond(v,plan);
@@ -2119,6 +2128,24 @@ public final class VaultPublicRoute {
                 if(loot!=null && loot.sprite==com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet.IRON_KEY)
                     lastKey=at;
                 else if(at==lastKey && v.visible(at)) lastKey=-1;
+            }
+            // Agreed, finite preparation interval after the shared key appears.
+            // No inferred partner health or inventory. Threats end the interval.
+            if(key && !preparedMeal && Boolean.getBoolean("trial.prepareCleric")
+                    && v.heroClass.equals("CLERIC") && calm(v) && lastDoor>=0
+                    && v.terrain(lastDoor)==Terrain.LOCKED_DOOR && v.hp<v.maxHp) {
+                preparedMeal=true;
+                for(var food:v.belongings) if(food.kind.equals("FOOD") && v.actions(food).contains("EAT"))
+                    return pick("preparation-meal",new Input("EAT",0,food.id));
+            }
+            int staging=Integer.getInteger("trial.rallyBudget",0);
+            if(key && staging>0 && lastDoor>=0 && v.terrain(lastDoor)==Terrain.LOCKED_DOOR) {
+                if(!calm(v) || new Meals(v).starving || v.source.rows.containsKey("cloud"+v.pos)
+                        || v.source.rows.containsKey("trap"+v.pos)) rallied=staging;
+                if(rallied<staging) {
+                    rallied++;
+                    return pick("key-rally",new Input("WAIT",0,0));
+                }
             }
             if(key && Integer.getInteger("trial.challenge",0)>=8 && calm(v) && !new Meals(v).starving
                     && recoveryTurns<Integer.getInteger("trial.readyTurns",0) && v.hp<v.maxHp

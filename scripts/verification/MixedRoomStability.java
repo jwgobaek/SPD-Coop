@@ -378,7 +378,17 @@ public final class MixedRoomStability {
     private static final boolean SKIRMISH=Boolean.getBoolean("stability.skirmish");
     // A separate fixture. Do not mix its damage, latency or action mix into the baseline.
     private static final boolean OVERLAP=Boolean.getBoolean("stability.transferCombat");
+    private static final boolean TRAINING=Boolean.getBoolean("stability.insight");
     private static void provision(CoopSession room) {
+        if (TRAINING) {
+            // Issue the supplies once. All subsequent choices use the seat's public snapshot.
+            for(Item i:new Item[]{new com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfStrength(),
+                    new com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify().identify(false),
+                    new com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade().identify(false)}) {
+                assertTrue(i.collect(room.hero(0).belongings.backpack));
+                room.ownership.claim(i,room.player(0));
+            }
+        }
         if (OVERLAP) {
             assertTrue(SKIRMISH);
             var knives=new com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingKnife();
@@ -473,6 +483,18 @@ public final class MixedRoomStability {
             if ((!SKIRMISH || v.hp>4 || rescues>=2) && v.hp*2<v.maxHp) for (var item:v.belongings) {
                 if ("HEALING".equals(item.kind) && v.actions(item).contains("DRINK"))
                     return new VaultPublicRoute.Input("DRINK",v.pos,item.id);
+            }
+        }
+        if(TRAINING && (!Boolean.getBoolean("stability.trainAfterRescue") || rescues>=2)) for(var source:v.belongings) {
+            if ("strength".equals(v.source.rows.get("bottle"+source.id)) && v.actions(source).contains("DRINK"))
+                return new VaultPublicRoute.Input("DRINK",0,source.id);
+            if(!source.kind.matches("IDENTIFY|UPGRADE") || !v.actions(source).contains(source.kind)) continue;
+            for(var target:v.belongings) {
+                boolean wanted=source.kind.equals("IDENTIFY") ?
+                        "unknown".equals(v.source.rows.get("bottle"+target.id)) : target.slot.equals("ARMOR");
+                if(!wanted) continue;
+                int selected=v.scrollTarget(target,source.kind);
+                if(selected>0) return new VaultPublicRoute.Input(source.kind,selected,source.id);
             }
         }
         if(OVERLAP && shots<3 && rescues>=2) {
@@ -712,7 +734,7 @@ public final class MixedRoomStability {
                 boolean compound=Boolean.getBoolean("stability.compound") && ("timed-mine".equals(stage) || roundTrips);
                 boolean warp=v.source.rows.containsKey("warpdestination");
                 boolean returning=compound && v.stair>=0 && n>=1
-                        && (v.branch==1 || roundTrips && n%60==1);
+                        && (v.branch==1 || roundTrips && n%(TRAINING?28:60)==1);
                 if(!v.consent && (returning || warp || n==0 && first!=null && first.action.equals("TRAVEL"))) {
                     int other=1-seat;
                     images[other].refresh(clients[other]);

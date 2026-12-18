@@ -306,7 +306,7 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
     @Test public void unstableCombatAndActualReader() throws Exception {
         var pool=(HashMap<Class<? extends Scroll>,Float>)table("scrollChances");
         for(int seat=0;seat<2;seat++) for(Class<?> outcome:List.of(ScrollOfTerror.class,
-                ScrollOfRetribution.class,ScrollOfLullaby.class)) try(var g=room()) {
+                ScrollOfRetribution.class,ScrollOfLullaby.class,ScrollOfRage.class)) try(var g=room()) {
             Hero h=g.hero(seat), other=g.hero(1-seat);
             var rat=CoopMageTest.encounter(g,seat);
             g.observe(seat);
@@ -330,12 +330,56 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
                 assertNotNull(rat.buff(Blindness.class));
                 assertNotNull(h.buff(Weakness.class));
                 assertNull(other.buff(Weakness.class));
+            } else if(outcome==ScrollOfRage.class) {
+                assertNotNull(rat.buff(Amok.class));
+                assertNull(other.buff(Amok.class));
+                assertNull(h.buff(Amok.class));
             } else {
                 assertNotNull(rat.buff(Drowsy.class));
                 assertNotNull(h.buff(Drowsy.class));
                 assertNull(other.buff(Drowsy.class));
             }
             System.out.printf("ISOLATED unstable seat=%d seed=%d effect=%s consumed=1 time=1%n",seat,seed,outcome.getSimpleName());
+        }
+    }
+
+    // Exercise the native draw and hit without the scene-bound missile animation.
+    // This does not authorize environmental or collateral damage in a shared room.
+    @Test public void wildImpactWithoutScene() {
+        for (int seat=0;seat<2;seat++) for (Class<?> outcome : List.of(CursedWand.BurnAndFreeze.class,
+                CursedWand.RandomGas.class, CursedWand.Levitate.class)) try (var g=room()) {
+            var h=g.hero(seat);
+            var other=g.hero(1-seat);
+            var rat=CoopMageTest.encounter(g,seat);
+            var wild=new Recharge();
+            prepare(h,wild);
+            var bolt=new Ballistica(h.pos,rat.pos,Ballistica.PROJECTILE);
+            assertEquals(rat.pos,(int)bolt.collisionPos);
+            long seed=sample(()->CursedWand.randomValidEffect(wild,h,bolt,false).getClass(),outcome);
+            float before=h.cooldown();
+            Random.pushGenerator(seed);
+            try {
+                var actual=CursedWand.randomValidEffect(wild,h,bolt,false);
+                assertEquals(outcome,actual.getClass());
+                assertTrue(actual.effect(wild,h,bolt,false));
+                wild.afterZap(h);
+            } finally { Random.popGenerator(); }
+            if(outcome==CursedWand.BurnAndFreeze.class) {
+                assertTrue(h.buff(Frost.class)!=null && rat.buff(Burning.class)!=null
+                        || h.buff(Burning.class)!=null && rat.buff(Frost.class)!=null);
+            } else if(outcome==CursedWand.Levitate.class) {
+                assertNotNull(rat.buff(Levitation.class));
+            } else {
+                assertTrue(Dungeon.level.blobs.values().stream().anyMatch(b->
+                        b.getClass().getSimpleName().matches("(Confusion|Toxic|Paralytic)Gas") && b.cur[rat.pos]>0));
+            }
+            assertEquals(1,wild.quantity());
+            assertEquals(before+1,h.cooldown(),0.001);
+            assertNotNull(h.buff(ArtifactRecharge.class));
+            assertNotNull(h.buff(Recharging.class));
+            for(var type:List.of(Burning.class,Frost.class,Levitation.class,ArtifactRecharge.class,Recharging.class))
+                assertNull(other.buff(type));
+            System.out.printf("IMPACT seat=%d seed=%d effect=%s consumed=1 time=1 FX=omitted%n",seat,seed,outcome.getSimpleName());
         }
     }
 }
