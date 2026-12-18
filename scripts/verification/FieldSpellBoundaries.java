@@ -186,6 +186,7 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
     }
 
     public static final class NativeScroll extends UnstableSpell {
+        static Object chosen() { return curItem; }
         void cast(Hero h) {
             cast(h,ScrollOfRecharging.class);
         }
@@ -493,4 +494,133 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
     @Test public void nativeMirrorImage() throws Exception { for(int seat=0;seat<2;seat++) scroll(ScrollOfMirrorImage.class,seat); }
     @Test public void nativeMagicMapping() throws Exception { for(int seat=0;seat<2;seat++) scroll(ScrollOfMagicMapping.class,seat); }
     @Test public void nativeTeleportation() throws Exception { for(int seat=0;seat<2;seat++) scroll(ScrollOfTeleportation.class,seat); }
+
+    // Each invocation gets its own disposable backend. Never replay these choices in a campaign.
+    public static void main(String[] args) throws Exception {
+        FieldSpellBoundaries harness=new FieldSpellBoundaries();
+        harness.temporary.create();
+        harness.startBackend();
+        try {
+            int seat=Integer.parseInt(args[1]);
+            if (args[0].startsWith("ScrollOf")) surveySelector(args[0],seat);
+            else surveyEffect(args[0],seat);
+        } finally {
+            harness.stopBackend();
+            harness.temporary.delete();
+        }
+    }
+
+    private static void surveySelector(String name,int seat) throws Exception {
+        Class<?> expected=Class.forName(Scroll.class.getPackageName()+"."+name);
+        var pool=(HashMap<Class<? extends Scroll>,Float>)table("scrollChances");
+        try(var g=room()) {
+            Hero h=g.hero(seat), peer=g.hero(1-seat);
+            g.observe(seat);
+            h.fieldOfView=new boolean[Dungeon.level.length()];
+            Dungeon.level.updateDirectSight(h,h.fieldOfView);
+            h.checkVisibleMobs();
+            assertEquals(0,h.visibleEnemies());
+            var spell=new NativeScroll();
+            prepare(h,spell);
+            float before=h.cooldown();
+            int peerHP=peer.HP;
+            long seed=sample(()->Random.chances(pool),expected);
+            Random.pushGenerator(seed);
+            try { spell.cast(h,expected); } finally { Random.popGenerator(); }
+            assertEquals(1,spell.quantity());
+            var fld=InventoryScroll.class.getDeclaredField("itemSelector");
+            fld.setAccessible(true);
+            var selected=(InventoryScroll)NativeScroll.chosen();
+            var picker=(com.shatteredpixel.shatteredpixeldungeon.windows.WndBag.ItemSelector)fld.get(selected);
+            if(expected==ScrollOfRemoveCurse.class) {
+                var weapon=h.belongings.weapon;
+                weapon.cursed=true;
+                assertTrue(picker.itemSelectable(weapon));
+                assertTrue(ScrollOfRemoveCurse.uncurse(h,weapon));
+                assertFalse(weapon.cursed);
+            } else {
+                var target=new com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfStrength();
+                assertTrue(target.collect(h.belongings.backpack));
+                assertTrue(picker.itemSelectable(target));
+                if(expected==ScrollOfIdentify.class) {
+                    assertFalse(target.isIdentified());
+                    ScrollOfIdentify.IDItem(target);
+                    assertTrue(target.isIdentified());
+                } else {
+                    var result=ScrollOfTransmutation.changeItem(target);
+                    assertNotNull(result);
+                    assertNotEquals(result.getClass(),target.getClass());
+                }
+            }
+            selected.finishReading(h);
+            assertEquals(before+1,h.cooldown(),0.001);
+            assertEquals(peerHP,peer.HP);
+            System.out.printf("NATIVE_PART %s seat=%d seed=%d cost=1 time=1 selector=eligible FX_and_UI_callback=omitted%n", name,seat,seed);
+        }
+    }
+
+    private static void surveyEffect(String name,int seat) throws Exception {
+        Class<?> outcome=Class.forName(CursedWand.class.getName()+"$"+name);
+        try(var g=room()) {
+            Hero h=g.hero(seat), peer=g.hero(1-seat);
+            var rat=CoopMageTest.encounter(g,seat);
+            rat.HP=rat.HT=100;
+            int hp=h.HP, peerHP=peer.HP, first=h.pos, start=rat.pos, count=Dungeon.level.mobs.size();
+            Recharge wild=new Recharge();
+            prepare(h,wild);
+            var bolt=new Ballistica(h.pos,rat.pos,Ballistica.PROJECTILE);
+            assertEquals(rat.pos,(int)bolt.collisionPos);
+            if(name.equals("Geyser")) assertFalse(Dungeon.level.water[start]);
+            if(!((CursedWand.CursedEffect)outcome.getDeclaredConstructor().newInstance()).valid(wild,h,bolt,false)) {
+                System.out.printf("INELIGIBLE %s seat=%d%n",name,seat);
+                return;
+            }
+            long seed=sample(()->CursedWand.randomValidEffect(wild,h,bolt,false).getClass(),outcome);
+            float before=h.cooldown();
+            Random.pushGenerator(seed);
+            try {
+                var actual=CursedWand.randomValidEffect(wild,h,bolt,false);
+                assertEquals(outcome,actual.getClass());
+                System.out.printf("SELECTED %s seat=%d seed=%d%n",name,seat,seed);
+                if(name.equals("AbortRetryFail")) return; // Native renderer termination dialog
+                if(!actual.effect(wild,h,bolt,false)) {
+                    System.out.println("CALLBACK_REQUIRED "+name);
+                    return;
+                }
+                wild.afterZap(h);
+            } finally { Random.popGenerator(); }
+            assertEquals(1,wild.quantity());
+            assertEquals(before+1,h.cooldown(),0.001);
+            assertNotNull(h.buff(ArtifactRecharge.class));
+            assertNotNull(h.buff(Recharging.class));
+            assertNull(peer.buff(ArtifactRecharge.class));
+            if(name.equals("LightningBolt")) {
+                assertNotNull(peer.buff(Recharging.class));
+                assertNotNull(peer.buff(Paralysis.class));
+                assertTrue(peer.HP<peerHP);
+            } else assertNull(peer.buff(Recharging.class));
+            System.out.printf("OBSERVED %s seat=%d userLoss=%d peerLoss=%d targetLoss=%d casterDelta=%d ratDelta=%d countDelta=%d%n",
+                    name,seat,hp-h.HP,peerHP-peer.HP,100-rat.HP,h.pos-first,rat.pos-start,Dungeon.level.mobs.size()-count);
+            switch(name) {
+                case "HeroShapeShift": assertNotNull(h.buff(HeroDisguise.class)); break;
+                case "Petrify": assertNotNull(h.buff(TimeStasis.class)); break;
+                case "RandomTeleport": assertTrue(first!=h.pos || start!=rat.pos); break;
+                case "InterFloorTeleport": assertNotEquals(first,h.pos); break; // depth one fallback
+                case "SpawnGoldenMimic": assertTrue(Dungeon.level.mobs.stream().anyMatch(m->m.getClass().getSimpleName().equals("GoldenMimic"))); break;
+                case "SheepPolymorph": assertFalse(Dungeon.level.mobs.contains(rat)); break;
+                case "SummonMonsters": assertTrue(Dungeon.level.mobs.size()>count); break;
+                case "LightningBolt": assertTrue(rat.HP<100); break;
+                case "Geyser": assertTrue(Dungeon.level.water[start]); break;
+                case "ForestFire":
+                    assertTrue(Dungeon.level.blobs.keySet().stream().anyMatch(c->c.getSimpleName().equals("Regrowth")));
+                    assertTrue(Dungeon.level.blobs.keySet().stream().anyMatch(c->c.getSimpleName().equals("Fire")));
+                    break;
+                case "GravityChaos": assertNotNull(h.buff(GravityChaosTracker.class)); break;
+                case "SuperNova": assertNotNull(Dungeon.hero.buff(SuperNovaTracker.class)); break;
+                case "SinkHole": assertNotNull(Dungeon.hero.buff(com.shatteredpixel.shatteredpixeldungeon.levels.traps.PitfallTrap.DelayedPit.class)); break;
+                default: return;
+            }
+            System.out.printf("NATIVE_PART %s seat=%d seed=%d cost=1 time=1 FX=omitted primaryCaster=%s%n",name,seat,seed,h==Dungeon.hero);
+        }
+    }
 }

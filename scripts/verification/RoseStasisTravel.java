@@ -21,6 +21,13 @@ public class RoseStasisTravel extends HeadlessDungeon {
         try (CoopSession room = CoopSession.open(571,11,HeroClass.CLERIC)) {
             room.join(22,HeroClass.CLERIC);
             if (mine) MiningBranchTest.prepareEntrance(room,571);
+            // Isolate transport from damage taken during the staged descent to the mine.
+            if (mine && Boolean.getBoolean("rose.transportOnly")) for (int i=0;i<2;i++) {
+                Hero h=room.hero(i);
+                assertTrue(h.isAlive());
+                System.out.println("MINE_FIXTURE seat="+i+" arrivalHP="+h.HP+" max="+h.HT);
+                h.HP=h.HT;
+            }
             StagedInput equip = RoseCompanionTest.stage(room,seat,"roseoutfit");
             Hero hero = room.hero(seat);
             DriedRose rose = hero.belongings.getItem(DriedRose.class);

@@ -35,6 +35,10 @@ public class VaultAscentRoutes extends HeadlessDungeon {
                             game.life(seat),h.HP,h.pos);
                 }
                 actors("before_exit_setup");
+                for (int seat=0;seat<2;seat++) {
+                    assertEquals("Staged hero lost before exit placement, seat "+seat,
+                            CoopSession.Life.ALIVE,game.life(seat));
+                }
                 YogArenaTest.awaitExit(game);
                 actors("after_exit_setup");
                 CoopFloorsTest.cross(game);

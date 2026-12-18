@@ -92,4 +92,56 @@ public final class FrostResidency extends HeadlessDungeon {
         }
         assertTrue(Actor.all().isEmpty());
     }
+
+    @Test public void aReplacementBlockerHoldsTheOriginalMeatUntilTheLastRemoval() throws Exception {
+        int pos;
+        long oldId, nextId;
+        Bundle save;
+        try(var g=SkeletonInsertTest.room()) {
+            pos=CoopMageTest.encounter(g,0).pos-3;
+            assertNull(Dungeon.level.heaps.get(pos));
+            GameScene.add(Blob.seed(pos,3,Freezing.class));
+            var first=new PotionOfCleansing();
+            Dungeon.level.drop(first,pos);
+            g.checkpoint();
+            oldId=g.ownership.identity(first);
+            advance(g,6);
+            var meat=new MysteryMeat();
+            Dungeon.level.drop(meat,pos);
+            advance(g,10);
+            var heap=Dungeon.level.heaps.get(pos);
+            assertTrue(heap.items.contains(meat));
+            assertTrue(heap.items.contains(first));
+            heap.remove(first);
+            Dungeon.level.drop(first,pos+Dungeon.level.width());
+            var second=new PotionOfCleansing();
+            Dungeon.level.drop(second,pos);
+            save=g.checkpoint();
+            nextId=g.ownership.identity(second);
+            assertNotEquals(oldId,nextId);
+            assertEquals(oldId,g.ownership.identity(first));
+        }
+        try(var g=CoopSession.restore(save)) {
+            advance(g,60);
+            var heap=Dungeon.level.heaps.get(pos);
+            var next=heap.items.stream().filter(PotionOfCleansing.class::isInstance).findFirst().orElseThrow();
+            assertEquals(nextId,g.ownership.identity(next));
+            assertEquals(3,((Freezing)Dungeon.level.blobs.get(Freezing.class)).cur[pos]);
+            assertEquals(2,heap.items.size());
+            heap.remove(next);
+            Dungeon.level.drop(next,pos-Dungeon.level.width());
+            advance(g,20);
+            assertEquals(1,heap.items.size());
+            assertTrue(heap.peek() instanceof FrozenCarpaccio);
+            assertEquals(0,((Freezing)Dungeon.level.blobs.get(Freezing.class)).volume);
+            save=g.checkpoint();
+        }
+        try(var g=CoopSession.restore(save)) {
+            advance(g,4);
+            assertEquals(1,Dungeon.level.heaps.get(pos).items.size());
+            assertTrue(Dungeon.level.heaps.get(pos).peek() instanceof FrozenCarpaccio);
+            System.out.printf("REPLACED pos=%d old=%d new=%d volume=0 frozen=1%n",pos,oldId,nextId);
+        }
+        assertTrue(Actor.all().isEmpty());
+    }
 }

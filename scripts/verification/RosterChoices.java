@@ -44,6 +44,34 @@ public final class RosterChoices extends HeadlessDungeon {
         }
     }
 
+    @Test public void aFullBagLeavesTheSingleMaskOnTheFloor() {
+        for (int seat=0;seat<2;seat++) {
+            try (var g=CoopSession.open(578,11,HeroClass.ROGUE)) {
+                g.join(22,HeroClass.CLERIC);
+                int cell=TenguArenaTest.prepareSocket(g,"claim");
+                SewerBeeTest.offer(g,seat);
+                if (g.hero(1-seat).pos==cell) CavesBossTest.beside(g,1-seat,cell);
+                var hero=g.hero(seat);
+                hero.pos=cell;
+                g.observe(seat);
+                var mask=(TengusMask)Dungeon.level.heaps.get(cell).peek();
+                var bag=hero.belongings.backpack;
+                while (bag.items.size()<bag.capacity())
+                    assertTrue(new com.shatteredpixel.shatteredpixeldungeon.items.armor.ClothArmor().collect(bag));
+                long turn=g.turn();
+                long id=g.ownership.identity(mask);
+                assertFalse(step(g,PICK_UP,cell,mask));
+                assertEquals(turn,g.turn());
+                assertSame(mask,Dungeon.level.heaps.get(cell).peek());
+                assertEquals(id,g.ownership.identity(mask));
+                assertEquals(1,mask.quantity());
+                assertFalse(hero.belongings.contains(mask));
+                assertFalse(g.hero(1-seat).belongings.contains(mask));
+                assertTrue(step(g,WAIT,0,null));
+            }
+        }
+    }
+
     @Test public void separateChoicesAcrossSaves() {
         for(int owner=0;owner<2;owner++) {
             for(var rogue:HeroClass.ROGUE.subClasses()) for(var cleric:HeroClass.CLERIC.subClasses()) {
