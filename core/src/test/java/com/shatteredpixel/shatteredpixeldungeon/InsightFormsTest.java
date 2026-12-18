@@ -73,6 +73,11 @@ public class InsightFormsTest extends HeadlessDungeon {
                 var peer=game.hero(1-seat);
                 var armor=(ClassArmor)hero.belongings.armor();
                 assertFalse(step(game,CoopSession.Action.valueOf(cast.verb),peer.pos,armor));
+                // This assertion measures impact and ammo disposal. Isolate a hit,
+                // as in the broken projectile fixture, without changing gameplay.
+                if(choice.form==Talent.MIND_FORM && choice!=Choice.THROWING_STONE && choice!=Choice.THROWING_KNIFE)
+                    com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff.prolong(
+                            Actor.findChar(cast.cell),com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Paralysis.class,20);
                 float before=armor.charge;
                 int hunger=hero.buff(Hunger.class).hunger();
                 assertTrue(step(game,CoopSession.Action.valueOf(cast.verb),cast.cell,armor));

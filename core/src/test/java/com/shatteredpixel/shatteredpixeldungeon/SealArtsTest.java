@@ -535,30 +535,43 @@ public class SealArtsTest extends HeadlessDungeon {
     }
 
     @Test public void aBrokenProjectileRemainsPersonalDiscoveryWithoutUnlockingAnUnsupportedForm() {
+        // Spike now has a Mind form. Exercise its positive path as well
+        // as the original negative invariant with an unsupported spear.
+        for (boolean supported : new boolean[]{false,true}) {
+            brokenDiscovery(supported);
+        }
+    }
+
+    private void brokenDiscovery(boolean supported) {
         for (int seat = 0; seat < 2; seat++) {
             Bundle save;
             try (CoopSession game = CoopSession.open(572,11,HeroClass.CLERIC)) {
                 game.join(22,HeroClass.CLERIC);
                 Rat rat = CoopMageTest.encounter(game,seat);
                 SewerBeeTest.offer(game,seat);
-                var spike = new com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingSpike();
-                spike.quantity(1);
-                spike.identify();
-                spike.damage(spike.durabilityLeft());
-                assertTrue(spike.collect(game.hero(seat).belongings.backpack));
+                var projectile = supported
+                        ? new com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingSpike()
+                        : new com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.FishingSpear();
+                projectile.quantity(1);
+                projectile.identify();
+                projectile.damage(projectile.durabilityLeft());
+                assertTrue(projectile.collect(game.hero(seat).belongings.backpack));
                 Buff.prolong(rat,Paralysis.class,20);
-                assertTrue(CoopFloorsTest.step(game,CoopSession.Action.THROW,rat.pos,spike));
-                assertFalse(game.hero(seat).belongings.contains(spike));
+                assertTrue(CoopFloorsTest.step(game,CoopSession.Action.THROW,rat.pos,projectile));
+                assertFalse(game.hero(seat).belongings.contains(projectile));
                 assertTrue(rat.HP < rat.HT);
-                assertTrue(spike.durabilityLeft() <= 0);
+                assertTrue(projectile.durabilityLeft() <= 0);
                 save = game.checkpoint();
             }
             try (CoopSession restored = CoopSession.restore(save)) {
                 Bundle next = restored.checkpoint();
-                String name = com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingSpike.class.getName();
+                String name = (supported
+                        ? com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingSpike.class
+                        : com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.FishingSpear.class).getName();
                 assertTrue(java.util.Arrays.asList(next.getStringArray("discovered"+seat)).contains(name));
                 assertFalse(java.util.Arrays.asList(next.getStringArray("discovered"+(1-seat))).contains(name));
-                for (TrinityDiscoveries.Choice choice : TrinityDiscoveries.Choice.values())
+                if (supported) assertEquals(name, TrinityDiscoveries.Choice.THROWING_SPIKE.effect.getName());
+                else for (TrinityDiscoveries.Choice choice : TrinityDiscoveries.Choice.values())
                     assertNotEquals(name, choice.effect.getName());
             }
         }
