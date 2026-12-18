@@ -674,7 +674,7 @@ final class SeatProjection {
                         remembered.remove(choice);
                     }
                     com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.RecallInscription.UsedItemTracker imprint=hero.buff(com.shatteredpixel.shatteredpixeldungeon.actors.hero.spells.RecallInscription.UsedItemTracker.class);
-                    if (imprint!=null && imprint.item==com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify.class && CoopSession.equipmentForScroll(item) && !item.isIdentified())
+                    if (imprint!=null && imprint.item==com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify.class && CoopSession.identifyTarget(item))
                         rows.put("recallitem"+ids.get(item),Integer.toString(selection));
                     if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome && hero.heroClass==HeroClass.CLERIC) {
                         com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome tome=(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.HolyTome)item;
@@ -755,8 +755,26 @@ final class SeatProjection {
                             if (!SpiritBow.supportedCoopEnchantment(bow)) rows.put("bowlimited"+id,"1");
                         }
                     }
-                    if (CoopSession.equipmentForScroll(item))
-                        rows.put("select"+ids.get(item),selection+","+(item.isUpgradable()?1:0)+","+(item.isIdentified()?0:1));
+                    // Public appraisal only. Do not probe a hidden curse, level or potion effect.
+                    if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion) {
+                        if (!item.isIdentified()) rows.put("bottle"+ids.get(item),"unknown");
+                        else if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfStrength)
+                            rows.put("bottle"+ids.get(item),"strength");
+                    }
+                    if (item.isIdentified() && CoopSession.basicArmorType(item)) {
+                        var armor=(com.shatteredpixel.shatteredpixeldungeon.items.armor.Armor)item;
+                        rows.put("appraisal"+ids.get(item),"A,"+armor.tier+","+armor.STRReq()+","+armor.cursed
+                                +","+armor.DRMin()+","+armor.DRMax());
+                    } else if (item.isIdentified() && CoopSession.basicWeaponType(item)
+                            && item instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon) {
+                        var weapon=(com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.MeleeWeapon)item;
+                        rows.put("appraisal"+ids.get(item),"W,"+weapon.tier+","+weapon.STRReq()+","+weapon.cursed
+                                +","+weapon.previewReach(hero)+","+weapon.delayFactor(hero));
+                    }
+                    boolean upgrade = CoopSession.upgradeTarget(item);
+                    boolean identify = CoopSession.identifyTarget(item);
+                    if (upgrade || identify)
+                        rows.put("select"+ids.get(item),selection+","+(upgrade?1:0)+","+(identify?1:0));
                     // Only an owned item in this seat's actual inventory gets a shortcut reference.
                     String token=StateImage.hash(shortcutSalt+"/item/"+game.ownership.identity(item)).substring(0,32);
                     rows.put("ref"+ids.get(item),token);

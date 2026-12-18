@@ -214,7 +214,8 @@ public final class CoopReading {
             return CoopTransmutation.artifactTarget(hero,(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.Artifact)target);
         if (type == ScrollOfTransmutation.class)
             return CoopTransmutation.accepts(hero, target, phase == Phase.KNOWN && source == game.ownership.identity(target));
-        return type == ScrollOfRemoveCurse.class ? ScrollOfRemoveCurse.uncursable(hero, target) : !target.isIdentified();
+        if (type == ScrollOfUpgrade.class) return CoopSession.upgradeTarget(target);
+        return type == ScrollOfRemoveCurse.class ? ScrollOfRemoveCurse.uncursable(hero, target) : CoopSession.identifyTarget(target);
     }
 
     private Item owned(CoopSession game, Hero hero, long id) {
@@ -242,6 +243,11 @@ public final class CoopReading {
         if (scroll == null) return false;
         if (type == ScrollOfTransmutation.class) {
             CoopTransmutation.apply(game, hero, target, scroll);
+            return true;
+        }
+        if (type == ScrollOfUpgrade.class) {
+            scroll.finishReading(hero);
+            ((ScrollOfUpgrade)scroll).upgradeFor(hero, target);
             return true;
         }
         if (type == ScrollOfRemoveCurse.class) {
@@ -330,9 +336,13 @@ public final class CoopReading {
         if ((phase == Phase.KNOWN || phase == Phase.CONSUMED)
                 && ScrollOfTransmutation.class.getSimpleName().equals(data.getString("type")))
             type = ScrollOfTransmutation.class;
+        // Only a previously unknown physical upgrade can leave this pending
+        // selector. Never make it a book draw or an anonymous free upgrade.
+        if (phase == Phase.CONSUMED && ScrollOfUpgrade.class.getSimpleName().equals(data.getString("type")))
+            type = ScrollOfUpgrade.class;
         if (hero == null || hero.id() != data.getInt("reader") || source <= 0 || source > ceiling || type == null
                 || !data.contains("consumed") || consumed < 0 || consumed > ceiling || (phase == Phase.CONSUMED) != (consumed > 0)
-                || phase != Phase.CHOICE && type != ScrollOfSirensSong.class && type != ScrollOfTransmutation.class && !inventory(type))
+                || phase != Phase.CHOICE && type != ScrollOfSirensSong.class && type != ScrollOfTransmutation.class && type != ScrollOfUpgrade.class && !inventory(type))
             throw new IllegalArgumentException("Invalid pending reader");
         CoopReading result = new CoopReading(hero, source, type, phase, consumed);
         Item item = result.owned(game, hero, source);

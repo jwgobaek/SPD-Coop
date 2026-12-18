@@ -1158,6 +1158,15 @@ public final class CoopSession implements AutoCloseable {
                 || basicMissile(item) && item.isUpgradable();
     }
 
+    public static boolean upgradeTarget(Item item) {
+        return equipmentForScroll(item) && item.isUpgradable();
+    }
+
+    // Same filter as the original ScrollOfIdentify inventory selector.
+    public static boolean identifyTarget(Item item) {
+        return item != null && !item.isIdentified();
+    }
+
     public static boolean upperMissile(Item item) {
         if (item==null) return false;
         Class<?> type=item.getClass();
@@ -1304,8 +1313,8 @@ public final class CoopSession implements AutoCloseable {
         int index=0;
         for (Item target:reader.belongings) {
             if (++index!=selection) continue;
-            if (!equipmentForScroll(target) || ownership.owner(target)!=playerOf(reader)) return false;
-            if (action==Action.UPGRADE ? !target.isUpgradable() : target.isIdentified()) return false;
+            if (ownership.owner(target)!=playerOf(reader)) return false;
+            if (action==Action.UPGRADE ? !upgradeTarget(target) : !identifyTarget(target)) return false;
             Scroll scroll=(Scroll)source.detach(reader.belongings.backpack);
             if (scroll==null) throw new IllegalStateException("Scroll missing at commit");
             if (action==Action.UPGRADE) {
@@ -1313,6 +1322,7 @@ public final class CoopSession implements AutoCloseable {
                 ((ScrollOfUpgrade)scroll).upgradeFor(reader,target);
             } else {
                 ScrollOfIdentify.IDItem(target);
+                witnessOwned(target);
                 scroll.finishReading(reader);
             }
             return true;
@@ -1620,7 +1630,7 @@ public final class CoopSession implements AutoCloseable {
                         if (reference==null || ownership.owner(reference)!=player) return false;
                         if (action==Action.RECALL_INSCRIPTION) {
                             RecallInscription.UsedItemTracker imprint=hero.buff(RecallInscription.UsedItemTracker.class);
-                            if (imprint==null || imprint.item!=ScrollOfIdentify.class || !equipmentForScroll(reference) || reference.isIdentified()) return false;
+                            if (imprint==null || imprint.item!=ScrollOfIdentify.class || !identifyTarget(reference)) return false;
                             ScrollOfIdentify copy=new ScrollOfIdentify();
                             copy.anonymize();
                             copy.talentChance=0;
@@ -2211,7 +2221,8 @@ public final class CoopSession implements AutoCloseable {
                     reading = null;
                     break;
                 case READ_SCROLL:
-                    if (item instanceof ScrollOfRemoveCurse || item instanceof ScrollOfTransmutation || item instanceof ScrollOfSirensSong || item instanceof ScrollOfIdentify && !((Scroll)item).isKnown()) {
+                    if (item instanceof ScrollOfRemoveCurse || item instanceof ScrollOfTransmutation || item instanceof ScrollOfSirensSong
+                            || (item instanceof ScrollOfIdentify || item instanceof ScrollOfUpgrade) && !((Scroll)item).isKnown()) {
                         if (cell != 0 || ownership.owner(item) != player || !hero.belongings.backpack.contains(item)
                                 || !CoopReading.readable(hero, item)) return false;
                         reading = CoopReading.begin(this, hero, (Scroll)item);
