@@ -11,6 +11,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("classpath", help="core test runtime, using absolute paths")
     parser.add_argument("seeds", nargs="+", type=int)
+    parser.add_argument("--vault", action="store_true", help="Trace the separate seed 572 vault fixture only.")
     parser.add_argument("--orders", action="store_true", help="log actor and input order with world state digests")
     order = parser.add_mutually_exclusive_group()
     order.add_argument("--ordered-subjects", action="store_true", help="Explicitly select the default lowest-cell rule.")
@@ -19,6 +20,8 @@ def main():
     origin.add_argument("--save-start", type=Path, help="Capture a new synthetic D1 fixture before any staged actions.")
     origin.add_argument("--resume-start", type=Path, help="Repeat from the same synthetic D1 file with its original RNG stream.")
     args = parser.parse_args()
+    if args.vault and (args.seeds != [572] or args.save_start or args.resume_start):
+        parser.error("Vault uses its fixed 572 fixture and has no D1 checkpoint option.")
     if (args.ordered_subjects or args.legacy_subjects) and not args.resume_start:
         parser.error("Use a fixed --resume-start fixture to compare the staged D20 tie-break.")
     if (args.save_start or args.resume_start) and (not args.orders or len(args.seeds) != 1):
@@ -45,6 +48,8 @@ def main():
             if (beforeHit>0 && HP<=0) com.shatteredpixel.shatteredpixeldungeon.VaultAscentRoutes.actors("fatal_hit");
         }
         """
+    if args.vault:
+        trace = trace.replace("Dungeon.depth == 25", "Dungeon.level instanceof "+package+".levels.VaultLevel").replace("YOG_HP", "VAULT_HP")
     with tempfile.TemporaryDirectory(prefix="spd-yog-diagnostic-") as folder:
         probe = Path(folder) / "Char.java"
         probe.write_text(original.replace(boundary, trace + boundary))
@@ -117,8 +122,9 @@ def main():
             startup.append("-Dtrace.subjects=true")
         if args.legacy_subjects:
             startup.append("-Dtrace.legacySubjects=true")
+        targets = ["--vault"] if args.vault else list(map(str, args.seeds))
         result = subprocess.run(["java", "-Xmx512m", *startup, "-cp", folder + os.pathsep + args.classpath,
-                                 package + ".VaultAscentRoutes", *map(str, args.seeds)], cwd=assets)
+                                 package + ".VaultAscentRoutes", *targets], cwd=assets)
         raise SystemExit(result.returncode)
 
 

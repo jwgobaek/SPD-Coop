@@ -86,10 +86,14 @@ public class VaultAscentRoutes extends HeadlessDungeon {
                 System.out.printf("VAULT_START\t%d\t%d\t%d\t%d\t%s%n",seat,h.lvl,h.STR,h.HP,
                         h.belongings.weapon()==null?"unarmed":h.belongings.weapon().getClass().getSimpleName());
             }
+            actors("vault_before_entry");
             VaultElementalTest.move(game,center+3*offset);
+            actors("vault_spawn");
             int actions=1;
             while(VaultElementalTest.boss()!=null && !game.defeated() && !game.stopped() && actions<250) {
+                actors("vault_before_strike");
                 VaultElementalTest.strike(game);actions++;
+                actors("vault_after_strike");
             }
             VaultBossElemental boss=VaultElementalTest.boss();
             System.out.printf("VAULT_RESULT\t%d\t%s\t%d\t%d\t%d%n",actions,game.defeated()?"party defeat":game.stopReason(),boss==null?0:boss.HP,game.hero(0).HP,game.hero(1).HP);
@@ -100,7 +104,9 @@ public class VaultAscentRoutes extends HeadlessDungeon {
         VaultAscentRoutes p=new VaultAscentRoutes();p.temporary.create();p.startBackend();
         try {
             ArrayList<Integer> failures=new ArrayList<>();
-            if (args.length>0) {
+            if (args.length==1 && args[0].equals("--vault")) {
+                vaultTrial();
+            } else if (args.length>0) {
                 for (String value:args) {
                     int seed=Integer.parseInt(value);
                     if (!seededRoute(seed)) failures.add(seed);
