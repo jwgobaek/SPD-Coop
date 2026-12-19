@@ -2362,7 +2362,7 @@ public final class CoopSession implements AutoCloseable {
                         item.finishThrow(hero,landing,null,item.castDelay(hero,landing));
                         break;
                     }
-                    if (basicFood(item) || CoopConsumables.thrownStone(item) || CoopConsumables.throwablePotion(item)) {
+                    if (basicFood(item) || CoopConsumables.thrownStone(item) || CoopConsumables.throwablePotion(this,item)) {
                         if (ownership.owner(item)!=player || !hero.belongings.backpack.contains(item) || !level.insideMap(cell)
                                 || !knowledge(activeSeat).visible(cell) || cell==hero.pos) return false;
                         int landing=item.throwPos(hero,cell);

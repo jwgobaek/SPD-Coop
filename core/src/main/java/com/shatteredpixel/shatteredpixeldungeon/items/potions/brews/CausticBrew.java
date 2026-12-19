@@ -49,14 +49,14 @@ public class CausticBrew extends Brew {
 	public void shatter(int cell) {
 
 		splash( cell );
-		if (Dungeon.level.heroFOV[cell]) {
+		if (Dungeon.coop == null && Dungeon.level.heroFOV[cell]) {
 			Sample.INSTANCE.play( Assets.Sounds.SHATTER );
 		}
 		
 		PathFinder.buildDistanceMap( cell, BArray.not( Dungeon.level.solid, null ), 3 );
 		for (int i = 0; i < PathFinder.distance.length; i++) {
 			if (PathFinder.distance[i] < Integer.MAX_VALUE) {
-				Splash.at( i, 0x000000, 5);
+				if (Dungeon.coop == null) Splash.at( i, 0x000000, 5);
 				Char ch = Actor.findChar(i);
 				
 				if (ch != null){

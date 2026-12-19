@@ -8,7 +8,8 @@ import com.watabou.utils.BArray;
 import com.watabou.utils.PathFinder;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.*;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.*;
-import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfEarthenArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.*;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.brews.*;
 import com.shatteredpixel.shatteredpixeldungeon.items.stones.*;
 
 public final class CoopConsumables {
@@ -46,6 +47,16 @@ public final class CoopConsumables {
                 || item instanceof PotionOfInvisibility || item instanceof PotionOfPurity
                 || item instanceof PotionOfLevitation || item instanceof PotionOfMindVision
                 || item instanceof PotionOfExperience || item instanceof PotionOfStrength;
+    }
+
+    /** Only the opt-in environmental trial permits persistent area hazards. */
+    public static boolean throwablePotion(CoopSession game, Item item) {
+        if (throwablePotion(item)) return true;
+        if (!game.elementalTrial() || !(item instanceof Potion) || !((Potion)item).isKnown()) return false;
+        Class<?> type=item.getClass();
+        return type==BlizzardBrew.class || type==CausticBrew.class || type==ShockingBrew.class
+                || type==InfernalBrew.class || type==PotionOfCorrosiveGas.class
+                || type==PotionOfShroudingFog.class || type==PotionOfStormClouds.class;
     }
 
     public static boolean throwablePotion(Item item) {

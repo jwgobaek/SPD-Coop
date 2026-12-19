@@ -867,7 +867,7 @@ final class SeatProjection {
         }
         if (com.shatteredpixel.shatteredpixeldungeon.CoopConsumables.thrownStone(item)) kind="THROW_STONE";
         if (com.shatteredpixel.shatteredpixeldungeon.CoopConsumables.drinkable(game,item) && kind.equals("OTHER")) kind="POTION";
-        if (!slot.startsWith("F") && com.shatteredpixel.shatteredpixeldungeon.CoopConsumables.throwablePotion(item))
+        if (!slot.startsWith("F") && com.shatteredpixel.shatteredpixeldungeon.CoopConsumables.throwablePotion(game,item))
             rows.put("potionthrow"+id, "1");
         if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.stones.StoneOfDeepSleep) kind="SLEEP_STONE";
         if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHaste
