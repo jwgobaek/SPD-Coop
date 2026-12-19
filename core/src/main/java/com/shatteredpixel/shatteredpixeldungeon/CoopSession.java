@@ -1151,6 +1151,16 @@ public final class CoopSession implements AutoCloseable {
         }
         if (!(item instanceof Food)) return false;
         Class<?> type=item.getClass();
+        if (type==com.shatteredpixel.shatteredpixeldungeon.items.food.Pasty.class) {
+            // The Lunar serving creates an extra item and Pride targets a UI-selected enemy.
+            // Do not substitute a normal meal when a holiday has no authoritative path.
+            switch (com.shatteredpixel.shatteredpixeldungeon.utils.Holiday.getCurrentHoliday()) {
+                case LUNAR_NEW_YEAR: case PRIDE: return false;
+                default: return true;
+            }
+        }
+        if (type==com.shatteredpixel.shatteredpixeldungeon.items.food.MysteryMeat.class)
+            return Dungeon.coop!=null && Dungeon.coop.elementalTrial(); // native fire can spread
         return type==Food.class || type==SmallRation.class || type==SupplyRation.class
                 || type==com.shatteredpixel.shatteredpixeldungeon.items.food.Berry.class
                 || type==com.shatteredpixel.shatteredpixeldungeon.items.food.ChargrilledMeat.class
