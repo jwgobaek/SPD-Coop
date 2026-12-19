@@ -89,7 +89,12 @@ public final class TrinityDiscoveries {
         VORPAL(-157, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Vorpal.class),
         FISHING_SPEAR(-158, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.FishingSpear.class),
         FORESIGHT(-159, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TalismanOfForesight.class),
-        THIEVERY(-160, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.artifacts.MasterThievesArmband.class);
+        THIEVERY(-160, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.artifacts.MasterThievesArmband.class),
+        LUCKY(-161, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Lucky.class),
+        ELDRITCH(-162, Talent.BODY_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Eldritch.class),
+        THROWING_DART(-163, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.darts.Dart.class),
+        THROWING_STAR(-164, Talent.MIND_FORM, com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.Shuriken.class),
+        ROSE(-165, Talent.SPIRIT_FORM, com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose.class);
 
         public final int target;
         public final Talent form;

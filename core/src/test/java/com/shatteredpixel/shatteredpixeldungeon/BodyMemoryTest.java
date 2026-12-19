@@ -55,6 +55,9 @@ public class BodyMemoryTest extends HeadlessDungeon {
     @Test public void kineticCarriesOverkillForItsOwner() throws Exception { verify("KINETIC"); }
     @Test public void vorpalBleedsOnlyTheTarget() throws Exception { verify("VORPAL"); }
 
+    @Test public void bodyLuckMarksOnlyTheTarget() throws Exception { verify("LUCKY"); }
+    @Test public void bodyEldritchFrightensWitnesses() throws Exception { verify("ELDRITCH"); }
+
     private void verify(String name) throws Exception {
         String old=System.setProperty("spd.selector.glyph",name);
         try {
@@ -94,7 +97,7 @@ public class BodyMemoryTest extends HeadlessDungeon {
                     assertEquals(actor,h.buff(BodyFormBuff.class).id());
                     assertTrue(SealArtsTest.published(g,"trinity",seat));
                     var peer=g.hero(1-seat);
-                    if (name.matches("PROJECTING|VAMPIRIC|VENOMOUS|KINETIC|VORPAL")) {
+                    if (name.matches("PROJECTING|VAMPIRIC|VENOMOUS|KINETIC|VORPAL|LUCKY|ELDRITCH")) {
                         var foe=CoopMageTest.encounter(g,seat);
                         var weapon=(com.shatteredpixel.shatteredpixeldungeon.items.weapon.Weapon)h.belongings.weapon();
                         assertNull(peer.buff(BodyFormBuff.class));
@@ -103,6 +106,22 @@ public class BodyMemoryTest extends HeadlessDungeon {
                             assertEquals(1,weapon.previewReach(peer));
                             foe.pos=h.pos+2;
                             assertTrue(h.canAttack(foe));
+                        } else if (name.equals("LUCKY")) {
+                            var mark=com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Lucky.LuckProc.class;
+                            for(int i=0;i<160 && foe.buff(mark)==null;i++) weapon.proc(h,foe,1);
+                            assertNotNull(foe.buff(mark));
+                            assertNull(peer.buff(mark));
+                        } else if (name.equals("ELDRITCH")) {
+                            var witness=new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Rat();
+                            witness.pos=h.pos-1;
+                            Dungeon.level.mobs.add(witness);
+                            Actor.add(witness);
+                            witness.fieldOfView=new boolean[Dungeon.level.length()];
+                            witness.fieldOfView[h.pos]=true;
+                            var fear=com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Terror.class;
+                            for(int i=0;i<120 && witness.buff(fear)==null;i++) weapon.proc(h,foe,1);
+                            assertEquals(h.id(),witness.buff(fear).object);
+                            assertNull(peer.buff(fear));
                         } else if (name.equals("KINETIC")) {
                             foe.damage(weapon.proc(h,foe,foe.HT+12),h);
                             assertNotNull(h.buff(com.shatteredpixel.shatteredpixeldungeon.items.weapon.enchantments.Kinetic.ConservedDamage.class));

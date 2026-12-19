@@ -48,7 +48,7 @@ public class Eldritch extends Weapon.Enchantment {
 
 			float powerMulti = Math.max(1f, procChance);
 
-			for (Char ch : Actor.chars()){
+			for (Char ch : Actor.areaTargets()){
 				if (ch == attacker || ch == defender || ch.alignment == attacker.alignment){
 					continue;
 				}

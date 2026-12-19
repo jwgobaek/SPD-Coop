@@ -189,7 +189,7 @@ public class Trinity extends ArmorAbility {
 
     public boolean useSpirit(Hero hero,ClassArmor armor,int cell) {
         if (!targetedSpirit() && cell!=hero.pos) return false;
-        if (hero.buff(MagicImmune.class)!=null || !(targetedSpirit() || spiritForm instanceof ChaliceOfBlood || spiritForm instanceof HornOfPlenty
+        if (hero.buff(MagicImmune.class)!=null || !(targetedSpirit() || spiritForm instanceof ChaliceOfBlood || spiritForm instanceof HornOfPlenty || spiritForm instanceof DriedRose
                 || spiritForm instanceof Ring && TrinityDiscoveries.supportsSpiritRing((Ring)spiritForm))) return false;
         if (hero.belongings.artifact()!=null && hero.belongings.artifact().getClass()==spiritForm.getClass()) return false;
         float cost=trinityChargeUsePerEffect(hero,spiritForm.getClass());
@@ -206,6 +206,13 @@ public class Trinity extends ArmorAbility {
         }
         if (spiritForm instanceof Artifact)
             ((Artifact)spiritForm).resetForTrinity(SpiritForm.artifactLevel(hero));
+        if (spiritForm instanceof DriedRose) {
+            Invisibility.dispel(hero);
+            SpiritForm.summonWraith(hero);
+            armor.charge-=cost;
+            armor.updateQuickslot();
+            return true;
+        }
         if (spiritForm instanceof HornOfPlenty) {
             Invisibility.dispel(hero);
             ((HornOfPlenty)spiritForm).doEatEffect(hero,1);

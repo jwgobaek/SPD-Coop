@@ -368,6 +368,7 @@ abstract public class MissileWeapon extends Weapon {
                 || this instanceof ThrowingSpike || this instanceof ThrowingClub
                 || this instanceof ThrowingSpear || this instanceof ThrowingHammer
                 || this instanceof Bolas || this instanceof Kunai || this instanceof Javelin
+                || this instanceof Shuriken || getClass()==Dart.class
                 || this instanceof Tomahawk || this instanceof Trident || this instanceof FishingSpear)
                 || super.throwPos(user,cell)!=cell || user.hasTalent(Talent.SHARED_ENCHANTMENT)) return false;
         level(2 + user.pointsInTalent(Talent.MIND_FORM));

@@ -72,6 +72,10 @@ public class InsightFormsTest extends HeadlessDungeon {
     @Test public void scryFromMemory() throws Exception { verify(Choice.FORESIGHT); }
     @Test public void distractFromMemory() throws Exception { verify(Choice.THIEVERY); }
 
+    @Test public void projectedDart() throws Exception { verify(Choice.THROWING_DART); }
+    @Test public void projectedStar() throws Exception { verify(Choice.THROWING_STAR); }
+    @Test public void spiritRoseSummonsOneAlly() throws Exception { verify(Choice.ROSE); }
+
     private void verify(Choice choice) throws Exception {
         for(int seat=0;seat<2;seat++) {
             StagedInput cast;
@@ -112,6 +116,9 @@ public class InsightFormsTest extends HeadlessDungeon {
                 } else if(choice==Choice.FORESIGHT) {
                     assertNotNull(hero.buff(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TalismanOfForesight.CharAwareness.class));
                     assertNull(peer.buff(com.shatteredpixel.shatteredpixeldungeon.items.artifacts.TalismanOfForesight.CharAwareness.class));
+                } else if(choice==Choice.ROSE) {
+                    assertEquals(1,Dungeon.level.mobs.stream().filter(m->m instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Wraith
+                            && m.HT==52 && m.alignment==hero.alignment).count());
                 } else if(choice==Choice.HORN) {
                     assertTrue(hero.buff(Hunger.class).hunger()<hunger);
                     assertNull(hero.buff(SpiritFormBuff.class));
@@ -125,6 +132,9 @@ public class InsightFormsTest extends HeadlessDungeon {
             try(var game=CoopSession.restore(save)) {
                 var hero=game.hero(seat);
                 assertTrue(((Trinity)hero.armorAbility).hasForm(choice.form));
+                if(choice==Choice.ROSE)
+                    assertEquals(1,Dungeon.level.mobs.stream().filter(m->m instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Wraith
+                            && m.HT==52 && m.alignment==hero.alignment).count());
                 if(choice==Choice.CHALICE) {
                     assertNotNull(hero.buff(SpiritFormBuff.class));
                     for(int tick=0;tick<48;tick++) assertTrue(step(game,WAIT,0,null));
