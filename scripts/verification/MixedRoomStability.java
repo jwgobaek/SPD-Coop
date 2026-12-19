@@ -594,6 +594,11 @@ public final class MixedRoomStability {
                 if(!v.visible(cell) || !VaultPublicRoute.Guide.enemy(v,cell)
                         || VaultPublicRoute.adjacent(v.pos,cell,v.width)) continue;
                 for(var stack:v.belongings) if(stack.kind.equals("KNIFE") && v.actions(stack).contains("THROW")) {
+                    if(Boolean.getBoolean("trial.clearThrows")
+                            && !VaultPublicRoute.Guide.publicShot(v,v.pos,cell,false,v.ally)) {
+                        System.out.printf("BLOCKED_LINE pos=%d target=%d depth=%d%n",v.pos,cell,v.depth);
+                        continue;
+                    }
                     if(!trialShots.add(v.depth+"/"+v.pos+"/"+cell)) continue;
                     shots++;
                     return new VaultPublicRoute.Input("THROW",cell,stack.id);

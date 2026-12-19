@@ -348,6 +348,8 @@ public final class ExperienceProgress {
                 input=guides[seat].crossfire(v,input);
                 input=guides[seat].shareFront(v,input);
                 input=guides[seat].offerLane(v,input);
+                input=guides[seat].rationStop(v,input);
+                input=guides[seat].screenAdvance(v,input);
                 if(input!=preContact) System.out.printf("CONTACT n=%d seat=%d hp=%d ally=%d old=%s new=%s%n",
                         n,seat,v.hp,v.ally,preContact,input);
                 if (Boolean.getBoolean("trial.adjacentExit") && input.action.equals("MOVE")

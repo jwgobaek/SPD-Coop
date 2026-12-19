@@ -280,7 +280,7 @@ public final class VaultPublicRoute {
 
         // Ballistica's major-axis tie rule. Treat unknown cells as possible incoming
         // fire, never as proof that an outgoing shot is clear.
-        private boolean publicShot(PublicDungeon v,int from,int to,boolean incoming,int movingAlly) {
+        static boolean publicShot(PublicDungeon v,int from,int to,boolean incoming,int movingAlly) {
             int dx=to%v.width-from%v.width,dy=to/v.width-from/v.width;
             int x=Math.abs(dx),y=Math.abs(dy),n=Math.max(x,y);
             int a=Integer.signum(dx), b=Integer.signum(dy)*v.width;
@@ -322,6 +322,61 @@ public final class VaultPublicRoute {
         }
 
         private int skirmishSteps, backtrack=-1, leaderWait, lastLeader=-1, lostSight;
+        // Evaluate an exposed destination before committing to the first step.
+        // A visible partner needs a safe exit if the scout vanishes. A guard's
+        // chain is treated as a possible threat, never as known AI state.
+        private int preemptions, cornerMoves, lastAvoided=-1;
+        Input screenAdvance(PublicDungeon v, Input action) {
+            String mode=System.getProperty("trial.screenAdvance","");
+            if(mode.isEmpty() || v.depth<6 || v.depth>8 || v.branch!=0 || !v.offered
+                    || !action.action.matches("MOVE|SEARCH|WAIT|CLOAK|ATTACK")
+                    || v.buffs.contains(BuffIndicator.BLINDNESS) || !lastAllyAlive) return action;
+            boolean rogue=v.heroClass.equals("ROGUE");
+            boolean paired=v.ally>=0 && v.visible(v.ally);
+            int target=-1,dist=1000,enemyCount=0;
+            for(int cell:new TreeSet<>(v.monsters.keySet())) {
+                if(!v.visible(cell) || !enemy(v,cell)) continue;
+                enemyCount++;
+                int gap=distance(v.pos,cell,v.width);
+                if(gap<dist) { target=cell;dist=gap; }
+            }
+            if(target<0) return action;
+            int future=action.action.equals("MOVE")?action.cell:v.pos;
+            int current=fieldRisk(v,v.pos,true);
+            int danger=fieldRisk(v,future,true);
+            int exits=0;
+            if(paired) for(int p:around(v,v.ally)) {
+                if(p!=v.pos && safeTile(v,p) && openStep(v,p) && fieldRisk(v,p,true)==0) exits++;
+            }
+            boolean line=false;
+            for(int cell:v.monsters.keySet()) if(v.visible(cell) && enemy(v,cell)
+                    && v.monsters.get(cell).matches("Guard|DM100")
+                    && (v.monsters.get(cell).equals("DM100") || distance(cell,future,v.width)<5)
+                    && publicShot(v,cell,future,true,v.ally)) line=true;
+            if(rogue && preemptions==0 && dist>1 && mode.contains("cover") && paired && exits>0
+                    && (line || enemyCount>1 && dist<=3) && fieldRisk(v,v.ally,true)<=current) {
+                Input cloak=resource(v,"CLOAK",0);
+                if(cloak!=null) { preemptions++; return cloak; }
+            }
+            if(mode.contains("counter") && dist==1 && contacts(v,v.pos)==1
+                    && (!v.monsters.get(target).endsWith("Skeleton") || v.hp>10))
+                return new Input("ATTACK",target,0);
+            if(!mode.contains("corner") || cornerMoves>=4 || !paired || dist<2
+                    || danger==0 && !line || action.action.equals("CLOAK")) return action;
+            int best=-1, score=danger*5;
+            for(int p:around(v,v.pos)) {
+                if(!safeTile(v,p) || !openStep(v,p) || v.source.rows.containsKey("cloud"+p)
+                        || p==lastAvoided || failedActions.contains(v.pos+"/MOVE/"+p+"/0")
+                        || distance(v.ally,p,v.width)>2) continue;
+                int rank=5*fieldRisk(v,p,true)+distance(v.ally,p,v.width);
+                if(rank<score){score=rank;best=p;}
+            }
+            if(best<0) return action;
+            cornerMoves++;
+            lastAvoided=v.pos;
+            return new Input("MOVE",best,0);
+        }
+
         Input crossfire(PublicDungeon v,Input original) {
             String policy=System.getProperty("trial.crossfire","");
             if(policy.isEmpty() || v.branch!=0 || !v.offered || v.depth<7 || v.depth>9
@@ -2209,6 +2264,40 @@ public final class VaultPublicRoute {
             if (v.ally>=0 && gap==1 && yields<3) {
                 yields++;
                 return new Input("WAIT",0,0);
+            }
+            return normal;
+        }
+
+        // A visible seller can be around a corner. Commit to the nearest public
+        // affordable ration after the formation rules, stopping on loss of sight.
+        private int shopSteps;
+        Input rationStop(PublicDungeon v,Input normal) {
+            if(!Boolean.getBoolean("trial.rationStop") || v.depth!=6 || v.branch!=0 || !v.offered
+                    || !calm(v) || !normal.action.matches("WAIT|SEARCH|MOVE|PICK_UP|BUY")) return normal;
+            if(v.buffs.contains(BuffIndicator.STARVATION) || v.buffs.contains(BuffIndicator.HUNGER)) {
+                for(var it:v.belongings) if(it.kind.equals("FOOD") && v.actions(it).contains("EAT")
+                        && !failedActions.contains(v.pos+"/EAT/0/"+it.id)) return new Input("EAT",0,it.id);
+            }
+            if(boughtPrisonFood || shopSteps>=18) return normal;
+            int[] first=new int[v.width*v.height];
+            Arrays.fill(first,-1);
+            first[v.pos]=v.pos;
+            ArrayDeque<Integer> queue=new ArrayDeque<>();
+            queue.add(v.pos);
+            while(!queue.isEmpty()) {
+                int at=queue.remove();
+                if(supplyPricePriority(v,at)==400) {
+                    long id=Long.parseLong(v.source.rows.get("quote"+at).split(",")[0]);
+                    if(failedActions.contains(at+"/BUY/"+at+"/"+id)) continue;
+                    shopSteps++;
+                    return at==v.pos ? new Input("BUY",at,id) : new Input("MOVE",first[at],0);
+                }
+                for(int p:around(v,at)) {
+                    if(!safeTile(v,p) || first[p]>=0 || !openStep(v,p) || v.source.rows.containsKey("cloud"+p)
+                            || at==v.pos && failedActions.contains(v.pos+"/MOVE/"+p+"/0")) continue;
+                    first[p]=at==v.pos?p:first[at];
+                    queue.add(p);
+                }
             }
             return normal;
         }
@@ -4386,7 +4475,8 @@ public final class VaultPublicRoute {
                             || behindCover(v,v.ally,shooter)) continue;
                     for (PublicDungeon.Loot item:v.belongings) {
                         if (v.actions(item).contains("THROW") && item.kind.equals("DART")
-                                && !rejectedItems.contains(item.id) && !blockedShots.contains(shotKey(item.id,v.pos,shooter)))
+                                && !rejectedItems.contains(item.id) && !blockedShots.contains(shotKey(item.id,v.pos,shooter))
+                                && (!Boolean.getBoolean("trial.clearThrows") || publicShot(v,v.pos,shooter,false,v.ally)))
                             return new Input("THROW",shooter,item.id);
                     }
                 }
@@ -4460,7 +4550,9 @@ public final class VaultPublicRoute {
                 for (PublicDungeon.Loot item : v.belongings) {
                     for (String verb : Arrays.asList("ZAP","SHOOT","THROW")) {
                         if (campaignGuide && verb.equals("THROW") && (v.actions(item).contains("EAT") || v.actions(item).contains("DRINK"))) continue;
-                        if (v.actions(item).contains(verb) && !rejectedItems.contains(item.id) && !blockedShots.contains(shotKey(item.id,v.pos,cell))) return new Input(verb,cell,item.id);
+                        if (v.actions(item).contains(verb) && !rejectedItems.contains(item.id) && !blockedShots.contains(shotKey(item.id,v.pos,cell))
+                                && (!verb.equals("THROW") || !Boolean.getBoolean("trial.clearThrows")
+                                || publicShot(v,v.pos,cell,false,v.ally))) return new Input(verb,cell,item.id);
                     }
                 }
             }
