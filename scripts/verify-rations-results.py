@@ -11,6 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 audit = runpy.run_path(str(HERE/'summarize-rations.py'))
 GAME = audit['GAME']
+AUDIT = '4d8db02e9fe8f44f61f807f852e1f3a199615c1a'
 LEGS = ['sewer2','sewer3','survey-eight','survey-seven','rested-seven','paired','fed','relay-eight','cell-live']
 
 
@@ -38,7 +39,13 @@ def call(script,*args,stdout=None):
     subprocess.run([sys.executable,HERE/script,*args],cwd=HERE.parent,check=True,stdout=stdout)
 
 
-def full(root,out):
+def full(root,out,audit_root):
+    # The exporter records its own HEAD in every row. Rebuild both CSVs in
+    # that exact checkout, even if the campaign verifier has advanced.
+    revision=subprocess.check_output(['git','-C',audit_root,'rev-parse','HEAD'],text=True).strip()
+    if revision!=AUDIT:
+        raise ValueError('Supply --audit-root at '+AUDIT)
+    subprocess.run(['git','-C',audit_root,'diff','--exit-code',AUDIT,'--','scripts'],check=True)
     for mode in ('tcp','desktop'):
         index=root/'checks'/f'{mode}-index.json'
         result=out/(mode+'.txt')
@@ -49,7 +56,8 @@ def full(root,out):
     for kind in ('expected','reviewed'):
         file=out/('SYNC71-'+kind+'-cases.csv')
         extra=['--review-root',root] if kind=='reviewed' else []
-        call('export-expected-cases.py',file,'--game',GAME,*extra)
+        subprocess.run([sys.executable,audit_root/'scripts/export-expected-cases.py',
+                        file,'--game',GAME,*extra],cwd=audit_root,check=True)
         match(file,root/file.name)
     with (out/'junit.tsv').open('xb') as f:
         call('compare-junit.py',root/'baseline/regression-xml',root/'complete2/second-xml',
@@ -67,6 +75,7 @@ def main():
     parser.add_argument('root',type=Path)
     parser.add_argument('out',type=Path)
     parser.add_argument('--classpath',help='Absolute classpath from the pinned game')
+    parser.add_argument('--audit-root',type=Path,help='Pinned audit checkout for full evidence only')
     parser.add_argument('--resume-only',action='store_true')
     args=parser.parse_args()
     root,out=args.root.resolve(strict=True),args.out.resolve()
@@ -77,7 +86,9 @@ def main():
     check_files(root)
     out.mkdir(parents=True)
     if not args.resume_only:
-        full(root,out)
+        if not args.audit_root:
+            parser.error('--audit-root required for full archive')
+        full(root,out,args.audit_root.resolve(strict=True))
         root=root/'resume'
         check_files(root)
     with (root/'rations/growth71.tsv').open() as f:
