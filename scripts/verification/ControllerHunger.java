@@ -100,7 +100,14 @@ public class ControllerHunger extends HeadlessDungeon {
             h.resume(id,false);
             var resume=until(h,f->f.image!=null);
             g.reconnect(id,"127.0.0.1:"+resume.address.split(":")[1]);
-            until(g,f->f.image!=null && "IN_GAME".equals(f.image.rows.get("status")));
+            var joined=until(g,f->f.image!=null && "IN_GAME".equals(f.image.rows.get("status")));
+            // Reauthentication publishes a newer offer. A cached host frame can still
+            // be the pre-join image, whose version the guest will never see.
+            long hostVersion=h.frame().image.version;
+            System.out.printf("JOIN host=%d guest=%d%n",hostVersion,joined.image.version);
+            var settled=until(h,f->f.image!=null && f.image.version==joined.image.version
+                    && f.dungeon!=null && "IN_GAME".equals(f.image.rows.get("status")));
+            assertEquals(joined.image.rows.get("active"),settled.image.rows.get("active"));
             assertArrayEquals(before,clocks());
             walkClock(h,g,!intro,true);
         } finally {
