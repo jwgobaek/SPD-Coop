@@ -3,6 +3,7 @@ package com.shatteredpixel.shatteredpixeldungeon.lan;
 import com.shatteredpixel.shatteredpixeldungeon.CoopSession;
 import com.shatteredpixel.shatteredpixeldungeon.ImpVaultTest;
 import com.watabou.utils.Bundle;
+import com.shatteredpixel.shatteredpixeldungeon.Dungeon;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -26,6 +27,18 @@ public final class EmberRestore {
     private static int[][] old=new int[2][];
     private static String path;
 
+    private static void heaps(CoopSession game,String name,String stage,int seat) {
+        if (!name.matches(".*/(29-blocked|30-declined|30-withdrawn)-0[.]bundle")) return;
+        var map=game.knowledge(game.hero(seat));
+        for(var h:Dungeon.level.heaps.valueList()){
+            int at=h.pos;
+            System.out.printf("HEAP\t%s\t%s\t%d\t%d\t%s\t%d\t%b\t%b\t%b\t%b\t%d\t%d\t%s%n",
+                    name,stage,seat,at,h.type,h.items.size(),h.seen,map.visible(at),map.visited(at),
+                    map.mapped(at),Dungeon.level.map[at],map.terrain(at),h.items.stream().map(i->i.getClass().getSimpleName())
+                        .collect(java.util.stream.Collectors.joining(",")));
+        }
+    }
+
     // Injected only into the separately compiled migration probe. Never call id() here.
     public static void capture(CoopSession g, int seat, int stage) {
         if (path==null) return;
@@ -42,6 +55,7 @@ public final class EmberRestore {
                 if(!k.visible(i) && !k.sensed(i)) unseen++;
             }
         }
+        heaps(g,path,"S"+stage,seat);
         old[seat]=cells;
         stages.printf("%s\t%d\tS%d\t%d\t%d\t%d\t%d\t%d\t%d%n",path,seat,stage,
                 visited,mapped,visible,updated,unseen,java.util.Arrays.hashCode(cells));
@@ -89,6 +103,7 @@ public final class EmberRestore {
             g.validateActorGraph();
             RoomSync room=new RoomSync(id,g);
             frames(id,room,g);
+            for(int i=0;i<2;i++) heaps(g,name,"S5",i);
             save(root.resolve("S5"),name,g.checkpoint());
             seat=g.activeSeat();
             if(legacy) {
@@ -119,6 +134,7 @@ public final class EmberRestore {
                     v.source.rows.get("turn"),verb,Integer.toString(cell),"0"};
             receipt=room.action(seat,request);
             assertTrue(verb+" "+receipt,receipt.endsWith(" APPLIED"));
+            for(int i=0;i<2;i++) heaps(g,name,"S6",i);
             save(root.resolve("S7"),name,g.checkpoint());
             ledger=room.checkpoint();
         }
@@ -130,6 +146,7 @@ public final class EmberRestore {
             long turn=g.turn();
             assertEquals(receipt,room.action(seat,request));
             assertEquals(turn,g.turn());
+            for(int i=0;i<2;i++) heaps(g,name,"S8",i);
             save(root.resolve("S8"),name,g.checkpoint());
             System.out.println("RESUME\t"+name+"\t"+verb+"\t"+receipt);
         }

@@ -520,7 +520,14 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
         try(var copy=CoopSession.restore(Bundle.read(new java.io.ByteArrayInputStream(bytes.toByteArray())))) {
             assertEquals(hp,copy.hero(seat).HP);
             assertEquals(other,copy.hero(1-seat).HP);
-            assertEquals(1,copy.hero(seat).belongings.getItem(type).quantity());
+            boolean morph=name.equals("RandomTransmogrify");
+            if (morph) {
+                assertNull(copy.hero(seat).belongings.getItem(type));
+                var item=Dungeon.level.heaps.get(copy.hero(seat).pos).peek();
+                assertTrue(item.cursed && item.cursedKnown);
+                assertEquals(0,copy.ownership.owner(item));
+                System.out.printf("RESTORED_DROP %s item=%s id=%d%n",name,item.getClass().getSimpleName(),copy.ownership.identity(item));
+            } else assertEquals(1,copy.hero(seat).belongings.getItem(type).quantity());
             assertNull(copy.hero(1-seat).belongings.getItem(type));
             if(type==Recharge.class) {
                 assertNotNull(copy.hero(seat).buff(ArtifactRecharge.class));
@@ -531,7 +538,7 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
             if(name.equals("ScrollOfRemoveCurse")) assertFalse(copy.hero(seat).belongings.weapon.cursed);
             if(name.equals("ScrollOfIdentify"))
                 assertTrue(copy.hero(seat).belongings.getItem(com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfStrength.class).isIdentified());
-            System.out.printf("RESTORED %s seat=%d bytes=%d owner=1 peer=0 hp=%d/%d%n",name,seat,bytes.size(),hp,other);
+            System.out.printf("RESTORED %s seat=%d bytes=%d owner=%d peer=0 hp=%d/%d%n",name,seat,bytes.size(),morph?0:1,hp,other);
         }
     }
 
@@ -620,11 +627,11 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
                 var actual=CursedWand.randomValidEffect(wild,h,bolt,false);
                 assertEquals(outcome,actual.getClass());
                 System.out.printf("SELECTED %s seat=%d seed=%d%n",name,seat,seed);
-                if(name.equals("AbortRetryFail")) return; // Native renderer termination dialog
                 // Match cursedZap's callback. A false result (notably FireBall)
                 // does not suppress afterZap. Scene FX are still out of scope.
                 boolean status=actual.effect(wild,h,bolt,false);
                 System.out.printf("EFFECT %s returned=%s%n",name,status);
+                if(name.equals("AbortRetryFail")) assertFalse(status);
                 wild.afterZap(h);
             } finally { Random.popGenerator(); }
             assertEquals(1,wild.quantity());
@@ -640,6 +647,14 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
             System.out.printf("OBSERVED %s seat=%d userLoss=%d peerLoss=%d targetLoss=%d casterDelta=%d ratDelta=%d countDelta=%d%n",
                     name,seat,hp-h.HP,peerHP-peer.HP,100-rat.HP,h.pos-first,rat.pos-start,Dungeon.level.mobs.size()-count);
             switch(name) {
+                case "RandomTransmogrify":
+                    // The native transform detaches one before the zap callback detaches another.
+                    assertNull(h.belongings.getItem(Recharge.class));
+                    var item=Dungeon.level.heaps.get(h.pos).peek();
+                    assertTrue(item.cursed && item.cursedKnown);
+                    System.out.printf("DROPPED %s item=%s level=%d%n",name,item.getClass().getSimpleName(),item.trueLevel());
+                    break;
+                case "AbortRetryFail": assertEquals(hp,h.HP); assertEquals(peerHP,peer.HP); break;
                 case "HeroShapeShift": assertNotNull(h.buff(HeroDisguise.class)); break;
                 case "Petrify": assertNotNull(h.buff(TimeStasis.class)); break;
                 case "RandomTeleport": assertTrue(first!=h.pos || start!=rat.pos); break;
@@ -671,7 +686,7 @@ public final class FieldSpellBoundaries extends HeadlessDungeon {
                 case "SinkHole": assertNotNull(Dungeon.hero.buff(com.shatteredpixel.shatteredpixeldungeon.levels.traps.PitfallTrap.DelayedPit.class)); break;
                 default: return;
             }
-            System.out.printf("NATIVE_PART %s seat=%d seed=%d cost=1 time=1 FX=omitted primaryCaster=%s%n",name,seat,seed,h==Dungeon.hero);
+            System.out.printf("NATIVE_PART %s seat=%d seed=%d cost=%d time=1 FX=omitted primaryCaster=%s%n",name,seat,seed,name.equals("RandomTransmogrify")?2:1,h==Dungeon.hero);
             if(Boolean.getBoolean("survey.restore")) roundTrip(g,seat,name,Recharge.class);
         } finally { if(Dungeon.coop==g) g.close(); }
     }

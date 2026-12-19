@@ -6,7 +6,8 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger;
 import com.shatteredpixel.shatteredpixeldungeon.sprites.ItemSpriteSheet;
 import com.shatteredpixel.shatteredpixeldungeon.items.armor.*;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.elixirs.*;
-import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.PotionOfEarthenArmor;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.exotic.*;
+import com.shatteredpixel.shatteredpixeldungeon.items.potions.brews.*;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfStrength;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfIdentify;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfUpgrade;
@@ -18,8 +19,9 @@ import static org.junit.Assert.*;
 public final class InsightFixture extends HeadlessDungeon {
     public static String verb(String op) {
         switch(op) {
-            case "sunfruit": case "berry": case "grilled": case "stewed": case "frozen": case "phantom": case "pie": return "EAT";
+            case "pasty": case "raw": case "sunfruit": case "berry": case "grilled": case "stewed": case "frozen": case "phantom": case "pie": return "EAT";
             case "bottle": return "IDENTIFY";
+            case "blizzard": case "caustic": case "electric": case "inferno": case "corrosion": case "smoke": case "storm": return "THROW";
             case "icy": case "feather": case "cleanse": case "dragon": case "gas":
             case "earth": case "arcane": case "aqua": case "might": case "honey":
             case "strength": return "DRINK";
@@ -44,12 +46,21 @@ public final class InsightFixture extends HeadlessDungeon {
             hero.HP=5;
             hero.buff(Hunger.class).satisfy(-220);
         }
-        if (op.equals("dragon") || op.equals("gas")) {
+        if (op.equals("raw") || verb(op).equals("THROW") || op.equals("dragon") || op.equals("gas")) {
             game.beginElementalTrial();
             hero.HP=hero.HT=game.hero(1-seat).HP=game.hero(1-seat).HT=1000;
         }
         Item target=null;
         switch(op) {
+            case "blizzard": MultiAlchemyTest.pick(game,seat,new BlizzardBrew().identify()); break;
+            case "caustic": MultiAlchemyTest.pick(game,seat,new CausticBrew().identify()); break;
+            case "electric": MultiAlchemyTest.pick(game,seat,new ShockingBrew().identify()); break;
+            case "inferno": MultiAlchemyTest.pick(game,seat,new InfernalBrew().identify()); break;
+            case "corrosion": MultiAlchemyTest.pick(game,seat,new PotionOfCorrosiveGas().identify()); break;
+            case "smoke": MultiAlchemyTest.pick(game,seat,new PotionOfShroudingFog().identify()); break;
+            case "storm": MultiAlchemyTest.pick(game,seat,new PotionOfStormClouds().identify()); break;
+            case "raw": MultiAlchemyTest.pick(game,seat,new MysteryMeat().identify()); break;
+            case "pasty": MultiAlchemyTest.pick(game,seat,new Pasty().identify()); break;
             case "berry": MultiAlchemyTest.pick(game,seat,new Berry()); break;
             case "sunfruit": MultiAlchemyTest.pick(game,seat,new Blandfruit().imbuePotion(
                     new com.shatteredpixel.shatteredpixeldungeon.items.potions.PotionOfHealing())); break;
@@ -99,7 +110,7 @@ public final class InsightFixture extends HeadlessDungeon {
             default: throw new AssertionError(op);
         }
         SewerBeeTest.offer(game,seat);
-        int cell=0;
+        int cell=verb(op).equals("THROW")?hero.pos+3:0;
         if(target!=null) for(Item i:hero.belongings) { cell++; if(i==target) break; }
         return new StagedInput(game,verb(op),cell);
     }
@@ -122,7 +133,10 @@ public final class InsightFixture extends HeadlessDungeon {
     }
 
     public static boolean source(PublicDungeon v,PublicDungeon.Loot i,String op) {
+        if (verb(op).equals("THROW")) return v.source.rows.containsKey("potionthrow"+i.id);
         switch(op) {
+            case "raw": return i.kind.equals("FOOD") && i.sprite==ItemSpriteSheet.MEAT;
+            case "pasty": return i.kind.equals("FOOD") && i.sprite==new Pasty().image;
             case "berry": return i.kind.equals("FOOD") && i.sprite==ItemSpriteSheet.BERRY;
             case "swift": case "bulk": case "metabolism":
             case "mail": case "scale": case "plate":
@@ -164,6 +178,7 @@ public final class InsightFixture extends HeadlessDungeon {
             assertTrue(v.source.rows.containsKey(c.rowKey()));
             return c.target;
         }
+        if(verb(op).equals("THROW")) return v.pos+3;
         if(op.startsWith("cast-")) return mind(op) || v.source.rows.containsKey("aimspirit") ?
                 v.monsters.entrySet().stream().filter(e->e.getValue().equals("Rat")).findFirst().orElseThrow().getKey():v.pos;
         var item=target(v,op);
@@ -179,7 +194,7 @@ public final class InsightFixture extends HeadlessDungeon {
 
     public static void result(PublicDungeon v,String op) {
         assertEquals(op.contains("-")?1:0,balance(v,op));
-        if (verb(op).equals("EAT")) return;
+        if (verb(op).equals("EAT") || verb(op).equals("THROW")) return;
         switch(op) {
             case "bottle": assertTrue(v.belongings.stream().anyMatch(i->source(v,i,"strength"))); break;
             case "swift": case "bulk": case "metabolism":

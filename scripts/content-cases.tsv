@@ -352,3 +352,36 @@ since	mode	suite	form	feature	verb
 70	tcp	insight		cast-FORESIGHT	TRINITY_SPIRIT
 70	tcp	insight		select-THIEVERY	SPIRIT_FORM
 70	tcp	insight		cast-THIEVERY	TRINITY_SPIRIT
+71	desktop	glyph	LUCKY	trinitybodyhistory	-
+71	tcp	glyph	LUCKY	trinity	ARMOR_ABILITY
+71	tcp	glyph	LUCKY	trinitybodyhistory	BODY_FORM
+71	desktop	glyph	ELDRITCH	trinitybodyhistory	-
+71	tcp	glyph	ELDRITCH	trinity	ARMOR_ABILITY
+71	tcp	glyph	ELDRITCH	trinitybodyhistory	BODY_FORM
+71	desktop	insight		raw	-
+71	tcp	insight		raw	EAT
+71	desktop	insight		pasty	-
+71	tcp	insight		pasty	EAT
+71	desktop	insight		blizzard	-
+71	tcp	insight		blizzard	THROW
+71	desktop	insight		caustic	-
+71	tcp	insight		caustic	THROW
+71	desktop	insight		electric	-
+71	tcp	insight		electric	THROW
+71	desktop	insight		inferno	-
+71	tcp	insight		inferno	THROW
+71	desktop	insight		corrosion	-
+71	tcp	insight		corrosion	THROW
+71	desktop	insight		smoke	-
+71	tcp	insight		smoke	THROW
+71	desktop	insight		storm	-
+71	tcp	insight		storm	THROW
+71	desktop	insight		THROWING_DART	-
+71	tcp	insight		select-THROWING_DART	MIND_FORM
+71	tcp	insight		cast-THROWING_DART	TRINITY_MIND
+71	desktop	insight		THROWING_STAR	-
+71	tcp	insight		select-THROWING_STAR	MIND_FORM
+71	tcp	insight		cast-THROWING_STAR	TRINITY_MIND
+71	desktop	insight		ROSE	-
+71	tcp	insight		select-ROSE	SPIRIT_FORM
+71	tcp	insight		cast-ROSE	TRINITY_SPIRIT

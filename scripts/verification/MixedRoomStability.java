@@ -1,5 +1,6 @@
 package com.shatteredpixel.shatteredpixeldungeon.lan;
 
+import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.ImpVaultTest;
 import com.shatteredpixel.shatteredpixeldungeon.CoopMageTest;
 import com.shatteredpixel.shatteredpixeldungeon.CoopSession;
@@ -1153,6 +1154,10 @@ public final class MixedRoomStability {
         }
         ImpVaultTest fixture=new ImpVaultTest();
         fixture.temporary.create();fixture.startBackend();
+        if (Boolean.getBoolean("stability.completedIntro")) {
+            SPDSettings.intro(false);
+            System.out.println("INTRO completed="+!SPDSettings.intro());
+        }
         try {
             MixedRoomStability trial=new MixedRoomStability();
             if (Boolean.getBoolean("stability.newRosters")) {

@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 FIELD = runpy.run_path(str(HERE / 'check-watch-extras.py'))
 INSIGHT = runpy.run_path(str(HERE / 'prepare-insight-ui.py'))
 RINGS = ('FORCE', 'SHARPSHOOTING', 'WEALTH')
-GLYPHS = ('FLOW', 'BRIMSTONE', 'OBFUSCATION', 'ANTIMAGIC', 'CAMOUFLAGE', 'VISCOSITY', 'ENTANGLEMENT', 'THORNS', 'POTENTIAL', 'AFFECTION', 'STONE', 'VAMPIRIC', 'PROJECTING', 'VENOMOUS', 'KINETIC', 'VORPAL')
+GLYPHS = ('FLOW', 'BRIMSTONE', 'OBFUSCATION', 'ANTIMAGIC', 'CAMOUFLAGE', 'VISCOSITY', 'ENTANGLEMENT', 'THORNS', 'POTENTIAL', 'AFFECTION', 'STONE', 'VAMPIRIC', 'PROJECTING', 'VENOMOUS', 'KINETIC', 'VORPAL','LUCKY','ELDRITCH')
 TCP = ('key', 'fuse', 'more-darts', 'stances', 'upper', 'armband', 'darts',
        'passage', 'transmutation', 'reading', 'recycle', 'shared-keys', 'rations', 'rally', 'market')
 COLUMNS = ('test', 'suite', 'form', 'seat', 'language', 'feature', 'game')
@@ -32,6 +32,7 @@ def features(ui, flag, *names):
 # Freeze feature sets by game tree. Never apply the newest runner to an earlier result.
 VERSIONS = {
     '619ac46e715e84653ee7f0c18bec820b119be2df': (70, 556, 428),
+    '071e6e02d679fa95b0315829678854cdcdab7183': (71, 612, 466),
     '4cb1bf46a8b55103de5bfbbe18d5116ef47fc14d': (69, 500, 390),
     '7c0b6a775d43b4a324a056f5cebb2ab14e7c6d38': (68, 444, 352),
     '57dcac53b1712bbdde49f0ba8b4d28c79c902c34': (67, 408, 326),

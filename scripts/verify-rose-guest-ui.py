@@ -13,7 +13,7 @@ def main():
     parser.add_argument('core_classpath', help='Fresh core test runtime classpath')
     parser.add_argument('desktop_classpath', help='Desktop smoke driver, Desktop release jar and QA profile exporter')
     parser.add_argument('output', type=Path, help='New evidence directory for screenshots and process logs')
-    parser.add_argument('--glyph', choices=('BRIMSTONE','FLOW','OBFUSCATION','ANTIMAGIC','CAMOUFLAGE','VISCOSITY','THORNS','ENTANGLEMENT','POTENTIAL','AFFECTION','STONE','VAMPIRIC','VENOMOUS','PROJECTING','KINETIC','VORPAL'))
+    parser.add_argument('--glyph', choices=('BRIMSTONE','FLOW','OBFUSCATION','ANTIMAGIC','CAMOUFLAGE','VISCOSITY','THORNS','ENTANGLEMENT','POTENTIAL','AFFECTION','STONE','VAMPIRIC','VENOMOUS','PROJECTING','KINETIC','VORPAL','LUCKY','ELDRITCH'))
     parser.add_argument('--memory', choices=('FORCE','SHARPSHOOTING','WEALTH'), help='Personal ring history without the item.')
     parser.add_argument('--armband', action='store_true', help='Enemy theft and native weapon abilities.')
     parser.add_argument('--reading', action='store_true', help='Exercise the equipment selector and the isolated book draw.')

@@ -86,6 +86,7 @@ def prepare(t, u, d):
             mapPoint(snap,snap.pos);
             shot("ready");
             selectSource(source,verb);
+            if(verb.equals("THROW")) press(mapPoint(snap,InsightFixture.cell(snap,op)));
             if(target!=null) {
                 await(CoopRenderSmoke::selectorOpen);
                 shot("target");
@@ -124,6 +125,10 @@ FORMS.update({'THROWING_BOLAS': 'MIND', 'THROWING_KUNAI': 'MIND', 'THROWING_JAVE
 
 GEAR.update({'sunfruit': 'EAT', 'swift': 'EQUIP', 'bulk': 'EQUIP', 'metabolism': 'EQUIP', 'icy': 'DRINK', 'feather': 'DRINK', 'cleanse': 'DRINK', 'dragon': 'DRINK', 'gas': 'DRINK'})
 FORMS.update({'FISHING_SPEAR': 'MIND', 'FORESIGHT': 'SPIRIT', 'THIEVERY': 'SPIRIT'})
+
+
+GEAR.update({'raw': 'EAT', 'pasty': 'EAT', 'blizzard': 'THROW', 'caustic': 'THROW', 'electric': 'THROW', 'inferno': 'THROW', 'corrosion': 'THROW', 'smoke': 'THROW', 'storm': 'THROW'})
+FORMS.update({'THROWING_DART': 'MIND', 'THROWING_STAR': 'MIND', 'ROSE': 'SPIRIT'})
 
 
 def scenarios(ui):
