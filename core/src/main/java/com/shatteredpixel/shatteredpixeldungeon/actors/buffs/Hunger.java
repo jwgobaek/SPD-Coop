@@ -65,7 +65,8 @@ public class Hunger extends Buff implements Hero.Doom {
 
 		if (Dungeon.level.locked
 				|| target.buff(WellFed.class) != null
-				|| SPDSettings.intro()
+				// A co-op room has no solo tutorial. Its clocks must survive a change of host preferences.
+				|| (Dungeon.coop == null && SPDSettings.intro())
 				|| target.buff(ScrollOfChallenge.ChallengeArena.class) != null){
 			spend(TICK);
 			return true;
