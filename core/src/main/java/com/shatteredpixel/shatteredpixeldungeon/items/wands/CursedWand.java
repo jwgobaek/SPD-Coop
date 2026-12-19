@@ -1098,6 +1098,9 @@ public class CursedWand {
 
 		@Override
 		public boolean effect(Item origin, Char user, Ballistica bolt, boolean positiveOnly) {
+			// A room uses its own durable transaction. Do not write a solo slot,
+			// enqueue a render callback or terminate the host for this cosmetic effect.
+			if (Dungeon.coop != null) return false;
 			//appears to crash the game (actually just closes it)
 			try {
 				Dungeon.saveAll();
@@ -1185,7 +1188,8 @@ public class CursedWand {
 			} else {
 				GLog.w( Messages.get(CursedWand.class, "transmogrify_other") );
 			}
-			Dungeon.level.drop(result, user.pos).sprite.drop();
+			var dropped = Dungeon.level.drop(result, user.pos);
+			if (Dungeon.coop == null) dropped.sprite.drop();
 			return true;
 		}
 	}
