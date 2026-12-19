@@ -572,6 +572,73 @@ public final class VaultPublicRoute {
             return prior;
         }
 
+        // Avoid committing both heroes to a newly sighted guard's lane.
+        // A last sighting is a short-lived routing penalty, never a live target.
+        private int cautionDepth=-1, cautionLeft, approach=-1, peelMoves;
+        Input yieldPassage(PublicDungeon v, Input plan) {
+            String mode=System.getProperty("trial.passage","");
+            if (mode.isEmpty() || v.branch!=0 || v.depth<6 || v.depth>9 || !v.offered) return plan;
+            if (cautionDepth!=v.depth) {
+                cautionDepth=v.depth;
+                approach=-1;
+                cautionLeft=peelMoves=0;
+            }
+            if (!plan.action.matches("MOVE|CLOAK|WAIT|ATTACK|SEARCH|GUIDING_LIGHT|HOLY_WARD")
+                    || v.buffs.contains(BuffIndicator.BLINDNESS) || !lastAllyAlive) return plan;
+            boolean rogue=v.heroClass.equals("ROGUE");
+            boolean pair=v.ally>=0 && v.visible(v.ally);
+            int nearest=1000, threat=-1;
+            for (int p:new TreeSet<>(v.monsters.keySet())) {
+                if (!v.visible(p) || !enemy(v,p)) continue;
+                int d=distance(v.pos,p,v.width);
+                if (d==1) return plan;
+                if (d<nearest && v.monsters.get(p).matches("Guard|DM100|Necromancer|Skeleton|Thief")){
+                    nearest=d;
+                    threat=p;
+                }
+            }
+            if (threat>=0) {
+                approach=threat;
+                cautionLeft=Integer.getInteger("trial.avoidTurns",10);
+            }
+            if (cautionLeft<=0 || peelMoves>=18 || knownExit>=0) return plan;
+            cautionLeft--;
+            boolean lead=mode.contains("lead");
+            if (lead && !rogue) {
+                if (threat>=0 && publicShot(v,v.pos,threat,false,v.ally)) {
+                    Input cast=resource(v,"GUIDING_LIGHT",threat);
+                    if (cast!=null) return cast;
+                }
+                return plan;
+            }
+            if (lead && (!pair || distance(v.pos,v.ally,v.width)>2
+                    || distance(v.ally,approach,v.width)<distance(v.pos,approach,v.width))) return plan;
+            if (threat>=0 && rogue && nearest<=3 && mode.contains("veil")
+                    && !v.buffs.contains(BuffIndicator.INVISIBLE)) {
+                Input hide=resource(v,"CLOAK",0);
+                if (hide!=null) return hide;
+            }
+            int start=distance(v.pos,approach,v.width);
+            int best=-1, score=Integer.MIN_VALUE;
+            for (int p:around(v,v.pos)) {
+                if (!safeTile(v,p) || !openStep(v,p) || v.source.rows.containsKey("cloud"+p)
+                        || dartHints.contains(p) || failedActions.contains(v.pos+"/MOVE/"+p+"/0")) continue;
+                int gap=distance(p,approach,v.width);
+                if (gap<start || pair && distance(v.ally,p,v.width)>3) continue;
+                int grade=(gap-start)*8-4*fieldRisk(v,p,true)-(p==backtrack?7:0)
+                        -Math.min(8,visits.getOrDefault(p,0));
+                if (threat>=0 && behindCover(v,threat,p)) grade+=10;
+                if (mode.contains("fork")) for (int a:around(v,p))
+                    if (a>=0 && a<v.width*v.height && v.terrain(a)<0) grade+=3;
+                if (pair) grade-=3*distance(v.ally,p,v.width);
+                if (grade>score) {score=grade;best=p;}
+            }
+            if (best<0) return plan;
+            peelMoves++;
+            backtrack=v.pos;
+            return new Input("MOVE",best,0);
+        }
+
         private int swaps;
         Input shareFront(PublicDungeon v,Input previous) {
             String role=System.getProperty("trial.skirmish","");
