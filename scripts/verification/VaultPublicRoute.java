@@ -278,6 +278,322 @@ public final class VaultPublicRoute {
 
         private int delayedBoneCell=-1;
 
+        // Ballistica's major-axis tie rule. Treat unknown cells as possible incoming
+        // fire, never as proof that an outgoing shot is clear.
+        private boolean publicShot(PublicDungeon v,int from,int to,boolean incoming,int movingAlly) {
+            int dx=to%v.width-from%v.width,dy=to/v.width-from/v.width;
+            int x=Math.abs(dx),y=Math.abs(dy),n=Math.max(x,y);
+            int a=Integer.signum(dx), b=Integer.signum(dy)*v.width;
+            int p=from,err=n/2;
+            for(int step=1;step<n;step++) {
+                p+=x>y?a:b;
+                err+=Math.min(x,y);
+                if(err>=n) {err-=n;p+=x>y?b:a;}
+                if(p==movingAlly || v.visible(p) && v.monsters.containsKey(p)) return false;
+                int tile=v.terrain(p);
+                if(tile<0) { if(!incoming) return false; continue; }
+                int flags=Terrain.flags[tile];
+                if((flags&Terrain.SOLID)!=0 || (flags&(Terrain.PASSABLE|Terrain.AVOID))==0) return false;
+            }
+            return true;
+        }
+
+        private int fieldRisk(PublicDungeon v,int at,boolean group) {
+            int cost=0, attackers=0;
+            for(var e:v.monsters.entrySet()) {
+                int pos=e.getKey();
+                if(!v.visible(pos) || !enemy(v,pos)) continue;
+                int d=distance(pos,at,v.width);
+                String type=e.getValue();
+                if(d==1) {
+                    attackers++;
+                    cost+=type.equals("DM100")?4:type.contains("Skeleton")?8:6;
+                } else if(type.equals("DM100") && publicShot(v,pos,at,true,v.ally)) {
+                    cost+=11;
+                    attackers++;
+                } else if (group && type.equals("Guard") && d<5 && publicShot(v,pos,at,true,v.ally)) {
+                    cost+=9;
+                    attackers++;
+                } else if(group && type.equals("Necromancer") && d<=6 && !behindCover(v,pos,at)) {
+                    cost+=5;
+                } else if (group && d==2) cost+=3;
+            }
+            return cost+Math.max(0,attackers-1)*8;
+        }
+
+        private int skirmishSteps, backtrack=-1, leaderWait, lastLeader=-1, lostSight;
+        Input crossfire(PublicDungeon v,Input original) {
+            String policy=System.getProperty("trial.crossfire","");
+            if(policy.isEmpty() || v.branch!=0 || !v.offered || v.depth<7 || v.depth>9
+                    || skirmishSteps>=Integer.getInteger("trial.evadeBudget",12)
+                    || !original.action.matches("WAIT|ATTACK|THROW|SEARCH|CLOAK|MOVE|GUIDING_LIGHT|SHIELD_OF_LIGHT")
+                    || v.buffs.contains(BuffIndicator.BLINDNESS)) return original;
+            boolean squad=policy.matches("team|avoid|combine");
+            int target=-1, range=1000;
+            for(int p:new TreeSet<>(v.monsters.keySet())) {
+                if(!enemy(v,p) || !v.visible(p) || !v.monsters.get(p).equals("DM100")) continue;
+                int d=distance(v.pos,p,v.width);
+                if(d<range) { target=p;range=d; }
+            }
+            if(target<0 && (!squad || v.monsters.size()<2)) return original;
+            int risk=fieldRisk(v,v.pos,squad);
+            boolean rogue=v.heroClass.equals("ROGUE");
+            boolean clearShot=target>=0 && publicShot(v,v.pos,target,false,v.ally);
+            Input answer=null;
+            int proposed=original.action.equals("MOVE")?fieldRisk(v,original.cell,squad):risk;
+            if(range==1 && !policy.equals("avoid") && contacts(v,v.pos)<=1)
+                answer=new Input("ATTACK",target,0);
+            if(answer==null && clearShot && range>1 && policy.matches("beam|combine")) {
+                answer=resource(v,rogue?"THROW":"GUIDING_LIGHT",target);
+            }
+            if(answer==null && rogue && risk>=8 && policy.matches("veil|combine")
+                    && (v.ally<0 || v.hp<=9 || fieldRisk(v,v.ally,true)<risk && distance(v.pos,v.ally,v.width)<=2))
+                answer=resource(v,"CLOAK",0);
+            int score=proposed*4, best=-1;
+            if(answer==null && !policy.equals("beam") && !policy.equals("veil")
+                    && (proposed>0 || target>=0 && range<=3)) {
+                for(int p:around(v,v.pos)) {
+                    if(!openStep(v,p) || !safeTile(v,p) || v.source.rows.containsKey("cloud"+p)
+                            || dartHints.contains(p) || failedActions.contains(v.pos+"/MOVE/"+p+"/0")) continue;
+                    int d=target<0?0:distance(p,target,v.width);
+                    int value=4*fieldRisk(v,p,squad)+(p==backtrack?18:0)+Math.min(5,visits.getOrDefault(p,0));
+                    if(policy.equals("close") || policy.equals("combine") && rogue) value+=11*(d-range);
+                    else if(policy.equals("turn")) value+=3*(d-range);
+                    else if(policy.equals("avoid")) value-=2*d;
+                    if(squad && v.ally>=0) value+=4*Math.max(0,distance(p,v.ally,v.width)-2);
+                    if(value<score) {best=p;score=value;}
+                }
+                if(best>=0) answer=new Input("MOVE",best,0);
+            }
+            if(answer==null || answer.toString().equals(original.toString())
+                    || failedActions.contains(v.pos+"/"+answer)) return original;
+            backtrack=v.pos;
+            skirmishSteps++;
+            System.out.printf("CROSSFIRE depth=%d pos=%d visible=%s risk=%d initial=%s proposed=%d issued=%s%n",
+                    v.depth,v.pos,v.monsters,risk,original,proposed,answer);
+            return answer;
+        }
+
+        Input guardColumn(PublicDungeon v, Input out) {
+            int leash=Integer.getInteger("trial.columnRadius",0);
+            if(leash==0 || v.depth!=5 || !v.offered || knownExit>=0 || v.stair>=0
+                    || !out.action.matches("ATTACK|THROW|GUIDING_LIGHT|MOVE|WAIT|SEARCH|CLOAK")) return out;
+            boolean rogue=v.heroClass.equals("ROGUE");
+            boolean paired=v.ally>=0 && v.visible(v.ally);
+            if(paired) { lastLeader=v.ally;lostSight=0; }
+            else lostSight++;
+            for(var mob:v.monsters.entrySet()) if("Goo".equals(mob.getValue()) && v.visible(mob.getKey())) {
+                int p=mob.getKey(), gap=distance(v.pos,p,v.width);
+                if(v.source.rows.containsKey("charge"+p)) return out;
+                if(!rogue && publicShot(v,v.pos,p,false,v.ally)) {
+                    Input ray=resource(v,"GUIDING_LIGHT",p);
+                    if(ray!=null) return ray;
+                }
+                if(gap==1 && !out.action.equals("CLOAK")) return new Input("ATTACK",p,0);
+                if(gap<=5 && rogue && paired && gap>1 && publicShot(v,v.pos,p,false,v.ally)) {
+                    Input blade=resource(v,"THROW",p);
+                    if(blade!=null) return blade;
+                }
+                return out;
+            }
+            if(!calm(v) || lastLeader<0 || lostSight>6 || !lastAllyAlive) return out;
+            if(rogue && paired && distance(v.pos,v.ally,v.width)>leash && ++leaderWait<=3) return new Input("WAIT",0,0);
+            if(!rogue && v.pos!=lastLeader && (!paired || distance(v.pos,lastLeader,v.width)>1)) {
+                int p=tetherStep(v,lastLeader,backtrack,false,false);
+                backtrack=v.pos;
+                if(p>=0) return new Input("MOVE",p,0);
+            }
+            if(!rogue && paired && distance(v.pos,lastLeader,v.width)==1 && ++leaderWait<=2) return new Input("WAIT",0,0);
+            leaderWait=0;
+            return out;
+        }
+
+        // Never infer Goo's next charge. Use the visible wind-up and floor only.
+        private int drawBack, retreatGoo, rearSteps, volleyCount;
+        Input dryGround(PublicDungeon v,Input prior) {
+            String plan=System.getProperty("trial.bank","");
+            if(plan.isEmpty() || v.depth!=5 || !v.offered
+                    || !prior.action.matches("ATTACK|WAIT|MOVE|CLOAK|THROW|GUIDING_LIGHT|HOLY_WEAPON")) return prior;
+            for(var m:v.monsters.entrySet()) {
+                int goo=m.getKey();
+                if(!v.visible(goo) || !m.getValue().equals("Goo")) continue;
+                boolean rogue=v.heroClass.equals("ROGUE");
+                int range=distance(v.pos,goo,v.width);
+                boolean wet=v.terrain(goo)==Terrain.WATER;
+                String charge=v.source.rows.getOrDefault("charge"+goo,"0");
+                boolean danger=!charge.equals("0") && range<=2;
+                // Break contact before running out of HP, using the last visible
+                // partner as cover. Do not chase back into range on the next step.
+                int cover=Integer.getInteger("trial.rearAt",0);
+                if(cover>0 && rogue && v.hp<=cover && !danger && v.ally>=0 && v.visible(v.ally)
+                        && distance(v.ally,goo,v.width)<=2 && rearSteps<Integer.getInteger("trial.rearMoves",5)) {
+                    int best=-1,rank=-999;
+                    for(int p:around(v,v.pos)) {
+                        if(!openStep(v,p) || !safeTile(v,p) || !v.visible(p) || v.ally==p || v.monsters.containsKey(p)
+                                || failedActions.contains(v.pos+"/MOVE/"+p+"/0")) continue;
+                        int d=distance(p,goo,v.width),near=distance(p,v.ally,v.width);
+                        if(d<=range || near>2) continue;
+                        int score=(v.terrain(p)==Terrain.WATER?3:0)-near;
+                        if(score>rank){best=p;rank=score;}
+                    }
+                    if(range<=2 && best>=0) {rearSteps++;return new Input("MOVE",best,0);}
+                    if(range>1){rearSteps++;return new Input("WAIT",0,0);}
+                }
+                // Attack from the back before trying to occupy a square
+                // where the cloaked ally was last seen. Ballistics remain authoritative.
+                if(!rogue && !danger && range>1 && volleyCount<Integer.getInteger("trial.openBolts",0)
+                        && publicShot(v,v.pos,goo,false,v.ally)) {
+                    Input light=resource(v,"GUIDING_LIGHT",goo);
+                    if(light!=null) { volleyCount++; return light; }
+                }
+                boolean fallBack=wet && drawBack<Integer.getInteger("trial.bankSteps",3) && range<=2 && plan.contains("draw");
+                if(danger && (range==2 || plan.contains("safe") || plan.contains("dodge") && charge.equals("1")) || fallBack) {
+                    int pick=-1,score=-10000;
+                    for(int p:around(v,v.pos)) {
+                        if(!openStep(v,p) || !safeTile(v,p) || !v.visible(p) || v.ally==p || v.monsters.containsKey(p)
+                                || failedActions.contains(v.pos+"/MOVE/"+p+"/0")) continue;
+                        int d=distance(p,goo,v.width);
+                        if(d<=range) continue;
+                        int rank=15*d+(v.terrain(p)==Terrain.WATER?2:0)-(v.ally<0?0:distance(p,v.ally,v.width));
+                        if(rank>score){pick=p;score=rank;}
+                    }
+                    if(pick>=0) {
+                        if(fallBack) drawBack++;
+                        return new Input("MOVE",pick,0);
+                    }
+                }
+                int lead=Integer.getInteger("trial.gooSupport",0);
+                // Bring the second melee weapon into range. A wounded scout can
+                // give up the front only if the partner is actually in sight.
+                if(lead>0 && !danger && !fallBack) {
+                    if(!rogue && v.ally<0 && Boolean.getBoolean("trial.waterGuard") && range==2
+                            && v.terrain(v.pos)==Terrain.WATER && drawBack++<4)
+                        return new Input("WAIT",0,0);
+                    if(!rogue && range>1 && (v.ally>=0 && distance(v.ally,goo,v.width)<=lead || range==2)) {
+                        int best=-1,cost=10000;
+                        for(int p:around(v,v.pos)) {
+                            if(!openStep(v,p) || !safeTile(v,p) || !v.visible(p) || v.monsters.containsKey(p) || p==v.ally
+                                    || failedActions.contains(v.pos+"/MOVE/"+p+"/0")) continue;
+                            int gap=distance(p,goo,v.width);
+                            if(gap>=range) continue;
+                            int score=gap*10+(v.terrain(p)==Terrain.WATER?-2:0)
+                                    + (v.ally>=0 && distance(p,v.ally,v.width)<=1 ? 1 : 0);
+                            if(score<cost){cost=score; best=p;}
+                        }
+                        if(best>=0) return new Input("MOVE",best,0);
+                    }
+                    if(rogue && range==1 && v.ally>=0 && distance(v.ally,goo,v.width)<=2
+                            && v.hp<=Integer.getInteger("trial.yieldHP",8) && retreatGoo<Integer.getInteger("trial.yieldLimit",2)) {
+                        int pick=-1;
+                        for(int p:around(v,v.pos)) if(openStep(v,p) && safeTile(v,p) && v.visible(p)
+                                && v.ally!=p && !v.monsters.containsKey(p) && distance(p,goo,v.width)==2
+                                && distance(p,v.ally,v.width)<=2) pick=p;
+                        if(pick>=0) {retreatGoo++;return new Input("MOVE",pick,0);}
+                    }
+                }
+                if(!rogue && plan.contains("strike") && !danger && !v.buffs.contains(BuffIndicator.HOLY_WEAPON)) {
+                    for(var it:v.belongings) if(it.charges>0 && v.actions(it).contains("CAST")) {
+                        Input buff=new Input("HOLY_WEAPON",v.pos,it.id);
+                        if(!failedActions.contains(v.pos+"/"+buff)) return buff;
+                    }
+                }
+                if(!rogue && !plan.contains("reserve") && publicShot(v,v.pos,goo,false,v.ally)) {
+                    var bolt=resource(v,"GUIDING_LIGHT",goo);
+                    if(bolt!=null) return bolt;
+                }
+                if(range==1) {
+                    if(rogue && !danger && (v.hp<Integer.getInteger("trial.hideAt",12) || !plan.contains("save"))) {
+                        var hide=resource(v,"CLOAK",0);
+                        if(hide!=null) return hide;
+                    }
+                    return new Input("ATTACK",goo,0);
+                }
+                if(!charge.equals("0")) return new Input("WAIT",0,0);
+                if(range==2 && wet && drawBack<5 && plan.contains("draw")) {
+                    drawBack++;
+                    return new Input("WAIT",0,0);
+                }
+            }
+            return prior;
+        }
+
+        private int swaps;
+        Input shareFront(PublicDungeon v,Input previous) {
+            String role=System.getProperty("trial.skirmish","");
+            if(role.isEmpty() || v.depth<7 || v.depth>9 || !v.offered || swaps>=20
+                    || !previous.action.matches("ATTACK|THROW|MOVE|CLOAK|WAIT|GUIDING_LIGHT|HOLY_WEAPON")) return previous;
+            boolean rogue=v.heroClass.equals("ROGUE");
+            boolean pair=v.ally>=0 && v.visible(v.ally);
+            if(!pair && !v.monsters.containsValue("DM100") && !v.monsters.containsValue("Guard")) return previous;
+            int target=-1, priority=999, count=0;
+            for(int p:new TreeSet<>(v.monsters.keySet())) if(enemy(v,p) && v.visible(p)) {
+                int gap=distance(v.pos,p,v.width);
+                int score=gap*4-(v.monsters.get(p).matches("DM100|Guard|Necromancer")?2:0);
+                if(score<priority){priority=score;target=p;}
+                count++;
+            }
+            if(target<0) return previous;
+            int gap=distance(v.pos,target,v.width);
+            int allyRange=pair ? distance(v.ally,target,v.width):0;
+            boolean far=gap>1, many=count>1;
+            boolean low=v.hp<=Integer.getInteger("trial.coverHP",12);
+            boolean hidden=v.buffs.contains(BuffIndicator.INVISIBLE);
+            boolean spare=rogue && low && pair && !hidden && (role.contains("swap") || role.contains("back"));
+            if(role.contains("flank") && !many && gap>1 && v.monsters.get(target).contains("Skeleton")) return previous;
+            if(rogue && low && !hidden && (gap<=2 || many || role.contains("veil")) && !role.contains("back")){
+                var hide=resource(v,"CLOAK",0);
+                if(hide!=null) {swaps++;return hide;}
+            }
+            if(!rogue && publicShot(v,v.pos,target,false,v.ally) && (far || role.contains("ray"))) {
+                var light=resource(v,"GUIDING_LIGHT",target);
+                if(light!=null) {swaps++;return light;}
+            }
+            if(!far && !spare && !role.contains("avoid") && (hidden || !many || v.hp>10)) {
+                swaps++;
+                return new Input("ATTACK",target,0);
+            }
+            int best=-1,score=Integer.MAX_VALUE;
+            for(int p:around(v,v.pos)) {
+                if(!v.visible(p) || !openStep(v,p) || !safeTile(v,p) || v.ally==p || v.monsters.containsKey(p)
+                        || failedActions.contains(v.pos+"/MOVE/"+p+"/0") || v.source.rows.containsKey("cloud"+p)) continue;
+                int d=distance(p,target,v.width);
+                int ad=pair ? distance(p,v.ally,v.width):0;
+                int cost=(many?2:1)*fieldRisk(v,p,true)+(p==backtrack?7:0)+Math.max(0,ad-2)*6;
+                if(spare || role.contains("avoid")) {
+                    cost+=8*Math.max(0,(spare ? Math.max(2,allyRange+1):4)-d);
+                    if(spare) cost+=ad;
+                } else {
+                    cost+=d*10;
+                    if(rogue && pair && inRay(v,v.ally,target,p)) cost+=9;
+                }
+                if(cost<score) {score=cost;best=p;}
+            }
+            if(best>=0) { swaps++;backtrack=v.pos;return new Input("MOVE",best,0); }
+            return previous;
+        }
+
+        private int sewerRest;
+        private boolean leaving;
+
+        // Do this after exploration overrides so the search policy cannot turn a rest into a move.
+        Input stageSewers(PublicDungeon v,Input original) {
+            if(v.depth>5 || !v.offered || !original.action.matches("MOVE|WAIT|SEARCH")) return original;
+            int cap=Integer.getInteger("trial.entryRecovery",0);
+            if(cap<=0 || v.depth!=5 || leaving) return original;
+            if(!calm(v) || v.ally<0 || !safeTile(v,v.pos) || v.source.rows.containsKey("cloud"+v.pos)
+                    || v.buffs.contains(BuffIndicator.STARVATION) || sewerRest>=cap){
+                leaving=true;
+                return original;
+            }
+            if(v.buffs.contains(BuffIndicator.HUNGER)) {
+                for(var i:v.belongings) if(v.actions(i).contains("EAT")
+                        && !failedActions.contains(v.pos+"/EAT/0/"+i.id)) return new Input("EAT",0,i.id);
+                if (v.hp==v.maxHp) { leaving=true; return original; }
+            }
+            sewerRest++;
+            return new Input("WAIT",0,0);
+        }
+
         Input respondToVisibleGoo(PublicDungeon view, Input choice) {
             if (!Boolean.getBoolean("trial.faceGoo") || view.depth != 5
                     || choice.action.equals("REVIVE") || choice.action.equals("DRINK"))
@@ -515,7 +831,7 @@ public final class VaultPublicRoute {
                     || !normal.action.matches("MOVE|WAIT|SEARCH|UNLOCK")) return normal;
             if (v.depth>=6 && v.depth<=9) {
                 if (!marching() && (v.depth!=6 || v.source.rows.keySet().stream().anyMatch(k -> k.startsWith("quote")))) return normal;
-            } else if (v.depth!=5) return normal;
+            } else if (v.depth!=5 && !(v.depth<5 && Boolean.getBoolean("trial.mapSewers"))) return normal;
             int total=v.width*v.height;
             int[] steps=new int[total],first=new int[total];
             Arrays.fill(steps,-1);
@@ -2438,6 +2754,98 @@ public final class VaultPublicRoute {
             return null;
         }
 
+        private int corrections, laneTarget=-1, laneOrigin=-1, lastHp, stall;
+        private boolean gateSearch;
+        Input offerLane(PublicDungeon v,Input choice) {
+            // A targeted, one-shot search on the current cell is legal while
+            // staging outside the cell block. Never use a hidden door position.
+            if (Boolean.getBoolean("trial.stowFood") && v.depth==10 && v.offered && calm(v)
+                    && choice.action.equals("EAT") && !gateSearch && v.heroClass.equals("CLERIC")) {
+                gateSearch=true;
+                return new Input("SEARCH",v.pos,0);
+            }
+            String tactic=System.getProperty("trial.lane","");
+            if(tactic.isEmpty() || v.depth!=10 || !v.offered || !choice.action.matches(
+                    "ATTACK|MOVE|GUIDING_LIGHT|CLOAK|THROW|WAIT|HOLY_WARD|HOLY_WEAPON")) return choice;
+            for(var entry:v.monsters.entrySet()) {
+                int target=entry.getKey();
+                if(!entry.getValue().equals("Tengu") || !v.visible(target)) continue;
+                boolean rogue=v.heroClass.equals("ROGUE"), hit=lastHp>v.hp;
+                lastHp=v.hp;
+                int gap=distance(v.pos,target,v.width);
+                boolean changed=laneTarget>=0 && laneTarget!=target;
+                if (changed) { corrections=0; laneOrigin=-1; stall=0; }
+                laneTarget=target;
+                boolean shot=publicShot(v,v.pos,target,false,v.ally);
+                Input ray=rogue ? null : resource(v,"GUIDING_LIGHT",target);
+                boolean paired=v.ally>=0 && v.visible(v.ally);
+                boolean blocked=paired && inRay(v,v.pos,target,v.ally);
+                System.out.printf("LANE caster=%s pos=%d ally=%d target=%d distance=%d ready=%b open=%b blocked=%b prior=%s%n",
+                        v.heroClass,v.pos,v.ally,target,gap,ray!=null,shot,blocked,choice);
+                if(tactic.equals("jump") && !changed && shifts==0) return choice;
+                if(!rogue && tactic.equals("ward") && blocked && !shot) {
+                    Input shield=guardLight(v,target,hit,gap);
+                    if(shield!=null) return shield;
+                }
+                if (tactic.equals("flankLate") && shifts<Integer.getInteger("trial.afterJump",1)) return choice;
+                if (!rogue && tactic.equals("flankLate") && gap>1 && corrections<2
+                        && (choice.action.equals("MOVE") || choice.action.equals("WAIT"))) {
+                    // Approach off-axis even while the tome recharges. Avoid the last
+                    // visible partner square for two own actions only.
+                    if (shot && ray!=null) return ray;
+                    int avoid = paired ? v.ally : unseenDuelTurns<=2 ? lastDuelAlly : -1;
+                    int sign = Integer.getInteger("trial.shoulder",0), score=999, cell=-1;
+                    for (int p:around(v,v.pos)) {
+                        if (p==avoid || p==laneOrigin || p==v.ally || !v.visible(p) || !openStep(v,p)
+                                || !safeTile(v,p) || v.monsters.containsKey(p) || dartHints.contains(p)
+                                || v.source.rows.containsKey("cloud"+p) || v.source.rows.containsKey("trap"+p)
+                                || failedActions.contains(v.pos+"/MOVE/"+p+"/0")) continue;
+                        int d=distance(p,target,v.width);
+                        if (d>gap || !publicShot(v,p,target,false,avoid)) continue;
+                        int dx=p%v.width-v.pos%v.width, dy=p/v.width-v.pos/v.width;
+                        int side=dx*(target/v.width-v.pos/v.width)-dy*(target%v.width-v.pos%v.width);
+                        int cost=10*d+(avoid>=0 && distance(avoid,p,v.width)==1?2:0)+sign*Integer.signum(side);
+                        if(cost<score){score=cost;cell=p;}
+                    }
+                    if(cell>=0 && (cell!=choice.cell || !choice.action.equals("MOVE"))) {
+                        laneOrigin=v.pos;corrections++;
+                        return new Input("MOVE",cell,0);
+                    }
+                    return choice;
+                }
+                if(!rogue && shot && ray!=null && (gap>1 || tactic.equals("first"))) return ray;
+                if(gap<=1 && (rogue || !blocked || tactic.equals("price"))) return choice;
+                if(corrections>=Integer.getInteger("trial.laneSteps",2)) return choice;
+                if(rogue) {
+                    if(!paired || !tactic.matches("first|flank|jump|price|together") || !choice.action.equals("MOVE")) return choice;
+                    if(!inRay(v,v.ally,target,choice.cell) && !inRay(v,v.ally,target,v.pos)
+                            && !tactic.equals("flank")) return choice;
+                } else {
+                    if(ray==null || !tactic.matches("first|side|hold|jump|price|together|ward")
+                            || tactic.equals("hold") && (!paired || distance(v.ally,target,v.width)!=1)) return choice;
+                }
+                int goal=-1, best=Integer.MAX_VALUE;
+                for(int p:around(v,v.pos)) {
+                    if(!v.visible(p) || !openStep(v,p) || !safeTile(v,p) || v.monsters.containsKey(p)
+                            || p==laneOrigin || v.ally==p || dartHints.contains(p) || v.source.rows.containsKey("cloud"+p)
+                            || v.source.rows.containsKey("trap"+p) || failedActions.contains(v.pos+"/MOVE/"+p+"/0")) continue;
+                    int d=distance(p,target,v.width);
+                    if(d>gap || tactic.equals("price") && d>=gap) continue;
+                    if(rogue ? inRay(v,v.ally,target,p) : !publicShot(v,p,target,false,v.ally)) continue;
+                    int score=d*6+Math.min(6,visits.getOrDefault(p,0))+(p==lastFoot?3:0)
+                            +(rogue && d>1 && paired && distance(p,v.ally,v.width)>2?3:0);
+                    if(score<best) {best=score;goal=p;}
+                }
+                if(goal>=0 && (goal!=choice.cell || !choice.action.equals("MOVE"))) {
+                    laneOrigin=v.pos;corrections++;
+                    return new Input("MOVE",goal,0);
+                }
+                if(rogue && tactic.equals("first") && stall++==0 && !inRay(v,v.ally,target,v.pos))
+                    return new Input("WAIT",0,0);
+            }
+            return choice;
+        }
+
         private Input rotate(PublicDungeon v,int target,Input plan) {
             if(plan.action.matches("DRINK|EAT|REVIVE|SCROLL_TARGET|SCROLL_CANCEL")) return plan;
             if(priorTarget>=0 && priorTarget!=target) shifts++;
@@ -2969,6 +3377,8 @@ public final class VaultPublicRoute {
         }
 
         Input insight(PublicDungeon v,Input plan,int n) {
+            if(v.offered && v.branch==0 && v.depth<=5 && Boolean.getBoolean("trial.sewerStudy"))
+                return outfit(v,plan,calm(v) && !plan.action.matches("DRINK|EAT|REVIVE|CONSENT|TRAVEL"));
             if(!v.offered || v.branch!=0 || v.depth<6 || !Boolean.getBoolean("trial.insight")) return plan;
             Input out=outfit(v,plan,calm(v) && !plan.action.matches("EAT|DRINK|CONSENT|TRAVEL|REVIVE"));
             if(out==plan) out=traverse(v,plan);

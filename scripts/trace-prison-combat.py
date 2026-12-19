@@ -10,7 +10,7 @@ PKG = 'com.shatteredpixel.shatteredpixeldungeon'
 def compile_trace(cp, out, source=None, exposure=False):
     out.mkdir(parents=True)
     sources = {}
-    for path in ('actors/Actor', 'actors/Char', 'actors/mobs/Skeleton', 'actors/mobs/Swarm', 'actors/mobs/Mob', 'actors/mobs/Tengu'):
+    for path in ('actors/Actor', 'actors/Char', 'actors/mobs/Skeleton', 'actors/mobs/Swarm', 'actors/mobs/Mob', 'actors/mobs/Tengu', 'actors/mobs/DM100', 'actors/mobs/Guard'):
         src = ROOT / 'core/src/main/java' / PKG.replace('.', '/') / (path + '.java')
         sources[src.name] = src.read_text() if source is None else subprocess.check_output(
             ['git', 'show', source + ':' + src.relative_to(ROOT).as_posix()], cwd=ROOT, text=True)
@@ -31,6 +31,14 @@ def compile_trace(cp, out, source=None, exposure=False):
         System.out.println(b);
     }
     """)
+    if source is None:
+        hook('DM100', 'if (hit( this, enemy, true )) {',
+             'trace("DM_RAY", traceId(this), pos, traceId(enemy), enemy.pos, enemy.HP, Dungeon.level.distance(pos,enemy.pos));')
+        hook('DM100', 'enemy.damage( dmg, new LightningBolt() );',
+             'trace("DM_CONNECT", traceId(this), traceId(enemy), dmg, enemy.HP);',
+             'trace("DM_FINAL", traceId(this), traceId(enemy), enemy.HP);')
+        hook('Guard', 'enemy.pos = pullPos;',
+             'trace("CHAIN", traceId(this), pos, traceId(enemy), enemy.pos, pullPos);')
     if exposure:
         # After the previous action, before advancing the clock. The native line
         # check only projects a ray. No second attack, detection or damage roll.

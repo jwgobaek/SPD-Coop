@@ -60,7 +60,21 @@ public final class ExperienceProgress {
         String[] action={"","","","",Long.toString(player),Integer.toString(seat),
                 v.source.rows.get("self").split(",")[0],Long.toString(seq),Long.toString(v.source.version),
                 v.source.rows.get("turn"),input.action,Integer.toString(input.cell),Long.toString(input.item)};
+        if (Boolean.getBoolean("trial.telemetry")) {
+            // Recorded after the choice. Never returned to a guide or to a client.
+            System.out.printf("SAMPLE\t%s\t%s\t%d\t%s\t%s\t%d\t%s\t%s",v.source.version,action[9],seat,
+                    input.action,com.shatteredpixel.shatteredpixeldungeon.actors.Actor.now(),v.depth,v.pos,v.monsters);
+            for(int s=0;s<2;s++) {
+                Hero actor=Dungeon.coop.hero(s);
+                var clock=actor.buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger.class);
+                var item=actor.belongings.artifact;
+                System.out.printf("\t%d\t%d\t%d\t%d\t%d\t%d\t%s",actor.HP,actor.HT,actor.lvl,actor.exp,actor.STR,
+                        clock==null?-1:clock.hunger(),item==null?"-":item.status());
+            }
+            System.out.println();
+        }
         String response=room.action(seat,action);
+        if (Boolean.getBoolean("trial.telemetry")) System.out.println("RECEIPT "+response);
         String status=response.substring(response.lastIndexOf(' ')+1);
         if (inputLog!=null) {
             inputLog.write(String.join("\t",action[5],action[7],action[8],action[9],
@@ -89,6 +103,18 @@ public final class ExperienceProgress {
             } else if (Dungeon.seed!=seed || Dungeon.branch!=0 || game.hero(0).heroClass!=front
                     || game.hero(1).heroClass!=partner || !"last".equals(policy)) {
                 throw new IllegalArgumentException("Expected the same normal seed, classes, and last-hit XP policy");
+            }
+            if (Boolean.getBoolean("trial.normal")) {
+                if (!"last".equals(policy) || !Boolean.getBoolean("trial.completedIntro") || SPDSettings.intro()
+                        || Dungeon.challenges!=0) throw new IllegalArgumentException("Normal profile mismatch");
+                System.out.printf("PROFILE seed=%d game=%s challenges=%d holiday=%s zone=%s completedIntro=true new=%s%n",
+                    seed,BuildRevision.ID,Dungeon.challenges,com.shatteredpixel.shatteredpixeldungeon.utils.Holiday.getCurrentHoliday(),
+                    java.util.TimeZone.getDefault().getID(),prior==null);
+                // A copy of the unmodified room at creation, before the first client input.
+                String start=System.getProperty("trial.initialSave");
+                if (prior==null && start!=null) try (var stream=Files.newOutputStream(Path.of(start),StandardOpenOption.CREATE_NEW)) {
+                    if (!Bundle.write(game.checkpoint(),stream)) throw new java.io.IOException("Initial campaign save failed");
+                }
             }
             UUID uuid=UUID.randomUUID();
             RoomSync room=new RoomSync(uuid,game);
@@ -316,6 +342,12 @@ public final class ExperienceProgress {
                 var preContact=input;
                 input=guides[seat].tether(v,input);
                 input=guides[seat].regroup(v,input,n);
+                input=guides[seat].guardColumn(v,input);
+                input=guides[seat].stageSewers(v,input);
+                input=guides[seat].dryGround(v,input);
+                input=guides[seat].crossfire(v,input);
+                input=guides[seat].shareFront(v,input);
+                input=guides[seat].offerLane(v,input);
                 if(input!=preContact) System.out.printf("CONTACT n=%d seat=%d hp=%d ally=%d old=%s new=%s%n",
                         n,seat,v.hp,v.ally,preContact,input);
                 if (Boolean.getBoolean("trial.adjacentExit") && input.action.equals("MOVE")
