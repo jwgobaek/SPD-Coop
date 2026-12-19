@@ -460,11 +460,13 @@ public final class MixedRoomStability {
         kit.charge(user,24);
         Dungeon.energy+=40;
         for (int i=0;i<2;i++) {
+            int units=Integer.getInteger("stability.foodUnits",16);
+            if(units<1 || units>128) throw new IllegalArgumentException("Starting ration count");
             var food=Boolean.getBoolean("stability.supplies")
                     ? (i==0?new com.shatteredpixel.shatteredpixeldungeon.items.food.ChargrilledMeat()
-                           :new com.shatteredpixel.shatteredpixeldungeon.items.food.StewedMeat()).quantity(16)
-                    : new com.shatteredpixel.shatteredpixeldungeon.items.food.Food().quantity(16);
-            System.out.printf("SUPPLY seat=%d food=%s%n",i,food.getClass().getSimpleName());
+                           :new com.shatteredpixel.shatteredpixeldungeon.items.food.StewedMeat()).quantity(units)
+                    : new com.shatteredpixel.shatteredpixeldungeon.items.food.Food().quantity(units);
+            System.out.printf("SUPPLY seat=%d food=%s units=%d%n",i,food.getClass().getSimpleName(),units);
             if (Boolean.getBoolean("stability.startHungry"))
                 room.hero(i).buff(com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Hunger.class).satisfy(-300);
             room.ownership.claim(food,room.player(i));
@@ -792,6 +794,8 @@ public final class MixedRoomStability {
             long stop=System.nanoTime()+Long.getLong("stability.durationSeconds",1800L)*1_000_000_000L;
             for(int n=0;n<budget;n++) {
                 if(SKIRMISH && System.nanoTime()>=stop) break;
+                int pause=Integer.getInteger("stability.thinkMillis",0);
+                if(SKIRMISH && pause>0) Thread.sleep(pause); // Outside timed request and persistence path.
                 if((n==0 && first!=null) || n==15 || n%100==99) {
                     clients[1].close();
                     clients[1]=LanClient.synchronizedGame(addr);

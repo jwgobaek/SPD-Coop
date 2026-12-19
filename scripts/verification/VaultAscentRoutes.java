@@ -71,9 +71,29 @@ public class VaultAscentRoutes extends HeadlessDungeon {
             // Discard any earlier boss-fixture health boost before the original vault full heal.
             for(int seat=0;seat<2;seat++) {
                 Hero hero=game.hero(seat);
+                if(Boolean.getBoolean("trace.vaultGear")) {
+                    // Staged control only. Keep the same gate and repeated placement
+                    // as the unarmed run. Use ordinary level-derived maximum health.
+                    hero.lvl=14;
+                    hero.STR=16;
+                }
                 hero.HTBoost=0;hero.updateHT(false);
             }
             CoopFloorsTest.cross(game);
+            // The vault transition stows carried gear. Equip the control on arrival.
+            if (Boolean.getBoolean("trace.vaultGear")) {
+                for (int seat=0;seat<2;seat++) {
+                    Hero hero=game.hero(seat);
+                    hero.belongings.weapon=new com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Longsword();
+                    hero.belongings.armor=new com.shatteredpixel.shatteredpixeldungeon.items.armor.ScaleArmor();
+                    hero.belongings.weapon.upgrade(3).identify();
+                    hero.belongings.armor.upgrade(3).identify();
+                    game.ownership.claim(hero.belongings.weapon,game.player(seat));
+                    game.ownership.claim(hero.belongings.armor,game.player(seat));
+                    assertNotNull(hero.belongings.weapon());
+                    assertNotNull(hero.belongings.armor());
+                }
+            }
             VaultLevel level=(VaultLevel)Dungeon.level;
             VaultFinalRoom room=(VaultFinalRoom)level.room(VaultFinalRoom.class);
             int center=level.pointToCell(room.center()),door=level.pointToCell(room.lockedDoor);
