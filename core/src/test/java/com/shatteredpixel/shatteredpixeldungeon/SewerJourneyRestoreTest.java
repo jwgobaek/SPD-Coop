@@ -46,7 +46,7 @@ public class SewerJourneyRestoreTest {
     private void compareFrom(int step) throws Exception {
         List<String> original = journey("checkpoint", step);
         List<String> restored = journey("resume", step);
-        assertEquals(1121, original.size());
+        assertEquals(1059, original.size());
         assertEquals(original.size()-step, restored.size());
         for (int i=step; i<original.size(); i++)
             assertEquals("First diverging step " + i, original.get(i), restored.get(i-step));

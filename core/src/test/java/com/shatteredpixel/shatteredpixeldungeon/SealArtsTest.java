@@ -535,8 +535,9 @@ public class SealArtsTest extends HeadlessDungeon {
     }
 
     @Test public void aBrokenProjectileRemainsPersonalDiscoveryWithoutUnlockingAnUnsupportedForm() {
-        // Broken spears and spikes unlock Mind. Shuriken still records discovery only.
+        // The memory now includes shuriken. A heavy boomerang remains discovery only.
         brokenDiscovery(null);
+        brokenDiscovery(TrinityDiscoveries.Choice.THROWING_STAR);
         brokenDiscovery(TrinityDiscoveries.Choice.THROWING_SPIKE);
         brokenDiscovery(TrinityDiscoveries.Choice.FISHING_SPEAR);
     }
@@ -550,6 +551,8 @@ public class SealArtsTest extends HeadlessDungeon {
                 Rat rat = CoopMageTest.encounter(game,seat);
                 SewerBeeTest.offer(game,seat);
                 var projectile = expected == null
+                        ? new com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.HeavyBoomerang()
+                        : expected == TrinityDiscoveries.Choice.THROWING_STAR
                         ? new com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.Shuriken()
                         : expected == TrinityDiscoveries.Choice.THROWING_SPIKE
                         ? new com.shatteredpixel.shatteredpixeldungeon.items.weapon.missiles.ThrowingSpike()

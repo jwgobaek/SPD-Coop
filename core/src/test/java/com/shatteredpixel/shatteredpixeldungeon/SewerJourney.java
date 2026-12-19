@@ -336,7 +336,8 @@ public class SewerJourney extends HeadlessDungeon {
                         && !(heap.peek() instanceof com.shatteredpixel.shatteredpixeldungeon.items.weapon.melee.Sickle)
                         && act(g,CoopSession.Action.PICK_UP,h.pos,heap.peek())) continue;
                 Hunger hunger=h.buff(Hunger.class);
-                if(hunger!=null && hunger.isStarving()) {
+                // Reserve time for a full meal before starvation interrupts the two-seat route.
+                if(hunger!=null && (hunger.isStarving() || (!coverAlly && hunger.hunger()>=Hunger.STARVING-100))) {
                     Food meal=h.belongings.getItem(Food.class);
                     if(meal!=null && act(g,CoopSession.Action.EAT,0,meal)) continue;
                 } else if(h.HP<h.HT/2 && enemies.isEmpty() && act(g,CoopSession.Action.WAIT,0,null)) continue;
