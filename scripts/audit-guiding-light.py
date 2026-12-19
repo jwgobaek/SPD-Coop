@@ -47,7 +47,11 @@ def probe(cp,private,out,revision=68,melee=False):
     if start not in src: raise ValueError('missing replay boundary')
     java.write_text(src.replace(start,HOOK+start,1))
     subprocess.run(['javac','--release','11','-cp',f'{cls}:{cp}','-d',cls,java,session],check=True)
-    runs={r['run']:r for r in table(private/f'tengu{revision}.tsv')}
+    if revision==71:
+        runs={r['run'].replace('/','_'):{'parent':Path(r['parent']).stem,'inputSHA':r['ledger']}
+              for r in table(private/'hunger71.tsv') if r['run']==r['unique']}
+    else:
+        runs={r['run']:r for r in table(private/f'tengu{revision}.tsv')}
     seen=set()
     prefixes=set()
     with (out/'branches.tsv').open('x') as stream:
@@ -87,6 +91,8 @@ def probe(cp,private,out,revision=68,melee=False):
                 args=['java','-Xmx380m','-cp',f'{cls}:{cp}','-Dtrial.front=ROGUE','-Dtrial.partner=CLERIC',
                       '-Dtrial.resumeGame='+str(parent),'-Dtrial.replayInputs='+str(ledger),
                       '-Dtrial.recordInputs='+str(path/'inputs.tsv'),'-Dtrial.saveGame='+str(path/'end.bundle')]
+                if revision==71:
+                    args.append('-Dtrial.completedIntro=true')
                 if mode!='original':
                     if melee: args+=['-Dprobe.adjacent=true']
                     args+=['-Dprobe.light=true','-Dprobe.seat='+event['seat'],'-Dprobe.target='+event['target']]
@@ -120,7 +126,7 @@ if __name__=='__main__':
     ap.add_argument('cp')
     ap.add_argument('private',type=Path)
     ap.add_argument('out',type=Path)
-    ap.add_argument('--revision',type=int,choices=(68,69,70),default=68)
+    ap.add_argument('--revision',type=int,choices=(68,69,70,71),default=68)
     ap.add_argument('--melee',action='store_true')
     a=ap.parse_args()
     probe(a.cp,a.private.resolve(),a.out.resolve(),a.revision,a.melee)

@@ -2755,7 +2755,7 @@ public final class VaultPublicRoute {
         }
 
         private int corrections, laneTarget=-1, laneOrigin=-1, lastHp, stall;
-        private boolean gateSearch;
+        private boolean gateSearch, gaveWay;
         Input offerLane(PublicDungeon v,Input choice) {
             // A targeted, one-shot search on the current cell is legal while
             // staging outside the cell block. Never use a hidden door position.
@@ -2782,6 +2782,29 @@ public final class VaultPublicRoute {
                 boolean blocked=paired && inRay(v,v.pos,target,v.ally);
                 System.out.printf("LANE caster=%s pos=%d ally=%d target=%d distance=%d ready=%b open=%b blocked=%b prior=%s%n",
                         v.heroClass,v.pos,v.ally,target,gap,ray!=null,shot,blocked,choice);
+                // Evaluate the proposed step, not just the firing line at the
+                // current origin. One handoff at most, even if the enemy moves.
+                if (rogue && !gaveWay && tactic.startsWith("yield") && paired && gap>1
+                        && choice.action.equals("MOVE") && inRay(v,v.ally,target,choice.cell)
+                        && !inRay(v,v.ally,target,v.pos)) {
+                    gaveWay=true;
+                    if (tactic.equals("yieldVeil")) {
+                        Input vanish=resource(v,"CLOAK",0);
+                        if (vanish!=null) return vanish;
+                    }
+                    if (tactic.equals("yieldStep")) {
+                        for (int p:around(v,v.pos)) {
+                            if (v.visible(p) && safeTile(v,p) && openStep(v,p) && p!=v.ally
+                                    && !v.monsters.containsKey(p) && !v.source.rows.containsKey("trap"+p)
+                                    && !v.source.rows.containsKey("cloud"+p) && !dartHints.contains(p)
+                                    && distance(p,target,v.width)<=gap && !inRay(v,v.ally,target,p)
+                                    && !failedActions.contains(v.pos+"/MOVE/"+p+"/0"))
+                                return new Input("MOVE",p,0);
+                        }
+                    }
+                    return new Input("WAIT",0,0);
+                }
+                if (tactic.startsWith("yield") && rogue) return choice;
                 if(tactic.equals("jump") && !changed && shifts==0) return choice;
                 if(!rogue && tactic.equals("ward") && blocked && !shot) {
                     Input shield=guardLight(v,target,hit,gap);
