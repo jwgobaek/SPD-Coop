@@ -911,6 +911,9 @@ final class SeatProjection {
         if (!slot.startsWith("F") && item instanceof Bomb) kind="BOMB";
         if (!slot.startsWith("F") && item instanceof BeaconOfReturning) kind="BEACON";
         if (!slot.startsWith("F") && item instanceof ReclaimTrap) kind="RECLAIM";
+        if (!slot.startsWith("F") && game.elementalTrial()
+                && item.getClass()==com.shatteredpixel.shatteredpixeldungeon.items.spells.UnstableSpell.class)
+            kind="READ_SCROLL";
         if (!slot.startsWith("F") && item instanceof PhaseShift) kind="PHASE_SHIFT";
         if (!slot.startsWith("F") && item instanceof TelekineticGrab) kind="GRAB";
         if (!slot.startsWith("F") && item instanceof Recycle) kind="RECYCLE";

@@ -14,11 +14,13 @@ import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.exotic.*;
 import com.watabou.utils.Bundle;
 import com.watabou.utils.Reflection;
 
+import com.shatteredpixel.shatteredpixeldungeon.items.spells.UnstableSpell;
+
 import java.util.Locale;
 
 /** A single unfinished read on the offered turn. Never use InventoryScroll's static UI state. */
 public final class CoopReading {
-    private enum Phase { KNOWN, CONSUMED, CHOICE, ANONYMOUS }
+    private enum Phase { KNOWN, CONSUMED, CHOICE, ANONYMOUS, SPELL }
     private final long source;
     private final int reader;
     private final Class<? extends Scroll> type;
@@ -109,6 +111,30 @@ public final class CoopReading {
         return hero.buff(Blindness.class) == null && hero.buff(MagicImmune.class) == null
                 && (curse == null || !curse.isCursed() || source instanceof ScrollOfRemoveCurse
                     || source instanceof ScrollOfAntiMagic);
+    }
+
+    // Preflight the whole relevant draw space before paying or consuming RNG.
+    // Never reroll an unsafe effect or let a rejection reveal the chosen page.
+    static boolean canCastSpell(CoopSession game, Hero hero, Item item) {
+        if (!game.elementalTrial() || item.getClass()!=UnstableSpell.class
+                || !hero.belongings.backpack.contains(item) || game.ownership.owner(item)!=game.playerOf(hero)
+                || hero.buff(MagicImmune.class)!=null || !safeTargets(hero, ScrollOfTeleportation.class)) return false;
+        return hero.visibleEnemies()==0 || (safeTargets(hero, ScrollOfRetribution.class)
+                && safeTargets(hero, ScrollOfMirrorImage.class));
+    }
+
+    static CoopReading castSpell(CoopSession game, Hero hero, Item item) {
+        long stack=game.ownership.identity(item);
+        Item unit=item.detach(hero.belongings.backpack);
+        if (unit==null) throw new IllegalStateException("Missing spell unit");
+        long spent=game.ownership.identity(unit);
+        Scroll effect=UnstableSpell.drawForRoom(hero);
+        if (inventory(effect.getClass()) || effect instanceof ScrollOfTransmutation) {
+            if (cleanseSpirit(hero,effect,false)) return null;
+            return new CoopReading(hero,stack,effect.getClass(),Phase.SPELL,spent);
+        }
+        if (!resolve(hero,effect)) throw new IllegalStateException("Unresolved spell draw");
+        return null;
     }
 
     static boolean instant(Class<?> type) {
@@ -233,6 +259,10 @@ public final class CoopReading {
         } else {
             scroll = Reflection.newInstance(type);
             if (phase == Phase.ANONYMOUS) anonymous(scroll);
+            if (phase == Phase.SPELL) {
+                scroll.anonymize();
+                scroll.talentChance = scroll.talentFactor = 1;
+            }
         }
         return scroll;
     }
@@ -333,7 +363,7 @@ public final class CoopReading {
         if (phase != Phase.CHOICE && ScrollOfSirensSong.class.getSimpleName().equals(data.getString("type")))
             type = ScrollOfSirensSong.class;
         // Transmutation is never a book outcome, even in an isolated trial.
-        if ((phase == Phase.KNOWN || phase == Phase.CONSUMED)
+        if ((phase == Phase.KNOWN || phase == Phase.CONSUMED || phase == Phase.SPELL)
                 && ScrollOfTransmutation.class.getSimpleName().equals(data.getString("type")))
             type = ScrollOfTransmutation.class;
         // Only a previously unknown physical upgrade can leave this pending
@@ -341,12 +371,17 @@ public final class CoopReading {
         if (phase == Phase.CONSUMED && ScrollOfUpgrade.class.getSimpleName().equals(data.getString("type")))
             type = ScrollOfUpgrade.class;
         if (hero == null || hero.id() != data.getInt("reader") || source <= 0 || source > ceiling || type == null
-                || !data.contains("consumed") || consumed < 0 || consumed > ceiling || (phase == Phase.CONSUMED) != (consumed > 0)
+                || !data.contains("consumed") || consumed < 0 || consumed > ceiling || (phase == Phase.CONSUMED || phase == Phase.SPELL) != (consumed > 0)
                 || phase != Phase.CHOICE && type != ScrollOfSirensSong.class && type != ScrollOfTransmutation.class && type != ScrollOfUpgrade.class && !inventory(type))
             throw new IllegalArgumentException("Invalid pending reader");
         CoopReading result = new CoopReading(hero, source, type, phase, consumed);
         Item item = result.owned(game, hero, source);
-        if (phase == Phase.ANONYMOUS || phase == Phase.CHOICE) {
+        if (phase == Phase.SPELL) {
+            if (!game.elementalTrial() || (!inventory(type) && type != ScrollOfTransmutation.class)
+                    || result.owned(game,hero,consumed)!=null
+                    || source!=consumed && (!(item instanceof UnstableSpell) || !hero.belongings.backpack.contains(item)))
+                throw new IllegalArgumentException("Invalid pending spell");
+        } else if (phase == Phase.ANONYMOUS || phase == Phase.CHOICE) {
             if (!trial || !(item instanceof UnstableSpellbook) || !item.isEquipped(hero))
                 throw new IllegalArgumentException("Invalid pending book");
         } else if (consumed != 0 && result.owned(game, hero, consumed) != null

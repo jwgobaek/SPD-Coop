@@ -89,6 +89,28 @@ public class UnstableSpell extends Spell {
 		combatScrolls.add( ScrollOfTerror.class );
 	}
 	
+	// Keep the native draw table, including rejected draws. Class identity hashes are
+	// not a stable ordering across JVMs. Never change the solo map's iteration order.
+	private static final HashMap<Class<? extends Scroll>, Float> roomChances = new java.util.LinkedHashMap<>();
+	static {
+		scrollChances.keySet().stream().sorted(java.util.Comparator.comparing(Class::getName))
+				.forEach(c -> roomChances.put(c, scrollChances.get(c)));
+	}
+
+	public static Scroll drawForRoom(Hero reader) {
+		if (com.shatteredpixel.shatteredpixeldungeon.Dungeon.coop == null
+				|| !com.shatteredpixel.shatteredpixeldungeon.Dungeon.coop.elementalTrial())
+			throw new IllegalStateException("Unstable spell requires an isolated room");
+		var allowed = reader.visibleEnemies() == 0 ? nonCombatScrolls : combatScrolls;
+		Scroll effect;
+		do {
+			effect = Reflection.newInstance(Random.chances(roomChances));
+		} while (!allowed.contains(effect.getClass()));
+		effect.anonymize();
+		effect.talentChance = effect.talentFactor = 1;
+		return effect;
+	}
+
 	@Override
 	protected void onCast(Hero hero) {
 		
