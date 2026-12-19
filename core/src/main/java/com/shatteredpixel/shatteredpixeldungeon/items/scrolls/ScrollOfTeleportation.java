@@ -68,7 +68,12 @@ public class ScrollOfTeleportation extends Scroll {
 	public void readFor(Hero reader) {
 		detach(reader.belongings.backpack);
 		Sample.INSTANCE.play( Assets.Sounds.READ );
-		if (teleportPreferringUnseen(reader)) finishReading(reader);
+		if (teleportPreferringUnseen(reader)) {
+			// Another player can receive the next turn. Commit the reader's landing
+			// sight now, as in solo play, instead of discovering heaps on reconnect.
+			if (Dungeon.coop != null) Dungeon.level.updateFieldOfView(reader, reader.fieldOfView);
+			finishReading(reader);
+		}
 		identify();
 	}
 
