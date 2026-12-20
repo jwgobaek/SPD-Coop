@@ -3450,6 +3450,41 @@ public final class VaultPublicRoute {
             return null;
         }
 
+        // Per seat, using only current public observations. Never postpone a meal or an attack.
+        private int campTurns;
+        Input camp(PublicDungeon v, Input plan) {
+            int limit = Math.min(40, Integer.getInteger("trial.campTurns", 0));
+            if (campTurns >= limit || v.depth != 7 || v.branch != 0 || !v.offered
+                    || !plan.action.matches("WAIT|MOVE|SEARCH") || !calm(v)
+                    || !"ALIVE".equals(v.source.rows.get("allylife"))
+                    || v.ally < 0 || !v.visible(v.ally) || !adjacent(v.pos, v.ally, v.width)
+                    || v.buffs.contains(BuffIndicator.STARVATION)
+                    || v.source.rows.containsKey("cloud"+v.pos)) return plan;
+            campTurns++;
+            return new Input("WAIT", 0, 0);
+        }
+
+        // When separated under pressure, check each visible door to unknown ground at most once.
+        private final Set<Integer> checkedDoors = new HashSet<>();
+        Input shelter(PublicDungeon v,Input plan) {
+            if (!Boolean.getBoolean("trial.shelterDoor") || v.depth!=8 || v.branch!=0 || !v.offered
+                    || !lastAllyAlive || knownExit>=0 || v.ally>=0 || calm(v)
+                    || !plan.action.equals("MOVE") || v.buffs.contains(BuffIndicator.BLINDNESS)) return plan;
+            for (int door : around(v,v.pos)) {
+                if (!adjacent(v.pos,door,v.width) || !openStep(v,door) || !safeTile(v,door)
+                        || v.terrain(door)!=Terrain.DOOR || checkedDoors.contains(door)
+                        || v.source.rows.containsKey("cloud"+door) || dartHints.contains(door)
+                        || failedActions.contains(v.pos+"/MOVE/"+door+"/0")) continue;
+                for (int p : around(v,door)) {
+                    if (p>=0 && p<v.width*v.height && adjacent(door,p,v.width) && v.terrain(p)<0) {
+                        checkedDoors.add(door);
+                        return new Input("MOVE",door,0);
+                    }
+                }
+            }
+            return plan;
+        }
+
         private int searches;
         private Input salvage(PublicDungeon v,Input plan) {
             if(!Boolean.getBoolean("trial.salvage") || searches>=30 || !calm(v)
