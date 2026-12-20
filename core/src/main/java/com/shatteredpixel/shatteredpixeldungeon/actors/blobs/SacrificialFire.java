@@ -39,6 +39,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Wraith;
 import com.shatteredpixel.shatteredpixeldungeon.effects.BlobEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.effects.CellEmitter;
 import com.shatteredpixel.shatteredpixeldungeon.effects.particles.SacrificialParticle;
+import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.journal.Notes;
 import com.shatteredpixel.shatteredpixeldungeon.levels.rooms.special.SacrificeRoom;
@@ -185,25 +186,27 @@ public class SacrificialFire extends Blob {
 					cur[firePos] -= exp;
 					volume -= exp;
 					bonusSpawns++;
-					CellEmitter.get(firePos).burst( SacrificialParticle.FACTORY, 20 );
-					Sample.INSTANCE.play(Assets.Sounds.BURNING );
+					if (Dungeon.coop == null) {
+						CellEmitter.get(firePos).burst( SacrificialParticle.FACTORY, 20 );
+						Sample.INSTANCE.play(Assets.Sounds.BURNING );
+					}
 					GLog.w( Messages.get(SacrificialFire.class, "worthy"));
 				} else {
 					clear(firePos);
 					if (volume <= 0) Notes.remove( landmark() );
 
-					for (int i : PathFinder.NEIGHBOURS9){
-						CellEmitter.get(firePos+i).burst( SacrificialParticle.FACTORY, 20 );
+					if (Dungeon.coop == null) {
+						for (int i : PathFinder.NEIGHBOURS9){
+							CellEmitter.get(firePos+i).burst( SacrificialParticle.FACTORY, 20 );
+						}
+						Sample.INSTANCE.play(Assets.Sounds.BURNING );
+						Sample.INSTANCE.play(Assets.Sounds.BURNING );
+						Sample.INSTANCE.play(Assets.Sounds.BURNING );
 					}
-					Sample.INSTANCE.play(Assets.Sounds.BURNING );
-					Sample.INSTANCE.play(Assets.Sounds.BURNING );
-					Sample.INSTANCE.play(Assets.Sounds.BURNING );
 					GLog.w( Messages.get(SacrificialFire.class, "reward"));
-					if (prize != null) {
-						Dungeon.level.drop(prize, firePos).sprite.drop();
-					} else {
-						Dungeon.level.drop(SacrificeRoom.prize(Dungeon.level), firePos).sprite.drop();
-					}
+					Item reward = prize != null ? prize : SacrificeRoom.prize(Dungeon.level);
+					Heap heap = Dungeon.level.drop(reward, firePos);
+					if (Dungeon.coop == null) heap.sprite.drop();
 				}
 			} else {
 
