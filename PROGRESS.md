@@ -1,5 +1,9 @@
 # SPD-Coop 개발 진행 기록
 
+## SYNC97 첫 방 입장과 앱 재실행
+
+[5분 점검표](docs/coop/sync86-device-check.md)는 전달받은 빌드의 진단 ID와 검색 목록 입장을 기준으로 한다. `b167bd38`에서 한국어 Desktop 두 개로 검색 목록 입장, 직접 IP, 같은 PC의 시험용 TCP 중계를 각각 확인했다. 세 방 모두 저장하고 두 앱을 재실행한 뒤 같은 좌석으로 복귀했다. 각자 대기 1회씩으로 턴 1 → 3, 복귀 후 3 → 5를 확인했다. 별도 직접 연결 검사 `python3 scripts/check-first-session.py "$CP"`도 통과했다. Android 두 기기의 Wi-Fi 검색과 터치 조작은 미실행이다.
+
 ## SYNC86 두 기기 시험판과 인수 순서 확인
 
 기존 SYNC72 APK의 실제 앱 이름 **Dungeon Co-op 72 QA**, 패키지, 진단 ID, 설치 조건과 서명을 확인했다. SYNC85까지 제품과 빌드 설정이 같아 이 파일을 유지했다. [승인 후 5분 점검표](docs/coop/sync86-device-check.md)에 검색과 직접 연결, 첫 행동, 저장 및 양쪽 재실행 후 복귀의 판정 기준을 정리했다. 기기 시험은 승인 대기 중이다.

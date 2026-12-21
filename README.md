@@ -1,6 +1,6 @@
 **SPD-Coop · [두 사람이 처음 방을 만들고 이어 하는 방법](USER-GUIDE.md)**
 
-두 기기 시험에 사용할 앱은 **Dungeon Co-op 72 QA**입니다. [승인 후 5분 점검표](docs/coop/sync86-device-check.md)에서 같은 시험판인지 확인할 수 있습니다. 아래 스토어와 릴리스 링크는 원작 Shattered Pixel Dungeon용입니다.
+두 기기 시험 전 [승인 후 5분 점검표](docs/coop/sync86-device-check.md)에서 같은 협동 빌드인지 확인하세요. 아래 스토어와 릴리스 링크는 원작 Shattered Pixel Dungeon용입니다.
 
 # Shattered Pixel Dungeon
 
