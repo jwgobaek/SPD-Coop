@@ -1,3 +1,7 @@
+**SPD-Coop · [두 사람이 처음 방을 만들고 이어 하는 방법](USER-GUIDE.md)**
+
+협동 플레이에는 두 사람 모두 같은 **Dungeon Co-op** 빌드가 필요합니다. 아래 스토어와 릴리스 링크는 원작 Shattered Pixel Dungeon용입니다.
+
 # Shattered Pixel Dungeon
 
 [Shattered Pixel Dungeon](https://shatteredpixel.com/shatteredpd/) is an open-source traditional roguelike dungeon crawler with randomized levels and enemies, and hundreds of items to collect and use. It's based on the [source code of Pixel Dungeon](https://github.com/00-Evan/pixel-dungeon-gradle), by [Watabou](https://watabou.itch.io/).
