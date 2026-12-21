@@ -27,7 +27,7 @@ public final class FrontReconnect {
         assertTrue(LOOP.isLoopbackAddress());
         Path dir=Path.of(args[1]);
         if ("client".equals(args[0])) {
-            new Client(dir).run(args[2].equals("resume"));
+            new Client(dir).run(args[2]);
             return;
         }
         ImpVaultTest backend=new ImpVaultTest();
@@ -36,7 +36,8 @@ public final class FrontReconnect {
         try {
             SPDSettings.intro(false);
             if ("prepare".equals(args[0])) prepare(dir,Path.of(args[2]));
-            else if ("host".equals(args[0])) serve(dir);
+            else if ("host".equals(args[0]) || "host-save".equals(args[0]))
+                serve(dir, "host-save".equals(args[0]));
             else throw new IllegalArgumentException("mode");
         } finally {
             backend.stopBackend();
@@ -80,10 +81,10 @@ public final class FrontReconnect {
         RestartHost.write(dir,"epoch",epoch.toString());
     }
 
-    private static void serve(Path dir) throws Exception {
+    private static void serve(Path dir,boolean saveOnStop) throws Exception {
         UUID id=UUID.fromString(RestartHost.read(dir,"session"));
         Path room=dir.resolve("coop-saves-v1").resolve(id.toString());
-        Path copies=Files.createDirectory(dir.resolve("published"));
+        Path copies=Files.createDirectories(dir.resolve("published"));
         CoopSaves saves=new CoopSaves(dir.toFile(),stage->{
             if (!stage.equals("AFTER_HEAD")) return;
             long number;
@@ -107,13 +108,19 @@ public final class FrontReconnect {
                 assertTrue("client deadline",System.nanoTime()<deadline);
                 Thread.sleep(2);
             }
+            if (saveOnStop) {
+                assertEquals(LanRoom.State.IN_GAME,host.state());
+                host.saveAndClose();
+                assertEquals(LanRoom.State.CLOSED,host.state());
+                assertNull(host.failure());
+                System.out.println("SAVED_AND_CLOSED");
+            }
         }
     }
 
     private static final class Client {
         final Path dir;
         final UUID session,epoch;
-        final InetSocketAddress address;
         final LanClient[] sockets=new LanClient[2];
         final DisplayReplica[] replicas=new DisplayReplica[2];
         final SeatActions[] actions=new SeatActions[2];
@@ -123,7 +130,6 @@ public final class FrontReconnect {
             this.dir=dir;
             session=UUID.fromString(RestartHost.read(dir,"session"));
             epoch=UUID.fromString(RestartHost.read(dir,"epoch"));
-            address=new InetSocketAddress(LOOP,Integer.parseInt(RestartHost.read(dir,"endpoint")));
             for (int s=0;s<2;s++) {
                 try (var in=Files.newInputStream(dir.resolve("private"+s))) {
                     keys[s]=SeatCredential.readPrivate(in);
@@ -132,7 +138,8 @@ public final class FrontReconnect {
         }
 
         void connect(int seat,long expectedHigh) throws Exception {
-            LanClient socket=sockets[seat]=LanClient.synchronizedGame(address);
+            int port=Integer.parseInt(RestartHost.read(dir,"endpoint"));
+            LanClient socket=sockets[seat]=LanClient.synchronizedGame(new InetSocketAddress(LOOP,port));
             assertEquals(session.toString(),socket.session);
             String reply=keys[seat].reconnect(socket,epoch,seat,seat+1);
             assertTrue("seat resume",reply.startsWith("RESUMED "+seat+" "+(seat+1)+" "));
@@ -193,8 +200,27 @@ public final class FrontReconnect {
             confirm("rejoined");
         }
 
-        void run(boolean replace) throws Exception {
-            System.out.printf("CLIENT pid=%d build=%s reconnect=%s%n",ProcessHandle.current().pid(),BuildRevision.ID,replace);
+        // Keep the original immutable Pending and credentials in the client JVM.
+        // The runner checks the published generation before telling the host to close.
+        void awaitRestart(String applied) throws Exception {
+            assertEquals(5,new PublicDungeon(view(1)).hp);
+            RestartHost.write(dir,"first-receipt",applied);
+            Files.createFile(dir.resolve("first-ack"));
+            long deadline=System.nanoTime()+40_000_000_000L;
+            while (!Files.exists(dir.resolve("restarted"))) {
+                assertTrue("host restart deadline",System.nanoTime()<deadline);
+                Thread.sleep(10);
+            }
+            for (int s=0;s<2;s++) {
+                sockets[s].close();
+                replicas[s].close();
+                connect(s,s==0 ? 0 : 1);
+            }
+            confirm("rejoined");
+        }
+
+        void run(String mode) throws Exception {
+            System.out.printf("CLIENT pid=%d build=%s mode=%s%n",ProcessHandle.current().pid(),BuildRevision.ID,mode);
             List<String> rows=Files.readAllLines(dir.resolve("moves.tsv"));
             assertEquals(3,rows.size());
             try {
@@ -218,12 +244,15 @@ public final class FrontReconnect {
                     System.out.println("APPLY "+label+" "+applied);
                     refresh(label);
                     assertEquals(before.version+1,view(seat).version);
-                    if (i==0 && replace) reconnectCleric();
+                    if (i==0 && mode.equals("resume")) reconnectCleric();
+                    if (i==0 && mode.equals("restart")) awaitRestart(applied);
                     if (i!=1) {
                         String[] checks={view(0).checksum,view(1).checksum};
                         String duplicate=pending.submit(sockets[seat]);
                         assertEquals(applied,duplicate);
-                        assertEquals(applied,sockets[seat].request("LOOKUP "+epoch+" "+pending.id));
+                        String lookup=sockets[seat].request("LOOKUP "+epoch+" "+pending.id);
+                        assertEquals(applied,lookup);
+                        System.out.println("LOOKUP "+label+" "+lookup);
                         System.out.println("REPEAT "+label+" "+duplicate);
                         refresh(label+"-repeat");
                         for (int s=0;s<2;s++) assertEquals(checks[s],view(s).checksum);

@@ -46,8 +46,64 @@ def java(cp, home):
     return [JAVA, '-Xmx384m', '-Duser.home='+str(home), '-Duser.timezone=Etc/UTC', '-cp', cp]
 
 
-def exchange(seed, root, out, cp, traced, reconnect):
-    tag = ('trace-' if traced else '') + ('resume' if reconnect else 'steady')
+def await_file(path, *processes):
+    deadline = time.monotonic()+20
+    while not path.exists():
+        if any(p.poll() is not None for p in processes) or time.monotonic()>deadline:
+            raise RuntimeError('Process ended or timed out before '+path.name)
+        time.sleep(.02)
+
+
+def stop_host(d, host):
+    (d/'stop').touch(exist_ok=False)
+    if host.wait(15):
+        raise RuntimeError('Host failed to close normally')
+
+
+def close_after_hit(d, dest, host, client):
+    # The client is still connected. Check the durable generation and the actual
+    # reply before requesting an ordinary save-and-close on the owner thread.
+    await_file(d/'first-ack', host, client)
+    first = FIXTURE['generation'](d)
+    assert first['generation'] == 4 and first == read_generation(d/'published/g4')
+    state = first['state']
+    assert state['engine']['turn'] == 2267 and state['engine']['guest']['HP'] == 5
+    sync = state['sync']
+    assert sync['version'] == 4 and sync['seat0']['count'] == 0 and sync['seat1']['count'] == 1
+    receipt = (d/'first-receipt').read_text()
+    assert sync['seat1']['r0']['result'] == receipt and receipt.endswith(' APPLIED')
+    print('Verified published hit before shutdown:', receipt, flush=True)
+    stop_host(d, host)
+    saved = FIXTURE['generation'](d)
+    assert saved['generation'] == 5 and saved == read_generation(d/'published/g5')
+    assert first['session'] == saved['session'] and canonical(state) == canonical(saved['state'])
+    (dest/'shutdown.txt').write_text(
+        f'pid={host.pid} exit={host.returncode} ack_generation=4 saved_generation=5 '
+        f'engine={canonical(state["engine"])} receipt={receipt}\n')
+    for name in ('ready', 'endpoint', 'stop'):
+        (d/name).unlink()
+    return saved
+
+
+def verify_reopened(d, saved):
+    # Called while the replacement is still waiting for both seats. A new
+    # connection boundary can change the handle cursors, but never a receipt.
+    reopened = FIXTURE['generation'](d)
+    assert reopened['generation'] == 6 and reopened == read_generation(d/'published/g6')
+    assert reopened['session'] == saved['session']
+    a, b = saved['state'], reopened['state']
+    assert canonical(a['engine']) == canonical(b['engine'])
+    for key in ('locked', 'epoch', 'key0', 'key1'):
+        assert a[key] == b[key]
+    assert b['sync']['version'] == a['sync']['version']+1
+    for seat in ('seat0', 'seat1'):
+        before, after = a['sync'][seat], b['sync'][seat]
+        assert before['cursor'] <= after['cursor']
+        assert dict(before, cursor=after['cursor']) == after
+
+
+def exchange(seed, root, out, cp, traced, mode):
+    tag = ('trace-' if traced else '') + mode
     d = root / tag
     dest = out / tag
     dest.mkdir()
@@ -56,28 +112,33 @@ def exchange(seed, root, out, cp, traced, reconnect):
         (d / name).mkdir()
     host_cp = str(out / 'trace') + os.pathsep + cp if traced else cp
     with (dest/'host.log').open('x') as h, (dest/'client.log').open('x') as c:
-        host = subprocess.Popen([*java(host_cp, d/'host'), TRIAL, 'host', d],
-                                cwd=ASSETS, stdout=h, stderr=subprocess.STDOUT)
+        def launch(operation):
+            return subprocess.Popen([*java(host_cp, d/'host'), TRIAL, operation, d],
+                                    cwd=ASSETS, stdout=h, stderr=subprocess.STDOUT)
+
+        host = launch('host-save' if mode == 'restart' else 'host')
         try:
-            deadline = time.monotonic()+20
-            while not (d/'ready').exists():
-                if host.poll() is not None or time.monotonic()>deadline:
-                    raise RuntimeError('Host failed to launch, see '+str(dest/'host.log'))
-                time.sleep(.02)
-            client = subprocess.Popen([*java(cp, d/'client'), TRIAL, 'client', d,
-                                       'resume' if reconnect else 'steady'],
+            await_file(d/'ready', host)
+            client = subprocess.Popen([*java(cp, d/'client'), TRIAL, 'client', d, mode],
                                       cwd=ASSETS, stdout=c, stderr=subprocess.STDOUT)
             try:
                 assert host.pid != client.pid
+                if mode == 'restart':
+                    saved = close_after_hit(d, dest, host, client)
+                    previous = host.pid
+                    host = launch('host')
+                    assert host.pid not in (previous, client.pid)
+                    await_file(d/'ready', host, client)
+                    verify_reopened(d, saved)
+                    print('Normal JVM restart', previous, '->', host.pid, flush=True)
+                    (d/'restarted').touch(exist_ok=False)
                 if client.wait(45):
                     raise RuntimeError('Client failed, see '+str(dest/'client.log'))
             finally:
                 if client.poll() is None:
                     client.kill()
                     client.wait()
-            (d/'stop').touch()
-            if host.wait(15):
-                raise RuntimeError('Host failed, see '+str(dest/'host.log'))
+            stop_host(d, host)
         finally:
             if host.poll() is None:
                 host.kill()
@@ -99,17 +160,18 @@ def exchange(seed, root, out, cp, traced, reconnect):
     return dest
 
 
-def compile_tools(cp, out):
+def compile_tools(cp, out, trace):
     classes = out / 'classes'
     classes.mkdir()
     subprocess.run([JAVA.with_name('javac'), '--release', '11', '-cp', cp, '-d', classes,
                     HERE / 'verification/FrontReconnect.java'], check=True)
-    runpy.run_path(str(HERE/'trace-prison-combat.py'))['compile_trace'](cp, out/'trace', exposure=True)
+    if trace:
+        runpy.run_path(str(HERE/'trace-prison-combat.py'))['compile_trace'](cp, out/'trace', exposure=True)
     return str(classes)+os.pathsep+cp
 
 
-def run_tcp(cp, run, parent, out):
-    cp = compile_tools(cp, out)
+def run_tcp(cp, run, parent, out, restart=False):
+    cp = compile_tools(cp, out, trace=not restart)
     ledger = (run/'one/inputs.tsv').read_bytes().splitlines(keepends=True)
     assert len(ledger) == 122
     with tempfile.TemporaryDirectory(dir=out) as directory:
@@ -121,9 +183,12 @@ def run_tcp(cp, run, parent, out):
             subprocess.run([*java(cp, seed), TRIAL, 'prepare', seed, parent], cwd=ASSETS, check=True,
                            stdout=log, stderr=subprocess.STDOUT, timeout=30)
         assert canonical(FIXTURE['generation'](seed)['state']['engine']) == canonical(read_engine(parent))
-        for traced in (False, True):
-            for reconnect in (False, True):
-                exchange(seed, root, out, cp, traced, reconnect)
+        # A single restart at one boundary. No fault injection or modified server classes.
+        traces = (False,) if restart else (False, True)
+        modes = ('steady', 'restart') if restart else ('steady', 'resume')
+        for traced in traces:
+            for mode in modes:
+                exchange(seed, root, out, cp, traced, mode)
 
 
 def snapshot(d, name, seat):
@@ -196,7 +261,8 @@ def check_views(out, steady, resume):
                 for n in ('120', '122'):
                     before = 'rejoined' if n == '120' and rejoin else n
                     assert snapshot(d, before, seat) == snapshot(d, n+'-repeat', seat)
-        assert snapshot(resume, 'disconnect', 0) == snapshot(resume, 'rejoined-paused', 0)
+        if resume.name == 'resume':
+            assert snapshot(resume, 'disconnect', 0) == snapshot(resume, 'rejoined-paused', 0)
 
 
 def verify_trace(out):
@@ -233,7 +299,7 @@ def verify_trace(out):
     return len(events('steady'))
 
 
-def check_persistence(run, out, parent, next_engine):
+def check_persistence(run, out, parent, next_engine, restart=False):
     # Compare every field of the engine, independently of the room's protocol ledger.
     initial = read_engine(parent)
     expected = [initial, read_engine(next_engine), read_engine(run/'live-1.bundle'),
@@ -242,17 +308,26 @@ def check_persistence(run, out, parent, next_engine):
     with (out/'saves.tsv').open('x') as stream:
         report = csv.writer(stream, delimiter='\t')
         report.writerow('path generation version turn normal_engine_hash'.split())
-        for tag, steps in [('steady', [119, 119, 120, 121, 122]), ('resume', [119, 119, 120, 120, 121, 122])]:
+        # (last campaign request, sync version) for each successive published generation.
+        initial_steps = [(119, 2), (119, 3), (120, 4)]
+        # A normal host shutdown publishes version 4 again. Loading it publishes
+        # version 5 before clients can vote. A client-only disconnect saves neither.
+        boundary = [(120, 4), (120, 5)] if restart else []
+        variant = 'restart' if restart else 'resume'
+        scenarios = {'steady': [(121, 5), (122, 6)],
+                     variant: boundary + [(120, 6), (121, 7), (122, 8)]}
+        for tag, tail in scenarios.items():
+            steps = initial_steps + tail
             d = out/tag
-            records = sorted(d.glob('g*.json'))
+            records = sorted(d.glob('g*.json'), key=lambda p: int(p.stem[1:]))
             assert len(records) == len(steps)
             replies = (d/'client.log').read_text().splitlines()
             receipts = {}
-            for generation, (p, n) in enumerate(zip(records, steps), 2):
+            for generation, (p, (n, version)) in enumerate(zip(records, steps), 2):
                 data = json.loads(p.read_text())
                 engine, sync = data['engine'], data['sync']
                 assert p.stem == 'g'+str(generation)
-                assert sync['version'] == generation + (1 if tag=='resume' and generation>=5 else 0)
+                assert sync['version'] == version
                 if n == 119 and generation == 2:
                     # Identify the exact first-load difference; do not strip it from either hash.
                     changed = []
@@ -282,7 +357,7 @@ def check_persistence(run, out, parent, next_engine):
                     for j,(index,m) in enumerate(own):
                         entry = ledger['r'+str(j)]
                         assert entry['id']==j+1
-                        before = snapshot(d, 'rejoined' if tag=='resume' and index==121 else index-1, seat)
+                        before = snapshot(d, 'rejoined' if tag!='steady' and index==121 else index-1, seat)
                         ver = int(before['_version'])
                         actor = before['self'].split(',')[0]
                         assert entry['body'] == ' '.join([str(ver), m[3], *m[4:7]])
@@ -293,6 +368,12 @@ def check_persistence(run, out, parent, next_engine):
                 assert replies.count(f'APPLY {n} {receipt}')==1
                 if n in (120,122):
                     assert replies.count(f'REPEAT {n} {receipt}')==1
+                    if restart:  # SYNC80 asserted LOOKUP but did not log it.
+                        assert replies.count(f'LOOKUP {n} {receipt}')==1
+            if tag == 'restart':
+                auth = [line for line in replies if line.startswith('AUTH ')]
+                assert auth == ['AUTH seat=0 high=0', 'AUTH seat=1 high=0',
+                                'AUTH seat=0 high=0', 'AUTH seat=1 high=1']
 
 
 def audit(run, out, parent, next_engine):
@@ -308,7 +389,7 @@ def audit(run, out, parent, next_engine):
     print('PASS: steady/reconnected, normal/traced, matching server events:', verify_trace(out))
 
 
-def reproduce(run, cp, out, revision):
+def reproduce(run, cp, out, revision, restart):
     # Start with the actual preceding JVM output, not the arrival follow-up check.
     ledger = run/'one/inputs.tsv'
     if (digest(ledger.read_bytes()) != 'ffaa4cd7db4079c4ff9d073f5b893557bcf32b57a1c31baf9b8336bd65683f1c'
@@ -329,8 +410,13 @@ def reproduce(run, cp, out, revision):
                             out/'arrival/run-07-1.bundle', prefix, out/f'after{n}', '1'],
                            cwd=ASSETS, stdout=log, stderr=subprocess.STDOUT, check=True)
     parent, next_engine = out/'after119-1.bundle', out/'after120-1.bundle'
-    run_tcp(cp, run, parent, out)
-    audit(run, out, parent, next_engine)
+    run_tcp(cp, run, parent, out, restart)
+    if restart:
+        check_views(out, out/'steady', out/'restart')
+        check_persistence(run, out, parent, next_engine, restart=True)
+        print('PASS: normal host restart after 120, two seats resumed, both receipts recovered once')
+    else:
+        audit(run, out, parent, next_engine)
 
 
 if __name__ == '__main__':
@@ -338,8 +424,13 @@ if __name__ == '__main__':
     parser.add_argument('run', type=Path, help='Private SYNC79 extraction, never a live save directory')
     parser.add_argument('classpath', help='Absolute core test runtime classpath, including test classes')
     parser.add_argument('out', type=Path, help='New private evidence directory')
-    parser.add_argument('--reader', default='673ba25e20d8dbf56ece8e60c012e9ed213def1f')
+    parser.add_argument('--reader', help='Full game revision used to build the classpath')
+    parser.add_argument('--restart-host', action='store_true',
+                        help='Save and restart the host after the first hit instead of replacing one client')
     args = parser.parse_args()
+    if args.reader is None:
+        args.reader = ('9cb2517c1b424bc964392a7ededb8d6a74060b38' if args.restart_host
+                       else '673ba25e20d8dbf56ece8e60c012e9ed213def1f')
     if not __debug__ or not re.fullmatch('[0-9a-f]{40}', args.reader):
         parser.error('Run with assertions enabled and the full reader revision')
     os.umask(0o077)
@@ -348,4 +439,4 @@ if __name__ == '__main__':
     (output/'home').mkdir()
     os.environ['JAVA_TOOL_OPTIONS'] = ('-Duser.home='+str(output/'home')+
                                        ' -Duser.timezone=Etc/UTC -XX:ActiveProcessorCount=2')
-    reproduce(args.run.resolve(), args.classpath, output, args.reader)
+    reproduce(args.run.resolve(), args.classpath, output, args.reader, args.restart_host)
