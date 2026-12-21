@@ -40,6 +40,17 @@ public class HallsTravelTest extends HeadlessDungeon {
             }
             assertTrue(((com.shatteredpixel.shatteredpixeldungeon.levels.CityBossLevel)Dungeon.level).exitOpen());
             assertEquals(crown,game.ownership.identity(game.hero(owner).belongings.getItem(KingsCrown.class)));
+            // Before either hero is staged again, both must be able to walk off the exit.
+            assertNull(Dungeon.level.getTransition(game.hero(1).pos));
+            boolean[] walked=new boolean[2];
+            for (int i=0;i<2;i++) {
+                int seat=game.activeSeat();
+                int dest=game.hero(seat).pos+Dungeon.level.width();
+                assertTrue(CoopFloorsTest.step(game,CoopSession.Action.MOVE,dest,null));
+                assertEquals(dest,game.hero(seat).pos);
+                walked[seat]=true;
+            }
+            assertTrue(walked[0] && walked[1]);
             SewerDepthTest.gate(game,true);
             TenguArenaTest.waitOne(game);
         }

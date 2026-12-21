@@ -9,6 +9,7 @@ import com.shatteredpixel.shatteredpixeldungeon.actors.hero.abilities.cleric.Pow
 import com.shatteredpixel.shatteredpixeldungeon.actors.Char;
 import com.shatteredpixel.shatteredpixeldungeon.actors.mobs.npcs.Blacksmith;
 import com.shatteredpixel.shatteredpixeldungeon.items.quest.Pickaxe;
+import com.shatteredpixel.shatteredpixeldungeon.levels.CityBossLevel;
 import com.shatteredpixel.shatteredpixeldungeon.levels.MiningLevel;
 import com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero;
 import com.shatteredpixel.shatteredpixeldungeon.levels.Level;
@@ -435,6 +436,7 @@ public final class CoopFloors {
                 || next.findMob(gate)!=null || next.traps.get(gate)!=null || next.plants.get(gate)!=null) {
             throw new UnsupportedDestination("Blocked beacon landing");
         }
+        boolean cityExit=next instanceof CityBossLevel && arrivalType==LevelTransition.Type.REGULAR_EXIT;
         int[] offsets=new int[9];
         System.arraycopy(PathFinder.NEIGHBOURS8,0,offsets,1,8);
         int placed=0;
@@ -442,6 +444,9 @@ public final class CoopFloors {
             int pos=gate+offset;
             if (!next.insideMap(pos) || !next.passable[pos] || next.pit[pos] || next.traps.get(pos)!=null ||
                     next.plants.get(pos)!=null || next.findMob(pos)!=null) continue;
+            // The city exit covers several rows. Inside it, every adjacent MOVE can
+            // target another transition tile. Keep the gate and land beside it on floor.
+            if (cityExit && offset!=0 && next.getTransition(pos)!=null) continue;
             Hero h=game.hero(arrivalType==null ? (placed==0 ? seat : 1-seat) : placed);
             placed++;
             h.pos=pos;
@@ -453,6 +458,7 @@ public final class CoopFloors {
         }
         if (placed!=2) {
             if (arrivalType==null) throw new UnsupportedDestination("No safe beacon arrival pair");
+            if (cityExit) throw new UnsupportedDestination("Blocked city exit landing");
             throw new IllegalStateException("No safe arrival pair");
         }
         for (Mob ally : companions) {
